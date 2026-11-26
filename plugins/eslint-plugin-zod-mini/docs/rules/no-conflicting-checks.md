@@ -14,6 +14,11 @@ It covers multi-argument `.check(...)`, repeated `.check()` calls, and format fa
 
 Complements [`no-duplicate-schema-methods`](./no-duplicate-schema-methods.md): that rule catches _repeats_ of the same method and excludes `.check()`, this one catches _conflicts and redundancies_ between the checks themselves.
 
+A chain continuing from a local schema is checked together with the checks of that schema:
+with `const base = z.string().check(z.minLength(5))`, `base.check(z.maxLength(3))` is reported, and the message names `base`.
+Only a check written at the continuing chain is reported, so narrowing a shared schema (`base.check(z.minLength(8))`) is not.
+A schema is followed only through a variable that is declared once and never reassigned.
+
 ## Options
 
 <!-- begin auto-generated rule options list -->

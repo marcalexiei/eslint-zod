@@ -41,6 +41,11 @@ Nothing is compared past a method that does not return a schema, such as `.parse
 [`no-conflicting-checks`](./no-conflicting-checks.md) owns the excluded content methods:
 it reports the combinations that are unsatisfiable or redundant rather than merely repeated.
 
+A chain continuing from a local schema is compared with that schema's chain:
+with `const opt = z.string().optional()`, `opt.optional()` is reported, and the message names `opt`.
+A repeat written entirely behind the variable is reported there, once.
+A schema is followed only through a variable that is declared once and never reassigned.
+
 ## Examples
 
 ### ❌ Invalid

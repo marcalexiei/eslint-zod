@@ -16,6 +16,8 @@ From the [Refinements](https://zod.dev/api?id=refinements) documentation
 > Refinement functions should never throw. Instead they should return a falsy value to signal failure.
 > Thrown errors are not caught by Zod.
 
+A `.refine()` called on a local schema (`base.refine(…)`) is checked too.
+
 ## Examples
 
 ### ❌ Invalid

@@ -378,3 +378,61 @@ describe('resolveZodSchema', () => {
     expect(calls).toBe(1);
   });
 });
+
+describe('collectZodSchemaChain', () => {
+  /** The chain of `code`'s last call, as names, with where its local part starts. */
+  function namesOf(code: string): { names: Array<string>; localStart: number; binding?: string } {
+    const { tracker, find } = track(`import * as z from 'zod';\n${code}`);
+    const chain = tracker.collectZodSchemaChain(find(LAST_CALL));
+    return {
+      names: chain.methods.map((item) => item.name),
+      localStart: chain.localStart,
+      ...(chain.binding && { binding: chain.binding.name }),
+    };
+  }
+
+  it('throws when the tracker was built without a sourceCode', () => {
+    const { find } = parseCode('z.string();');
+    const tracker = zodImportScope.createTracker({ kind: 'value' });
+    expect(() => tracker.collectZodSchemaChain(find(LAST_CALL))).toThrow(/sourceCode/);
+  });
+
+  it('is the local chain when it starts at a zod import', () => {
+    expect(namesOf('z.string().min(1);')).toEqual({ names: ['string', 'min'], localStart: 0 });
+  });
+
+  it('prepends the chain behind each binding', () => {
+    expect(
+      namesOf(
+        'const a = z.string().min(5);\nconst b = a as z.ZodString;\nconst c = b.trim();\nc.max(3);',
+      ),
+    ).toEqual({ names: ['string', 'min', 'trim', 'max'], localStart: 3, binding: 'c' });
+  });
+
+  it('collects constraints across the binding, indexed into the whole chain', () => {
+    const { tracker, find } = track(
+      "import * as z from 'zod/mini';\nconst a = z.string().check(z.minLength(5));\na.check(z.maxLength(3));",
+      { scope: zodMiniImportScope },
+    );
+    const { constraints } = tracker.collectZodSchemaChain(find(LAST_CALL));
+    expect(constraints.map((item) => [item.name, item.chainIndex])).toEqual([
+      ['minLength', 1],
+      ['maxLength', 2],
+    ]);
+  });
+
+  it('stops at a binding that is not provably a schema', () => {
+    expect(namesOf('let a = z.string();\na = z.number();\na.min(1);')).toEqual({
+      names: ['min'],
+      localStart: 0,
+    });
+  });
+
+  it('is empty when the chain behind the binding is unnameable', () => {
+    expect(namesOf("const a = z['string']().min(5);\na.max(3);")).toEqual({
+      names: [],
+      localStart: 0,
+      binding: 'a',
+    });
+  });
+});

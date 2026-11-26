@@ -203,5 +203,17 @@ ruleTester.run(noThrowInRefine.name, noThrowInRefine, {
       `,
       errors: [{ messageId: 'noThrowInRefine' }, { messageId: 'noThrowInRefine' }],
     },
+    {
+      name: 'on a const binding, reported once',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().refine(() => { throw new Error(); });
+        export const schema = base.refine(() => { throw new Error(); }).optional();
+      `,
+      errors: [
+        { messageId: 'noThrowInRefine', line: 2 },
+        { messageId: 'noThrowInRefine', line: 3 },
+      ],
+    },
   ],
 });

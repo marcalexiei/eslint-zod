@@ -6,6 +6,7 @@ import type { RuleContext } from '../rule-types.js';
 import { zodImportScope, zodMiniImportScope } from '../zod-import-scope.js';
 
 import { buildNoDuplicateSchemaMethodsCreate } from './no-duplicate-schema-methods.js';
+import type { NoDuplicateSchemaMethodsMessageIds } from './no-duplicate-schema-methods.js';
 
 function reportedMethods(
   create: ReturnType<typeof buildNoDuplicateSchemaMethodsCreate>,
@@ -18,7 +19,7 @@ function reportedMethods(
     report: (descriptor: { data?: Record<string, unknown> }) => {
       methods.push(descriptor.data?.method);
     },
-  } as unknown as RuleContext<'noDuplicateSchemaMethod'>;
+  } as unknown as RuleContext<NoDuplicateSchemaMethodsMessageIds>;
   const listener = create(context);
   listener.ImportDeclaration?.(find<TSESTree.ImportDeclaration>('ImportDeclaration'));
   for (const call of findAll<TSESTree.CallExpression>('CallExpression')) {

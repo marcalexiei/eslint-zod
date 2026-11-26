@@ -6,6 +6,7 @@ import type { ZodSchemaConstraint } from './collect-zod-schema-constraints.js';
 import { detectZodSchemaRootNode, isZodSchemaOfType } from './detect-zod-schema-root-node.js';
 import type { ZodImports, ZodSchemaMeta } from './detect-zod-schema-root-node.js';
 import { findVariable } from './find-variable.js';
+import { getIdentifierValue, skipTypeAssertions } from './get-binding-initializer.js';
 import { getStaticPropertyName } from './get-static-property-name.js';
 import { getZodChainedMethodNames } from './get-zod-chained-method-names.js';
 import { isZodFactoryChainItem } from './is-zod-factory-chain-item.js';
@@ -77,6 +78,21 @@ function isZodChainMember(callee: TSESTree.Expression): callee is ZodChainMember
     !callee.computed &&
     callee.property.type === AST_NODE_TYPES.Identifier
   );
+}
+
+/** A schema's chain followed through local bindings, from {@link ZodSchemaImportTracker.collectZodSchemaChain}. */
+interface ZodSchemaChain {
+  /** The calls behind the bindings, then the ones written at the node; empty when any is unnameable. */
+  methods: Array<ZodChainItem>;
+
+  /** The constraints of `methods`, whose `chainIndex` indexes it. */
+  constraints: Array<ZodSchemaConstraint>;
+
+  /** Index in `methods` of the first call written at the node; the ones before sit behind `binding`. */
+  localStart: number;
+
+  /** The local schema the node's chain continues from, `null` when it starts at a zod import. */
+  binding: TSESTree.Identifier | null;
 }
 
 /** Options for {@link ZodSchemaImportTracker.createSchemaVisitor}. */
@@ -223,6 +239,15 @@ export interface ZodSchemaImportTracker {
    * recognized zod calls among `.check(...)` arguments (`z.string().check(z.minLength(2))`, `zod/mini`) become `check-argument` constraints.
    */
   collectZodSchemaConstraints: (node: TSESTree.CallExpression) => Array<ZodSchemaConstraint>;
+
+  /**
+   * The chain and constraints of the schema `node` builds, followed through local bindings:
+   * with `const base = z.string().min(5)`, `base.max(3)` gives `[string, min, max]` and `localStart: 2`.
+   * Calls before `localStart` belong to the binding, which other code shares:
+   * report and fix only the calls from `localStart` on.
+   * Needs a tracker built with a `sourceCode`.
+   */
+  collectZodSchemaChain: (node: TSESTree.CallExpression) => ZodSchemaChain;
 
   /**
    * Whether removing the call at `chainIndex` would bring back metadata it dropped.
@@ -452,12 +477,46 @@ export function trackZodSchemaImports(
     return schemaResolver(node);
   }
 
-  const collectConstraints = (node: TSESTree.CallExpression): Array<ZodSchemaConstraint> =>
+  const collectChainConstraints = (methods: Array<ZodChainItem>): Array<ZodSchemaConstraint> =>
     collectZodSchemaConstraints({
-      methods: collectZodChainMethods(node),
+      methods,
       detectZodSchemaRootNode: (argument) => detectZodSchemaRootNode(argument, imports),
       isZodImportName,
     });
+
+  const collectConstraints = (node: TSESTree.CallExpression): Array<ZodSchemaConstraint> =>
+    collectChainConstraints(collectZodChainMethods(node));
+
+  function collectZodSchemaChain(node: TSESTree.CallExpression): ZodSchemaChain {
+    if (!sourceCode) {
+      throw new Error('collectZodSchemaChain needs a tracker created with a `sourceCode`.');
+    }
+    const local = collectZodChainMethods(node);
+    const head = local.at(0);
+    const receiver = head?.member && skipTypeAssertions(head.member.object);
+    // `resolveZodSchema` proves every step behind the receiver is a schema, so the walk ends.
+    const binding =
+      head &&
+      !isZodFactoryChainItem(head, isZodImportName) &&
+      receiver?.type === AST_NODE_TYPES.Identifier &&
+      resolveZodSchema(receiver)
+        ? receiver
+        : null;
+    let value: TSESTree.Expression | null = binding;
+    while (value?.type === AST_NODE_TYPES.Identifier) {
+      value = getIdentifierValue(sourceCode, value);
+    }
+    const behind =
+      value?.type === AST_NODE_TYPES.CallExpression ? collectZodSchemaChain(value).methods : [];
+    // All-or-nothing, as `collectZodChainMethods` is: an unnameable base leaves no chain.
+    const methods = binding && behind.length === 0 ? [] : [...behind, ...local];
+    return {
+      methods,
+      constraints: collectChainConstraints(methods),
+      localStart: methods.length === 0 ? 0 : behind.length,
+      binding,
+    };
+  }
 
   return {
     importDeclarationListener,
@@ -514,6 +573,8 @@ export function trackZodSchemaImports(
     },
 
     collectZodSchemaConstraints: collectConstraints,
+
+    collectZodSchemaChain,
 
     restoresZodMetadata(node, chainIndex): boolean {
       const methods = collectZodChainMethods(node);

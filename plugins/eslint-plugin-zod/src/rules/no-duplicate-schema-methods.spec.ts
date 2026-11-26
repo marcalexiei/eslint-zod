@@ -357,6 +357,23 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         f(z.string().optional().optional());
       `,
     },
+    {
+      name: 'different methods on either side of a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().optional();
+        export const schema = base.describe('a');
+      `,
+    },
+    {
+      name: 'a binding that is reassigned is not followed',
+      code: dedent`
+        import * as z from 'zod';
+        let base = z.string().optional();
+        base = z.string();
+        export const schema = base.optional();
+      `,
+    },
   ],
   invalid: [
     {
@@ -644,6 +661,39 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         z.string().describe('foo').overwrite((s) => s).describe('foo');
       `,
       errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'describe' } }],
+    },
+    {
+      name: 'a method already called on a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const opt = z.string().optional();
+        export const schema = opt.optional();
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'optional', binding: 'opt' },
+          line: 3,
+        },
+      ],
+    },
+    {
+      name: 'a repeat within the chain written at a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string();
+        export const schema = base.trim().trim();
+      `,
+      errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'trim' }, line: 3 }],
+    },
+    {
+      name: 'a repeat behind the binding stays on the binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().trim().trim();
+        export const schema = base.optional();
+      `,
+      errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'trim' }, line: 2 }],
     },
   ],
 });

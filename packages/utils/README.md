@@ -42,6 +42,7 @@ Only what the plugins import; every other helper is internal to this package.
 - `buildZodChainRemoveMethodFix(opts)` — remove one method from a chain
 - `hasCommentInRange(sourceCode, range)` — whether a comment sits inside a range a fixer is about to remove or rewrite
 - `readsZodSchemaKind(sourceCode, call)` — whether later code may read the kind of schema `call` builds (a property read, `instanceof`, `.unwrap()`, `.removeDefault()`, `.removeCatch()`, `.apply()`), so a fixer must not remove a wrapper or swap the schema there. Once the schema is passed, stored or returned, any such read in the file counts; other files are not seen
+- `restoresZodMetadata(methods, constraints, chainIndex)` — whether removing the call at `chainIndex` would bring back metadata it dropped; the tracker method of the same name reads a node's own chain, this one takes a chain such as `collectZodSchemaChain`'s
 - `hasParenthesizedReceiver(member)` — whether a member expression's object is wrapped in parentheses (`(z.string()).min(1)`)
 - `ZOD_MUTATING_CHECK_NAMES` — Zod check names that mutate the validated value
 - `ZOD_NON_SCHEMA_PRODUCING_METHODS` — Zod method names that do not return a schema
@@ -70,7 +71,7 @@ Each rule shared between `eslint-plugin-zod` and `eslint-plugin-zod-mini` (some 
 - `buildNoAnySchemaCreate(scope)`
 - `buildNoCoerceBooleanCreate(scope)`
 - `buildNoConflictingChecksCreate(scope)` — also exports the `NoConflictingChecksOptions` and `NoConflictingChecksMessageIds` contracts
-- `buildNoDuplicateSchemaMethodsCreate(scope, excludedMethods, comparedCheckArguments?)` — an `as const` list naming a type-changing method, `check` or `with` is a type error, since the rule never compares it; only the listed `.check(...)` arguments are compared; a repeat is reported only while the earlier call is still in effect; also exports `NoDuplicateSchemaMethodsExclusions`
+- `buildNoDuplicateSchemaMethodsCreate(scope, excludedMethods, comparedCheckArguments?)` — an `as const` list naming a type-changing method, `check` or `with` is a type error, since the rule never compares it; only the listed `.check(...)` arguments are compared; a repeat is reported only while the earlier call is still in effect; also exports `NoDuplicateSchemaMethodsExclusions` and `NoDuplicateSchemaMethodsMessageIds`
 - `buildNoDuplicateUnionMembersCreate(scope)` — also covers `zod/v4/core`'s `_union`, `_discriminatedUnion`, `_enum` and `_literal` builders
 - `buildNoDynamicSchemaValueCreate(scope)`
 - `buildNoEmptyCustomSchemaCreate(scope)`

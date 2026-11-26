@@ -136,6 +136,14 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
           z['string']();
         `,
     },
+    {
+      name: 'a type change between a const binding and the local chain',
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional();
+        export const schema = num.array().default([]);
+      `,
+    },
   ],
   invalid: [
     {
@@ -479,6 +487,83 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
         { messageId: 'noOptionalAndDefaultTogetherRemoveMethod', data: { method: 'optional' } },
       ],
       output: null,
+    },
+    {
+      name: 'default on a const binding that is already optional',
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional();
+        export const schema = num.default(1);
+      `,
+      errors: [
+        {
+          messageId: 'noOptionalAndDefaultTogetherOnBinding',
+          data: { binding: 'num', method: 'optional' },
+          line: 3,
+        },
+      ],
+    },
+    {
+      name: 'no fix when the method to remove sits behind the binding',
+      options: [{ preferredMethod: 'default' }],
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional();
+        export const schema = num.default(1);
+      `,
+      errors: [{ messageId: 'noOptionalAndDefaultTogetherOnBinding', line: 3 }],
+      output: null,
+    },
+    {
+      name: 'the local half is removed when it is the one to remove',
+      options: [{ preferredMethod: 'optional' }],
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional();
+        export const schema = num.min(0).default(1);
+      `,
+      errors: [
+        {
+          messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
+          data: { method: 'default' },
+          line: 3,
+        },
+      ],
+      output: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional();
+        export const schema = num.min(0);
+      `,
+    },
+    {
+      name: 'a local call removed down to the binding',
+      options: [{ preferredMethod: 'default' }],
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().default(1);
+        export const schema = num.optional();
+      `,
+      errors: [
+        {
+          messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
+          data: { method: 'optional' },
+          line: 3,
+        },
+      ],
+      output: dedent`
+        import * as z from 'zod';
+        const num = z.number().default(1);
+        export const schema = num;
+      `,
+    },
+    {
+      name: 'both behind the binding stay on the binding',
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional().default(1);
+        export const schema = num.describe('n');
+      `,
+      errors: [{ messageId: 'noOptionalAndDefaultTogether', line: 2 }],
     },
   ],
 });

@@ -102,8 +102,13 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
   Detection only sees chains rooted at a zod import, so this is how a rule reaches a schema bound to a local variable.
   `null` unless every step is provably a schema: a non-zod import, a parse result, a helper call or a destructured binding is not one.
   `createSchemaVisitor({ localSchemas: true })` builds detection on it. `no-dynamic-schema-value` opts in, and so do four report-only rules: `no-schema-with-is-optional`, `no-schema-with-is-nullable` and the two `deprecated-schema-property` rules.
+  Of the `problem` rules (proposal 29), `no-conflicting-checks`, `no-duplicate-schema-methods` and `no-optional-and-default-together` read the whole schema through `collectZodSchemaChain`,
+  while `no-throw-in-refine` and `require-brand-type-parameter` only need the local chain.
   The other rules still miss `base.optional()`.
   Opt one in only after checking its fixer: `node` is the local call, so a fix cannot reach the methods behind the binding.
+- `collectZodSchemaChain(node)` (tracker method) — the chain and constraints of the schema `node` builds, followed through the same bindings as `resolveZodSchema`, with `localStart` (the first call written at `node`) and `binding` (the variable it continues from).
+  A rule reading it reports only on calls from `localStart` on: the earlier ones are the binding's, reported on its own chain and shared with its other uses, so a fix never touches them.
+  All-or-nothing like `collectZodChainMethods`, and it requires a tracker built with `sourceCode`.
   It requires a tracker built with `sourceCode` and throws otherwise.
   What counts as such a binding is decided by the module-local `getBindingInitializer` (`src/get-binding-initializer.ts`):
   declared once, with a plain name, and never reassigned, whether `const`, `let` or `var`.

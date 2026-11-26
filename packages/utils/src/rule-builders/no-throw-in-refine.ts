@@ -10,7 +10,10 @@ export function buildNoThrowInRefineCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({
+      kind: 'value',
+      sourceCode: context.sourceCode,
+    });
 
     function checkNode(node: TSESTree.Node): void {
       switch (node.type) {
@@ -60,6 +63,8 @@ export function buildNoThrowInRefineCreate(
     }
 
     return createSchemaVisitor({
+      // The local chain only: a refine behind the binding is reported on the binding.
+      localSchemas: true,
       onSchema(node): void {
         for (const method of collectZodChainMethods(node)) {
           if (method.name !== 'refine') {

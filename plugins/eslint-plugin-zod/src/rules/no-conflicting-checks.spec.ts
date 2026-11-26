@@ -221,6 +221,14 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         z.array(z.string()).min(5).unwrap().max(2);
       `,
     },
+    {
+      name: 'a local schema narrowing its binding is not redundant',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().min(3).max(10);
+        export const schema = base.min(5).max(8);
+      `,
+    },
   ],
   invalid: [
     {
@@ -636,6 +644,55 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         z.iso.date().length(5);
       `,
       errors: [{ messageId: 'impossibleCase' }],
+    },
+    {
+      name: 'a check conflicting with one behind a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().min(5);
+        export const schema = base.max(3);
+      `,
+      errors: [
+        {
+          messageId: 'impossibleCase',
+          data: { first: 'min(5)', firstBinding: ' on `base`', second: 'max(3)' },
+          line: 3,
+        },
+      ],
+    },
+    {
+      name: 'a check implied by one behind a chain of bindings',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().max(3);
+        const trimmed = base as z.ZodString;
+        export const schema = trimmed.max(10);
+      `,
+      errors: [
+        {
+          messageId: 'redundantCheck',
+          data: { redundant: 'max(10)', by: 'max(3)', byBinding: ' on `trimmed`' },
+          line: 4,
+        },
+      ],
+    },
+    {
+      name: 'a format behind the binding against a local length',
+      code: dedent`
+        import * as z from 'zod';
+        const id = z.uuid();
+        export const schema = id.length(5);
+      `,
+      errors: [{ messageId: 'impossibleCase', line: 3 }],
+    },
+    {
+      name: 'a finding behind the binding is reported on the binding only',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().min(5).max(3);
+        export const schema = base.optional();
+      `,
+      errors: [{ messageId: 'impossibleCase', line: 2 }],
     },
   ],
 });

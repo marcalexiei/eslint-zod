@@ -14,6 +14,11 @@ Only literal arguments are analyzed — constraints whose bound is an identifier
 
 Complements [`no-duplicate-schema-methods`](./no-duplicate-schema-methods.md): that rule catches _repeats_ of the same method, this one catches _conflicts and redundancies_ between different checks.
 
+A chain continuing from a local schema is checked together with the checks of that schema:
+with `const base = z.string().min(5)`, `base.max(3)` is reported, and the message names `base`.
+Only a check written at the continuing chain is reported, so narrowing a shared schema (`base.min(8)`) is not.
+A schema is followed only through a variable that is declared once and never reassigned.
+
 ## Options
 
 <!-- begin auto-generated rule options list -->

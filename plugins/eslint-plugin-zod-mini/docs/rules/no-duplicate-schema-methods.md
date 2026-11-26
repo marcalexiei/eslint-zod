@@ -30,6 +30,11 @@ Nothing is compared past a method that does not return a schema, such as `.parse
 
 Repeated bounds such as `z.minLength(1)` are reported by [`no-conflicting-checks`](./no-conflicting-checks.md).
 
+A chain continuing from a local schema is compared with that schema's chain:
+with `const trimmed = z.string().check(z.trim())`, `trimmed.check(z.trim())` is reported, and the message names `trimmed`.
+A repeat written entirely behind the variable is reported there, once.
+A schema is followed only through a variable that is declared once and never reassigned.
+
 ## Examples
 
 ### ❌ Invalid

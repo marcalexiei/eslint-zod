@@ -12,9 +12,12 @@ export function buildRequireBrandTypeParameterCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor, collectZodChainMethods, isZodFactoryChainItem } =
+      scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
 
     return createSchemaVisitor({
+      // The local chain only: a `brand()` behind the binding is reported on the binding.
+      localSchemas: true,
       onSchema(node): void {
         const methods = collectZodChainMethods(node);
 
@@ -38,7 +41,7 @@ export function buildRequireBrandTypeParameterCreate(
         // A `brand` called bare or on the namespace is a factory, not the `.brand()` method.
         if (
           brandCalleeNode.type !== AST_NODE_TYPES.MemberExpression ||
-          brandCalleeNode.object.type === AST_NODE_TYPES.Identifier
+          isZodFactoryChainItem(brandMethod)
         ) {
           return;
         }

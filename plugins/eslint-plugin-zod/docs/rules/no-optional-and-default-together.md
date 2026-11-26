@@ -16,6 +16,11 @@ Since having a default value implicitly makes a schema optional, using both meth
 The two are only paired on the same schema:
 in `z.string().optional().array().default([])` the `.array()` between them makes it a different one, so nothing is reported.
 
+A chain continuing from a local schema is paired with that schema's methods:
+with `const num = z.number().optional()`, `num.default(1)` is reported, and the message names `num`.
+The fix only removes a call written at the continuing chain:
+the variable's own calls are shared with its other uses, so when the method to remove sits behind it, nothing is fixed.
+
 ## Options
 
 <!-- begin auto-generated rule options list -->

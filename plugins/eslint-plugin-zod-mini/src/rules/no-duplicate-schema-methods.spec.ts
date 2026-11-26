@@ -221,6 +221,23 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
           .check(z.describe('a'));
       `,
     },
+    {
+      name: 'different methods on either side of a const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string().check(z.trim());
+        export const schema = base.check(z.minLength(1));
+      `,
+    },
+    {
+      name: 'a binding that is reassigned is not followed',
+      code: dedent`
+        import * as z from 'zod/mini';
+        let base = z.string().check(z.trim());
+        base = z.string();
+        export const schema = base.check(z.trim());
+      `,
+    },
   ],
   invalid: [
     {
@@ -418,6 +435,39 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         z.string().clone().clone();
       `,
       errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'clone' } }],
+    },
+    {
+      name: 'check arguments - a check already applied on a const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const trimmed = z.string().check(z.trim());
+        export const schema = trimmed.check(z.trim());
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'trim', binding: 'trimmed' },
+          line: 3,
+        },
+      ],
+    },
+    {
+      name: 'a repeat within the chain written at a const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string();
+        export const schema = base.clone().clone();
+      `,
+      errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'clone' }, line: 3 }],
+    },
+    {
+      name: 'a repeat behind the binding stays on the binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string().check(z.trim(), z.trim());
+        export const schema = base.check(z.minLength(1));
+      `,
+      errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'trim' }, line: 2 }],
     },
   ],
 });

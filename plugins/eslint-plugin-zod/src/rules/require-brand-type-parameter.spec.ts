@@ -185,5 +185,18 @@ ruleTester.run(requireBrandTypeParameter.name, requireBrandTypeParameter, {
       `,
       errors: [{ messageId: 'missingTypeParameter' }],
     },
+    suggest(
+      'on a const binding',
+      dedent`
+        import * as z from 'zod';
+        const base = z.string();
+        export const schema = base.min(1).brand();
+      `,
+      dedent`
+        import * as z from 'zod';
+        const base = z.string();
+        export const schema = base.min(1);
+      `,
+    ),
   ],
 });
