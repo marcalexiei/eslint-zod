@@ -230,6 +230,14 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       `,
     },
     {
+      name: 'check arguments - redescribing a const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string().check(z.describe('a'));
+        export const schema = base.check(z.describe('b'));
+      `,
+    },
+    {
       name: 'a binding that is reassigned is not followed',
       code: dedent`
         import * as z from 'zod/mini';

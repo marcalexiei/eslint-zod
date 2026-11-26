@@ -43,6 +43,7 @@ it reports the combinations that are unsatisfiable or redundant rather than mere
 
 A chain continuing from a local schema is compared with that schema's chain:
 with `const opt = z.string().optional()`, `opt.optional()` is reported, and the message names `opt`.
+Across the variable only an identical call repeats, so `opt.optional()` is reported and narrowing a shared schema (`base.min(5)` on `.min(3)`) is not.
 A repeat written entirely behind the variable is reported there, once.
 A schema is followed only through a variable that is declared once and never reassigned.
 

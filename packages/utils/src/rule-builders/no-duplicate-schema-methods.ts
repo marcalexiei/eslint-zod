@@ -87,13 +87,27 @@ function isSameOnEachRead(node: TSESTree.Node): boolean {
   }
 }
 
+/** A check still in effect: where it was written, and its arguments when they read the same each time. */
+interface AppliedEntry {
+  local: boolean;
+  args: string | null;
+}
+
+/** The text of a call's arguments, `null` when evaluating them again may give another value. */
+function getArgumentsText(
+  call: TSESTree.CallExpression,
+  sourceCode: Readonly<SourceCode>,
+): string | null {
+  return call.arguments.every((it) => isSameOnEachRead(it))
+    ? call.arguments.map((it) => sourceCode.getText(it)).join()
+    : null;
+}
+
 /** What a check is compared by; `null` when it cannot be known statically. */
 function getCheckKey(check: AppliedCheck, sourceCode: Readonly<SourceCode>): string | null {
   if (SELECTIVE_METHODS.has(check.name)) {
-    const args = check.node.arguments;
-    return args.every((it) => isSameOnEachRead(it))
-      ? `${check.name}(${args.map((it) => sourceCode.getText(it)).join()})`
-      : null;
+    const args = getArgumentsText(check.node, sourceCode);
+    return args === null ? null : `${check.name}(${args})`;
   }
   if (check.name !== 'normalize') {
     return check.name;
@@ -110,7 +124,7 @@ function getCheckKey(check: AppliedCheck, sourceCode: Readonly<SourceCode>): str
 }
 
 /** Drops the checks made before a value change, which judged another value. */
-function forgetValueChecks(seen: Map<string, boolean>, changedBy: string): void {
+function forgetValueChecks(seen: Map<string, AppliedEntry>, changedBy: string): void {
   for (const key of seen.keys()) {
     const [name] = key.split('(', 1);
     const stillHolds =
@@ -153,8 +167,7 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
       localSchemas: true,
       onSchema(node): void {
         const { methods, constraints, localStart, binding } = collectZodSchemaChain(node);
-        // Each check still in effect, and whether it was written at this chain.
-        const seen = new Map<string, boolean>();
+        const seen = new Map<string, AppliedEntry>();
         let local = false;
         // Where the repeat last found by `isRepeat` was first called.
         let repeatsLocal = true;
@@ -178,8 +191,13 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
         // Records `check`; whether it repeats one still in effect.
         const isRepeat = (check: AppliedCheck, tracked: boolean): boolean => {
           const key = tracked ? getCheckKey(check, context.sourceCode) : null;
-          const repeated = key !== null && seen.has(key);
-          repeatsLocal = key === null || (seen.get(key) ?? true);
+          const earlier = key === null ? undefined : seen.get(key);
+          const args = getArgumentsText(check.node, context.sourceCode);
+          // Across the binding only an identical call repeats: `base.min(5)` narrows a shared `base.min(3)`.
+          const repeated =
+            earlier !== undefined &&
+            (earlier.local === local || (args !== null && earlier.args === args));
+          repeatsLocal = earlier?.local ?? true;
           if (mayWriteZodDescription(check)) {
             seen.delete('describe');
           }
@@ -187,7 +205,7 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
             forgetValueChecks(seen, check.name);
           }
           if (key !== null) {
-            seen.set(key, local);
+            seen.set(key, { local, args });
           }
           return repeated;
         };

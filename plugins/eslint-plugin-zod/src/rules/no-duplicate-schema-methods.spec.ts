@@ -366,6 +366,14 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       `,
     },
     {
+      name: 'narrowing a const binding with other arguments',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().min(3).max(10).describe('a');
+        export const schema = base.min(5).max(8).describe('b');
+      `,
+    },
+    {
       name: 'a binding that is reassigned is not followed',
       code: dedent`
         import * as z from 'zod';
@@ -694,6 +702,26 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         export const schema = base.optional();
       `,
       errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'trim' }, line: 2 }],
+    },
+    {
+      name: 'an identical call already made on a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().min(5);
+        export const schema = base.min(5);
+      `,
+      errors: [
+        { messageId: 'noDuplicateSchemaMethodOnBinding', data: { method: 'min', binding: 'base' } },
+      ],
+    },
+    {
+      name: 'a local repeat after narrowing a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().min(3);
+        export const schema = base.min(5).min(6);
+      `,
+      errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'min' } }],
     },
   ],
 });
