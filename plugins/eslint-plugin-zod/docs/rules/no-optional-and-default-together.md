@@ -45,6 +45,8 @@ This allows developers to manually decide how to resolve the issue.
 ### `preferredMethod: 'default'`
 
 Reports the error and provides an automatic fix that removes `.optional()` and keeps `.default()`.
+There is no fix when another method sits between `.default()` and a later `.optional()`:
+in `.default(4).refine(check).optional()` the `.optional()` accepts a missing value when the check rejects the default.
 
 ### `preferredMethod: 'optional'`
 

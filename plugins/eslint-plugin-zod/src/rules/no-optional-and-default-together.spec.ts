@@ -608,17 +608,32 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
       output: null,
     },
     {
-      name: 'no fix when brand() would return the shared schema',
+      name: 'no fix when what sits in between may reject the default',
       code: dedent`
         import * as z from 'zod';
-        const num = z.number().default(1);
-        export const schema = num.brand<'a'>().optional();
+        z.number().default(4).refine((v) => v !== 4).optional();
       `,
       options: [{ preferredMethod: 'default' }],
       errors: [
         {
           messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
           data: { method: 'optional' },
+        },
+      ],
+      output: null,
+    },
+    {
+      name: 'no fix when brand() would return the shared schema',
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional();
+        export const schema = num.brand<'a'>().default(1);
+      `,
+      options: [{ preferredMethod: 'optional' }],
+      errors: [
+        {
+          messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
+          data: { method: 'default' },
         },
       ],
       output: null,

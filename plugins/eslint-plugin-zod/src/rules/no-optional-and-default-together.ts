@@ -142,6 +142,14 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
           messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
           data: { method: methodToRemove.name },
           fix(fixer) {
+            // `.optional()` accepts a missing value when what sits in between rejects the default.
+            if (
+              methodToRemove === optionalMethod &&
+              methods.indexOf(optionalMethod) - methods.indexOf(defaultMethod) > 1
+            ) {
+              return null;
+            }
+
             if (
               readsZodSchemaKind(sourceCode, nodeToRemove) ||
               restoresZodMetadata(
