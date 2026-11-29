@@ -1,6 +1,8 @@
 import {
+  ZOD_NON_SCHEMA_PRODUCING_METHODS,
   ZOD_TYPE_CHANGING_METHODS,
   hasCommentInRange,
+  hasParenthesizedReceiver,
   readsZodSchemaKind,
   restoresZodMetadata,
   zodImportScope,
@@ -73,6 +75,14 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
           if (ZOD_TYPE_CHANGING_METHODS.includes(method.name)) {
             optionalMethod = undefined;
             defaultMethod = undefined;
+          } else if (
+            ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(method.name) &&
+            !isZodFactoryChainItem(method)
+          ) {
+            // What follows is called on a parse result or the like, not on a schema.
+            break;
+          } else if (method.name === 'nonoptional') {
+            optionalMethod = undefined;
           } else if (method.name === 'optional') {
             optionalMethod ??= method;
           } else if (method.name === 'default') {
@@ -143,8 +153,19 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
               return null;
             }
 
-            // Only the receiver's text is kept.
+            // `.brand()` returns its receiver, so what is left would be the shared schema itself.
             if (
+              binding &&
+              methods
+                .slice(localStart, methods.indexOf(methodToRemove))
+                .every((it) => it.name === 'brand')
+            ) {
+              return null;
+            }
+
+            // Only the receiver's text is kept, without its parentheses.
+            if (
+              hasParenthesizedReceiver(calleeToRemove) ||
               hasCommentInRange(sourceCode, [calleeToRemove.object.range[1], nodeToRemove.range[1]])
             ) {
               return null;

@@ -246,6 +246,14 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         export const schema = base.check(z.trim());
       `,
     },
+    {
+      name: 'a clone of a cloned const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const copy = z.string().clone();
+        export const schema = copy.clone();
+      `,
+    },
   ],
   invalid: [
     {
@@ -476,6 +484,21 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         export const schema = base.check(z.minLength(1));
       `,
       errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'trim' }, line: 2 }],
+    },
+    {
+      name: 'a const binding sharing its name with its type',
+      code: dedent`
+        import * as z from 'zod/mini';
+        export const Name = z.string().check(z.trim());
+        export type Name = z.infer<typeof Name>;
+        export const schema = Name.check(z.trim());
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'trim', binding: 'Name' },
+        },
+      ],
     },
   ],
 });

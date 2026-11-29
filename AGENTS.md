@@ -108,7 +108,7 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
   Opt one in only after checking its fixer: `node` is the local call, so a fix cannot reach the methods behind the binding.
   It requires a tracker built with `sourceCode` and throws otherwise.
   What counts as such a binding is decided by the module-local `getBindingInitializer` (`src/get-binding-initializer.ts`):
-  declared once, with a plain name, and never reassigned, whether `const`, `let` or `var`.
+  declared once, with a plain name, and never reassigned, whether `const`, `let` or `var`; a type of the same name does not count.
   `getIdentifierValue(sourceCode, identifier)` in the same file is that initializer with `as`, `satisfies` and `!` skipped,
   and `getArgumentValue(sourceCode, argument)` is a call argument's value read the same way (`null` for a spread).
   `prefer-validate`, `no-dynamic-schema-value`, `no-reshape-on-refined-object`, `consistent-object-property-key-style` and `no-duplicate-schema-methods` follow variables through them too, so all rules agree.

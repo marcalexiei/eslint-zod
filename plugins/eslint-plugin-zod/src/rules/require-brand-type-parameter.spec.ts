@@ -78,8 +78,16 @@ ruleTester.run(requireBrandTypeParameter.name, requireBrandTypeParameter, {
         brand();
       `,
     },
+    {
+      name: 'brand() called on a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.any().parse(input).brand();
+        const schema = z.any();
+        schema.parse(input).brand();
+      `,
+    },
   ],
-
   invalid: [
     suggest(
       'after a property access',

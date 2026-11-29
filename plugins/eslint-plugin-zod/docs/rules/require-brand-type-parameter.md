@@ -16,6 +16,7 @@ Brand is a TypeScript-only feature that adds nominal typing to your schemas, req
 A value argument also names the brand (`.brand('id')`): the type parameter is inferred from it, so that form is accepted.
 
 A `.brand()` called on a local schema (`base.brand()`) is reported too.
+One past a method that does not return a schema, such as `.parse()`, is not.
 
 ## Why?
 

@@ -5,6 +5,7 @@ import { hasCommentInRange } from '../has-comment-in-range.js';
 import { hasParenthesizedReceiver } from '../has-parenthesized-receiver.js';
 import type { RuleContext, RuleFix, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
+import { ZOD_NON_SCHEMA_HELPER_NAMES } from '../zod-non-schema-helper-names.js';
 
 type MessageIds = 'missingTypeParameter' | 'removeBrandFunction';
 
@@ -21,9 +22,12 @@ export function buildRequireBrandTypeParameterCreate(
       onSchema(node): void {
         const methods = collectZodChainMethods(node);
 
-        const brandMethod = methods.find((it) => it.name === 'brand');
+        // Past a helper, `brand` is called on a parse result or the like, not on a schema.
+        const brandMethod = methods.find(
+          (it) => it.name === 'brand' || ZOD_NON_SCHEMA_HELPER_NAMES.includes(it.name),
+        );
 
-        if (!brandMethod) {
+        if (brandMethod?.name !== 'brand') {
           return;
         }
 

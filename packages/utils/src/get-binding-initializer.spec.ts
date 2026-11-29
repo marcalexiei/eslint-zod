@@ -38,6 +38,14 @@ function variable({
 }
 
 describe('getBindingInitializer', () => {
+  it('ignores a type sharing the name', () => {
+    const { find, sourceCode } = parseCode('const a = 1; type a = typeof a; interface a {} a;');
+    const identifier = find<TSESTree.Identifier>('ExpressionStatement > Identifier');
+    expect(getIdentifierValue(sourceCode as unknown as SourceCode, identifier)).toBe(
+      find('VariableDeclarator > Literal'),
+    );
+  });
+
   it('returns the initializer of a binding that is never reassigned', () => {
     expect(getBindingInitializer(variable())).toBe(init);
   });

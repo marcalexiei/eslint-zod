@@ -59,6 +59,15 @@ ruleTester.run(noThrowInRefine.name, noThrowInRefine, {
         z.string().refine();
       `,
     },
+    {
+      name: 'refine() called on a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.any().parse(input).refine(() => { throw new Error(); });
+        const schema = z.any();
+        schema.parse(input).refine(() => { throw new Error(); });
+      `,
+    },
   ],
   invalid: [
     {

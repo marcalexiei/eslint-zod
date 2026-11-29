@@ -20,6 +20,10 @@ A chain continuing from a local schema is paired with that schema's methods:
 with `const num = z.number().optional()`, `num.default(1)` is reported, and the message names `num`.
 The fix only removes a call written at the continuing chain:
 the variable's own calls are shared with its other uses, so when the method to remove sits behind it, nothing is fixed.
+Nor is it when removing the call would leave only the variable, since registering the result would then register the shared schema.
+
+`.nonoptional()` undoes `.optional()`, so a `.default()` after it is not reported.
+Nothing is paired past a method that does not return a schema, such as `.parse()`.
 
 ## Options
 

@@ -382,6 +382,96 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         export const schema = base.optional();
       `,
     },
+    {
+      name: 'an object mode changed behind a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const strict = z.object({}).strict();
+        const loose = strict.loose();
+        export const schema = loose.strict();
+      `,
+    },
+    {
+      name: 'an object mode replaced by merge() across a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const strict = z.object({}).strict();
+        export const schema = strict.merge(other).strict();
+      `,
+    },
+    {
+      name: 'optional() after nonoptional() across a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const opt = z.string().optional();
+        export const schema = opt.nonoptional().optional();
+      `,
+    },
+    {
+      name: 'partial() after required() across a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const partial = z.object({ a: z.string() }).partial();
+        export const schema = partial.required().partial();
+      `,
+    },
+    {
+      name: 'partial() and required() after keys were added',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ a: z.string() }).partial().extend({ b: z.string() }).partial();
+        const required = z.object({ a: z.string() }).required();
+        export const schema = required.safeExtend({ b: z.string() }).required();
+      `,
+    },
+    {
+      name: 'arguments of the same text that name another variable',
+      code: dedent`
+        import * as z from 'zod';
+        const limit = 3;
+        const base = z.string().min(limit);
+        export function build(limit) {
+          return base.min(limit);
+        }
+      `,
+    },
+    {
+      name: 'an argument reassigned between a const binding and the local chain',
+      code: dedent`
+        import * as z from 'zod';
+        let limit = 3;
+        const base = z.string().min(limit);
+        limit = 5;
+        export const schema = base.min(limit);
+      `,
+    },
+    {
+      name: 'a property read is not compared across a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().min(limits.min);
+        export const schema = base.min(limits.min);
+      `,
+    },
+    {
+      name: 'objects and arrays with other contents across a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.object({}).default({ a: 1 });
+        export const schema = base.default({ a: 2 });
+        const list = z.array(z.string()).default(['a']);
+        export const other = list.default(['a', 'b']);
+        export const computed = base.default({ ['a']: 1 });
+      `,
+    },
+    {
+      name: 'a clone of a cloned const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const copy = z.string().clone();
+        export const schema = copy.clone();
+      `,
+    },
   ],
   invalid: [
     {
@@ -722,6 +812,114 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         export const schema = base.min(5).min(6);
       `,
       errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'min' } }],
+    },
+    {
+      name: 'an object mode changed and restored in one chain',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({}).strict().loose().strict();
+      `,
+      errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'strict' } }],
+    },
+    {
+      name: 'a negative argument already used on a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.number().min(-5);
+        export const schema = base.min(-5);
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'min', binding: 'base' },
+        },
+      ],
+    },
+    {
+      name: 'a template argument already used on a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().describe(\`a\`);
+        export const schema = base.describe(\`a\`);
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'describe', binding: 'base' },
+        },
+      ],
+    },
+    {
+      name: 'a constant argument already used on a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const limit = 3;
+        const base = z.string().min(limit);
+        export const schema = base.min(limit);
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'min', binding: 'base' },
+        },
+      ],
+    },
+    {
+      name: 'an equal object already used on a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.object({}).default({ a: [1] });
+        export const schema = base.default({ a: [1] });
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'default', binding: 'base' },
+        },
+      ],
+    },
+    {
+      name: 'normalize() defaults to NFC across a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().normalize('NFC');
+        export const schema = base.normalize();
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'normalize', binding: 'base' },
+        },
+      ],
+    },
+    {
+      name: 'a wrapper factory on a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const opt = z.optional(z.string());
+        export const schema = opt.optional();
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'optional', binding: 'opt' },
+        },
+      ],
+    },
+    {
+      name: 'a const binding sharing its name with its type',
+      code: dedent`
+        import * as z from 'zod';
+        export const Opt = z.string().optional();
+        export type Opt = z.infer<typeof Opt>;
+        export const schema = Opt.optional();
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'optional', binding: 'Opt' },
+        },
+      ],
     },
   ],
 });

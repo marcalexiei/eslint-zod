@@ -4,6 +4,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
+import { findVariable } from '../find-variable.js';
 import { getArgumentValue } from '../get-binding-initializer.js';
 import { mayRewriteZodValue } from '../has-opaque-zod-check.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
@@ -63,6 +64,46 @@ const SELECTIVE_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
   'required',
 ]);
 
+const OBJECT_MODES: ReadonlyArray<ZodMethodName> = [
+  'catchall',
+  'loose',
+  'passthrough',
+  'strict',
+  'strip',
+];
+
+/** What a call undoes, so a shared schema's call before it no longer holds. */
+const UNDONE_BY: ReadonlyMap<string, ReadonlySet<string>> = new Map<
+  ZodMethodName,
+  ReadonlySet<ZodMethodName>
+>([
+  ...OBJECT_MODES.map((mode): [ZodMethodName, ReadonlySet<ZodMethodName>] => [
+    mode,
+    new Set<ZodMethodName>([...OBJECT_MODES.filter((it) => it !== mode), 'merge']),
+  ]),
+  ['exactOptional', new Set<ZodMethodName>(['nonoptional'])],
+  ['nonoptional', new Set<ZodMethodName>(['exactOptional', 'nullish', 'optional'])],
+  ['nullish', new Set<ZodMethodName>(['nonoptional'])],
+  ['optional', new Set<ZodMethodName>(['nonoptional'])],
+  ['exactPartial', new Set<ZodMethodName>(['partial', 'required'])],
+  ['partial', new Set<ZodMethodName>(['exactPartial', 'required'])],
+  ['required', new Set<ZodMethodName>(['exactPartial', 'partial'])],
+]);
+
+/** Methods applied to each key an object has at that point. */
+const KEY_WISE_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
+  'exactPartial',
+  'partial',
+  'required',
+]);
+
+/** Methods adding keys to an object. */
+const KEY_ADDING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
+  'extend',
+  'merge',
+  'safeExtend',
+]);
+
 /** Whether evaluating `node` again gives the same value, so equal text means an equal argument. */
 function isSameOnEachRead(node: TSESTree.Node): boolean {
   switch (node.type) {
@@ -87,27 +128,68 @@ function isSameOnEachRead(node: TSESTree.Node): boolean {
   }
 }
 
-/** A check still in effect: where it was written, and its arguments when they read the same each time. */
+/** A check still in effect: where it was written, and its arguments. */
 interface AppliedEntry {
   local: boolean;
-  args: string | null;
+  args: ReadonlyArray<TSESTree.Node>;
 }
 
-/** The text of a call's arguments, `null` when evaluating them again may give another value. */
-function getArgumentsText(
-  call: TSESTree.CallExpression,
+/** A literal, signed or not, or a template without expressions. */
+function isConstantText(node: TSESTree.Node): boolean {
+  return (
+    node.type === AST_NODE_TYPES.Literal ||
+    (node.type === AST_NODE_TYPES.TemplateLiteral && node.expressions.length === 0) ||
+    (node.type === AST_NODE_TYPES.UnaryExpression && isConstantText(node.argument))
+  );
+}
+
+/**
+ * Whether two lists of arguments, written in different places, hold the same values.
+ * A property read is not compared, since the object may change in between.
+ */
+function areSameArguments(
+  a: ReadonlyArray<TSESTree.Node | null>,
+  b: ReadonlyArray<TSESTree.Node | null>,
   sourceCode: Readonly<SourceCode>,
-): string | null {
-  return call.arguments.every((it) => isSameOnEachRead(it))
-    ? call.arguments.map((it) => sourceCode.getText(it)).join()
-    : null;
+): boolean {
+  const isSame = (left: TSESTree.Node | null, right: TSESTree.Node | null): boolean => {
+    if (!left || left.type !== right?.type) {
+      return false;
+    }
+    if (left.type === AST_NODE_TYPES.Identifier && right.type === left.type) {
+      const variable = findVariable(sourceCode.getScope(left), left.name);
+      return (
+        variable !== null &&
+        variable === findVariable(sourceCode.getScope(right), right.name) &&
+        variable.references.every((it) => !it.isWrite() || it.init)
+      );
+    }
+    if (left.type === AST_NODE_TYPES.ArrayExpression && right.type === left.type) {
+      return areSameArguments(left.elements, right.elements, sourceCode);
+    }
+    if (left.type === AST_NODE_TYPES.ObjectExpression && right.type === left.type) {
+      return areSameArguments(left.properties, right.properties, sourceCode);
+    }
+    if (left.type === AST_NODE_TYPES.Property && right.type === left.type) {
+      return (
+        !left.computed &&
+        !right.computed &&
+        sourceCode.getText(left.key) === sourceCode.getText(right.key) &&
+        isSame(left.value, right.value)
+      );
+    }
+    return isConstantText(left) && sourceCode.getText(left) === sourceCode.getText(right);
+  };
+  return a.length === b.length && a.every((it, index) => isSame(it, b[index]));
 }
 
 /** What a check is compared by; `null` when it cannot be known statically. */
 function getCheckKey(check: AppliedCheck, sourceCode: Readonly<SourceCode>): string | null {
   if (SELECTIVE_METHODS.has(check.name)) {
-    const args = getArgumentsText(check.node, sourceCode);
-    return args === null ? null : `${check.name}(${args})`;
+    const args = check.node.arguments;
+    return args.every((it) => isSameOnEachRead(it))
+      ? `${check.name}(${args.map((it) => sourceCode.getText(it)).join()})`
+      : null;
   }
   if (check.name !== 'normalize') {
     return check.name;
@@ -140,6 +222,19 @@ function forgetValueChecks(seen: Map<string, AppliedEntry>, changedBy: string): 
   }
 }
 
+/** Drops the checks `method` undoes, or adds keys to; inline, either of an undone pair can be deleted. */
+function forgetUndoneChecks(seen: Map<string, AppliedEntry>, method: string): void {
+  for (const [key, { local }] of seen) {
+    const [name] = key.split('(', 1);
+    if (
+      (KEY_ADDING_METHODS.has(method) && KEY_WISE_METHODS.has(name)) ||
+      (!local && UNDONE_BY.get(name)?.has(method))
+    ) {
+      seen.delete(key);
+    }
+  }
+}
+
 /** Message ids reported by the rule; implemented by each plugin's `messages`. */
 export type NoDuplicateSchemaMethodsMessageIds =
   'noDuplicateSchemaMethod' | 'noDuplicateSchemaMethodOnBinding';
@@ -158,10 +253,8 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
   const excluded: ReadonlyArray<string> = excludedMethods;
 
   return function create(context) {
-    const { createSchemaVisitor, collectZodSchemaChain } = scope.createTracker({
-      kind: 'value',
-      sourceCode: context.sourceCode,
-    });
+    const { createSchemaVisitor, collectZodSchemaChain, isZodFactoryChainItem } =
+      scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
 
     return createSchemaVisitor({
       localSchemas: true,
@@ -189,14 +282,21 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
         };
 
         // Records `check`; whether it repeats one still in effect.
-        const isRepeat = (check: AppliedCheck, tracked: boolean): boolean => {
+        const isRepeat = (
+          check: AppliedCheck,
+          tracked: boolean,
+          args: ReadonlyArray<TSESTree.Node> = check.node.arguments,
+        ): boolean => {
           const key = tracked ? getCheckKey(check, context.sourceCode) : null;
           const earlier = key === null ? undefined : seen.get(key);
-          const args = getArgumentsText(check.node, context.sourceCode);
           // Across the binding only an identical call repeats: `base.min(5)` narrows a shared `base.min(3)`.
+          // A clone never does, and the key of `normalize` already holds its argument.
           const repeated =
             earlier !== undefined &&
-            (earlier.local === local || (args !== null && earlier.args === args));
+            (earlier.local === local ||
+              (check.name !== 'clone' &&
+                (check.name === 'normalize' ||
+                  areSameArguments(earlier.args, args, context.sourceCode))));
           repeatsLocal = earlier?.local ?? true;
           if (mayWriteZodDescription(check)) {
             seen.delete('describe');
@@ -237,8 +337,16 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
             if (METADATA_DROPPING_METHODS.has(method.name)) {
               seen.delete('describe');
             }
+            forgetUndoneChecks(seen, method.name);
+            // A wrapper factory takes the schema first: `z.optional(schema)` is `schema.optional()`.
+            const isWrapperFactory =
+              PEELABLE_WRAPPERS.has(method.name) && isZodFactoryChainItem(method);
             if (
-              isRepeat(method, !excluded.includes(method.name)) &&
+              isRepeat(
+                method,
+                !excluded.includes(method.name),
+                method.node.arguments.slice(isWrapperFactory ? 1 : 0),
+              ) &&
               !(
                 PEELABLE_WRAPPERS.has(method.name) &&
                 readsZodSchemaKind(context.sourceCode, method.node)

@@ -6,11 +6,12 @@ import type { ScopeVariable, SourceCode } from './rule-types.js';
 
 /** The initializer of a variable declared once and never reassigned, which is its value wherever it is read. */
 export function getBindingInitializer(variable: ScopeVariable | null): TSESTree.Expression | null {
-  // More than one definition means the binding is re-declared.
-  if (variable?.defs.length !== 1) {
+  // More than one definition means the binding is re-declared; a type of the same name holds no value.
+  const definitions = variable?.defs.filter((it) => it.type !== 'Type');
+  if (!variable || definitions?.length !== 1) {
     return null;
   }
-  const [definition] = variable.defs;
+  const [definition] = definitions;
   if (definition.type !== 'Variable' || definition.node.id.type !== AST_NODE_TYPES.Identifier) {
     return null;
   }

@@ -30,6 +30,7 @@ A repeat is reported only while the earlier call is still in effect:
   `.strict().loose().strict()` behaves as `.loose().strict()`.
   `.catch()`, `.nonoptional()` and `.readonly()` end at a method that may change the value.
   `.catch()` also ends at `.refine()` and `.check()`, which can reject the value it returned.
+- `.partial()`, `.exactPartial()` and `.required()` end at `.extend()`, `.safeExtend()` and `.merge()`, which add keys.
 - A repeated wrapper is not reported when later code in the file may read it, as `.unwrap()` does, since each such call peels one.
 
 A type-changing method (`.or()`, `.and()`, `.array()`, `.pipe()`, `.transform()`, `.apply()`, `.keyof()`, `.unwrap()`, `.removeDefault()`, `.removeCatch()`) returns another schema:
@@ -44,6 +45,10 @@ it reports the combinations that are unsatisfiable or redundant rather than mere
 A chain continuing from a local schema is compared with that schema's chain:
 with `const opt = z.string().optional()`, `opt.optional()` is reported, and the message names `opt`.
 Across the variable only an identical call repeats, so `opt.optional()` is reported and narrowing a shared schema (`base.min(5)` on `.min(3)`) is not.
+Arguments are the same when they are equal constants or the same variable, never reassigned.
+The call behind the variable is shared, so a call restoring what a method in between undid is not reported:
+`.strict()` after `.loose()`, `.partial()` after `.required()`, `.optional()` after `.nonoptional()`.
+Neither is `.clone()`, which makes a distinct schema each time.
 A repeat written entirely behind the variable is reported there, once.
 A schema is followed only through a variable that is declared once and never reassigned.
 

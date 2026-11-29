@@ -17,6 +17,7 @@ From the [Refinements](https://zod.dev/api?id=refinements) documentation
 > Thrown errors are not caught by Zod.
 
 A `.refine()` called on a local schema (`base.refine(…)`) is checked too.
+One past a method that does not return a schema, such as `.parse()`, is not.
 
 ## Examples
 

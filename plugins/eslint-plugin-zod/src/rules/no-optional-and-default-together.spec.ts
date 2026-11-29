@@ -144,6 +144,24 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
         export const schema = num.array().default([]);
       `,
     },
+    {
+      name: 'default() after nonoptional()',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().optional().nonoptional().default('a');
+        const opt = z.string().optional();
+        const required = opt.nonoptional();
+        export const schema = required.default('a');
+      `,
+    },
+    {
+      name: 'default() called on a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        const schema = z.object({ d: z.any() }).optional();
+        schema.parse(input).default('a');
+      `,
+    },
   ],
   invalid: [
     {
@@ -536,27 +554,6 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
       `,
     },
     {
-      name: 'a local call removed down to the binding',
-      options: [{ preferredMethod: 'default' }],
-      code: dedent`
-        import * as z from 'zod';
-        const num = z.number().default(1);
-        export const schema = num.optional();
-      `,
-      errors: [
-        {
-          messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
-          data: { method: 'optional' },
-          line: 3,
-        },
-      ],
-      output: dedent`
-        import * as z from 'zod';
-        const num = z.number().default(1);
-        export const schema = num;
-      `,
-    },
-    {
       name: 'both behind the binding stay on the binding',
       code: dedent`
         import * as z from 'zod';
@@ -564,6 +561,70 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
         export const schema = num.describe('n');
       `,
       errors: [{ messageId: 'noOptionalAndDefaultTogether', line: 2 }],
+    },
+    {
+      name: 'no fix when only the shared schema would be left',
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().default(1);
+        export const schema = num.optional().register(registry, { id: 's' });
+      `,
+      options: [{ preferredMethod: 'default' }],
+      errors: [
+        {
+          messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
+          data: { method: 'optional' },
+        },
+      ],
+      output: null,
+    },
+    {
+      name: 'no fix when brand() would return the shared schema',
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().default(1);
+        export const schema = num.brand<'a'>().optional();
+      `,
+      options: [{ preferredMethod: 'default' }],
+      errors: [
+        {
+          messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
+          data: { method: 'optional' },
+        },
+      ],
+      output: null,
+    },
+    {
+      name: 'no fix for a parenthesized receiver',
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional();
+        export const schema = (num as z.ZodOptional<z.ZodNumber>).default(1).describe('d');
+      `,
+      options: [{ preferredMethod: 'optional' }],
+      errors: [
+        {
+          messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
+          data: { method: 'default' },
+        },
+      ],
+      output: null,
+    },
+    {
+      name: 'no fix for a parenthesized receiver past the shared schema',
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional();
+        export const schema = ((num.min(0))).default(1);
+      `,
+      options: [{ preferredMethod: 'optional' }],
+      errors: [
+        {
+          messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
+          data: { method: 'default' },
+        },
+      ],
+      output: null,
     },
   ],
 });
