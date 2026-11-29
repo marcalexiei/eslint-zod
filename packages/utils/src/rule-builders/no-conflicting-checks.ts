@@ -264,28 +264,6 @@ export function buildNoConflictingChecksCreate(
       }
     }
 
-    /**
-     * zod builds one pattern from a string's `min` and `max` whatever sits between them,
-     * and throws on an empty one, so that pair is compared across segments too.
-     */
-    function analyzeStringLengthRange(
-      checks: Array<AnalyzedCheck>,
-      segmentOf: Map<AnalyzedCheck, number>,
-    ): void {
-      const bounds = collectBounds(checks, 'length');
-      const lower = findStrongestBound(bounds.lower, 'lower');
-      const upper = findStrongestBound(bounds.upper, 'upper');
-      // A pair inside one segment is already reported by `analyzeBounds`.
-      if (
-        lower &&
-        upper &&
-        segmentOf.get(lower.check) !== segmentOf.get(upper.check) &&
-        boundsConflict(lower, upper)
-      ) {
-        reportImpossiblePair(lower.check, upper.check);
-      }
-    }
-
     function reportRedundant(redundant: AnalyzedCheck, by: AnalyzedCheck): void {
       // A check behind the binding still matters wherever else the binding is used.
       if (!options.checkConfusingCases || !redundant.local) {
@@ -733,13 +711,9 @@ export function buildNoConflictingChecksCreate(
           }
         }
 
-        const segmentOf = new Map<AnalyzedCheck, number>();
         for (const [position, start] of segmentStarts.entries()) {
           const segment = new Set(checks.slice(start, segmentStarts[position + 1]));
           const segmentChecks = applicable.filter((check) => segment.has(check));
-          for (const check of segmentChecks) {
-            segmentOf.set(check, position);
-          }
 
           analyzeBounds(segmentChecks, 'length');
           analyzeBounds(segmentChecks, 'size');
@@ -749,10 +723,6 @@ export function buildNoConflictingChecksCreate(
           analyzeRegex(segmentChecks);
           analyzeCasing(segmentChecks);
           analyzeMultiples(segmentChecks);
-        }
-
-        if (baseType === 'string') {
-          analyzeStringLengthRange(applicable, segmentOf);
         }
       },
     });

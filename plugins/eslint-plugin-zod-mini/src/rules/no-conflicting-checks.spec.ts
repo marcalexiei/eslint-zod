@@ -19,6 +19,7 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
       code: dedent`
         import * as z from 'zod/mini';
         z.string().check(z.minLength(3), z.trim(), z.minLength(1));
+        z.string().check(z.minLength(3), z.trim(), z.maxLength(2));
       `,
     },
     {
@@ -305,14 +306,6 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
       code: dedent`
         import * as z from 'zod/mini';
         z.string().check(z.minLength(5), z.maxLength(2)).parse('abc');
-      `,
-      errors: [{ messageId: 'impossibleCase' }],
-    },
-    {
-      name: 'empty string length range across a mutating check — zod throws on it',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.string().check(z.minLength(5), z.trim(), z.maxLength(3));
       `,
       errors: [{ messageId: 'impossibleCase' }],
     },

@@ -20,6 +20,7 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         import * as z from 'zod';
         z.string().min(3).trim().min(1);
         z.string().length(5).trim().length(3);
+        z.string().min(3).trim().max(2);
       `,
     },
     {
@@ -270,15 +271,6 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         z.string().min(5).max(2).parse('abc');
       `,
       errors: [{ messageId: 'impossibleCase' }],
-    },
-    {
-      name: 'empty string length range across a mutating method — zod throws on it',
-      code: dedent`
-        import * as z from 'zod';
-        z.string().min(5).trim().max(3);
-        z.string().max(3).toLowerCase().min(5);
-      `,
-      errors: [{ messageId: 'impossibleCase' }, { messageId: 'impossibleCase' }],
     },
     {
       name: 'empty number range (gt/lt)',

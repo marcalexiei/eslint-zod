@@ -107,7 +107,6 @@ Deliberately out of scope (too complex for a linter):
   Across a variable the pattern must also be a literal, or the same variable never reassigned
 - Format checks evaluated against `z.literal()` values
 - Checks on either side of a mutating check (`z.minLength(3), z.trim(), z.minLength(1)`) or of a callback check: they see different values, so they are not compared.
-  The exception is a string's `z.minLength()` above its `z.maxLength()` (`z.minLength(5), z.trim(), z.maxLength(3)`), which zod rejects when the schema is built
 
 ## When Not To Use It
 
