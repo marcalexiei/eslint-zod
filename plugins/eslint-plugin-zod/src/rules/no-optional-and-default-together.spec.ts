@@ -145,10 +145,11 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
       `,
     },
     {
-      name: 'default() after nonoptional()',
+      name: 'default() or optional() after nonoptional()',
       code: dedent`
         import * as z from 'zod';
         z.string().optional().nonoptional().default('a');
+        z.string().default('a').nonoptional().optional();
         const opt = z.string().optional();
         const required = opt.nonoptional();
         export const schema = required.default('a');
@@ -561,6 +562,34 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
         export const schema = num.describe('n');
       `,
       errors: [{ messageId: 'noOptionalAndDefaultTogether', line: 2 }],
+    },
+    {
+      name: 'a pair behind the binding does not hide one written at the chain',
+      code: dedent`
+        import * as z from 'zod';
+        const num = z.number().optional().default(1);
+        export const schema = num.default(2).optional();
+      `,
+      errors: [
+        { messageId: 'noOptionalAndDefaultTogether', line: 2 },
+        { messageId: 'noOptionalAndDefaultTogether', line: 3 },
+      ],
+    },
+    {
+      name: 'a pair behind the binding and a type change leave the calls after it',
+      code: dedent`
+        import * as z from 'zod';
+        const list = z.string().optional().default('a').array().optional();
+        export const schema = list.default([]);
+      `,
+      errors: [
+        { messageId: 'noOptionalAndDefaultTogether', line: 2 },
+        {
+          messageId: 'noOptionalAndDefaultTogetherOnBinding',
+          data: { binding: 'list', method: 'optional' },
+          line: 3,
+        },
+      ],
     },
     {
       name: 'no fix when only the shared schema would be left',

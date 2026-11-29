@@ -112,8 +112,11 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
   `getIdentifierValue(sourceCode, identifier)` in the same file is that initializer with `as`, `satisfies` and `!` skipped,
   and `getArgumentValue(sourceCode, argument)` is a call argument's value read the same way (`null` for a spread).
   `prefer-validate`, `no-dynamic-schema-value`, `no-reshape-on-refined-object`, `consistent-object-property-key-style` and `no-duplicate-schema-methods` follow variables through them too, so all rules agree.
-- `collectZodSchemaChain(node)` (tracker method) — the chain and constraints of the schema `node` builds, followed through the same bindings as `resolveZodSchema`, with `localStart` (the first call written at `node`) and `binding` (the variable it continues from).
+- `collectZodSchemaChain(node)` (tracker method) — the chain of the schema `node` builds, followed through the same bindings as `resolveZodSchema`, with `localStart` (the first call written at `node`) and `binding` (the variable it continues from).
   A rule reading it reports only on calls from `localStart` on: the earlier ones are the binding's, reported on its own chain and shared with its other uses, so a fix never touches them.
+  Its constraints come from `collectZodChainConstraints(methods)`, kept apart so that a rule computes them only when it reads them.
+  A call behind the variable cannot be deleted, so "one of two calls is redundant" holds only inline:
+  compare arguments across the variable with `areSameArguments` (`src/are-same-arguments.ts`), never by source text.
   All-or-nothing like `collectZodChainMethods`, and it requires a tracker built with `sourceCode`.
 - `createTracker({ kind })` — **required**: which specifiers the tracker records.
   `'value'` skips `import type { … }` and `{ type … }`; those bindings are erased at runtime, so a rule resolving a call site must not see them — that is every rule but one.

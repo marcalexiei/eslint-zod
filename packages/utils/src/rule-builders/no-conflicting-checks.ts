@@ -2,6 +2,7 @@ import type { ZodExportName, ZodIsoMemberName } from '@eslint-zod/zod-api';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
+import { areSameArguments } from '../are-same-arguments.js';
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import type { ZodSchemaBaseType } from '../get-zod-schema-base-type.js';
@@ -214,8 +215,12 @@ export function buildNoConflictingChecksCreate(
       ...context.options.at(0),
     };
 
-    const { createSchemaVisitor, collectZodSchemaChain, isZodFactoryChainItem } =
-      scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
+    const {
+      createSchemaVisitor,
+      collectZodSchemaChain,
+      collectZodChainConstraints,
+      isZodFactoryChainItem,
+    } = scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
     // The local schema the visited chain continues from.
     let binding: TSESTree.Identifier | null = null;
 
@@ -415,7 +420,7 @@ export function buildNoConflictingChecksCreate(
       entries: ReadonlyArray<AnalyzedCheck>,
       implies: (stronger: AnalyzedCheck, weaker: AnalyzedCheck) => boolean,
     ): void {
-      for (const weaker of entries) {
+      for (const weaker of entries.filter((it) => it.local)) {
         let strongest: AnalyzedCheck | undefined;
         for (const candidate of entries) {
           if (candidate === weaker || !implies(candidate, weaker)) {
@@ -441,7 +446,8 @@ export function buildNoConflictingChecksCreate(
     ): void {
       for (const [index, a] of entries.entries()) {
         for (const b of entries.slice(index + 1)) {
-          if (!holds(a, b) && !holds(b, a)) {
+          // Both behind the binding: the binding's own chain reports it.
+          if (b.local && !holds(a, b) && !holds(b, a)) {
             reportImpossiblePair(a, b);
           }
         }
@@ -465,7 +471,10 @@ export function buildNoConflictingChecksCreate(
       }
     }
 
-    /** Repeated `regex(...)`, compared by source text: two spellings of one pattern stay distinct. */
+    /**
+     * Repeated `regex(...)`, compared by source text: two spellings of one pattern stay distinct.
+     * Across the binding the text may be read in another scope or at another time.
+     */
     function analyzeRegex(checks: Array<AnalyzedCheck>): void {
       const entries = checks.filter(
         (check) =>
@@ -475,7 +484,15 @@ export function buildNoConflictingChecksCreate(
       );
       const pattern = (check: AnalyzedCheck): string =>
         context.sourceCode.getText(check.node.arguments[0]);
-      reportImplied(entries, (stronger, weaker) => pattern(stronger) === pattern(weaker));
+      reportImplied(entries, (stronger, weaker) =>
+        stronger.local === weaker.local
+          ? pattern(stronger) === pattern(weaker)
+          : areSameArguments(
+              stronger.node.arguments.slice(0, 1),
+              weaker.node.arguments.slice(0, 1),
+              context.sourceCode,
+            ),
+      );
     }
 
     /** `lowercase` + `uppercase` only matches strings without case distinctions. */
@@ -560,11 +577,8 @@ export function buildNoConflictingChecksCreate(
     }
 
     /** A literal either already satisfies a check (pointless) or never can (impossible). */
-    function analyzeLiteral(
-      chain: Array<{ name: string; node: TSESTree.CallExpression; local: boolean }>,
-      checks: Array<AnalyzedCheck>,
-    ): void {
-      const literal = readLiteralArgument(chain[0].node);
+    function analyzeLiteral(factory: TSESTree.CallExpression, checks: Array<AnalyzedCheck>): void {
+      const literal = readLiteralArgument(factory);
       if (literal === undefined) {
         return;
       }
@@ -576,11 +590,11 @@ export function buildNoConflictingChecksCreate(
       const literalDisplay: AnalyzedCheck = {
         canonical: 'literal',
         descriptor: { appliesTo: [] },
-        node: chain[0].node,
+        node: factory,
         rawName: 'literal',
         index: -1,
         origin: 'chained',
-        local: chain[0].local,
+        local: !binding,
       };
 
       for (const check of checks) {
@@ -600,12 +614,8 @@ export function buildNoConflictingChecksCreate(
     return createSchemaVisitor({
       localSchemas: true,
       onSchema(node, zodSchemaMeta): void {
-        const schemaChain = collectZodSchemaChain(node);
-        ({ binding } = schemaChain);
-        const chain = schemaChain.methods.map((item, index) => ({
-          ...item,
-          local: index >= schemaChain.localStart,
-        }));
+        const { methods: chain, localStart, binding: continuedFrom } = collectZodSchemaChain(node);
+        binding = continuedFrom;
         // `detectZodSchemaRootNode` resolves computed-member factories (`z['uuid']()`) that `collectZodChainMethods` cannot navigate,
         // leaving `chain` empty.
         // Bail rather than deref `chain[0]`.
@@ -636,7 +646,7 @@ export function buildNoConflictingChecksCreate(
             rawName: baseName,
             index: 0,
             origin: 'chained',
-            local: chain[0].local,
+            local: !binding,
           });
         }
 
@@ -647,7 +657,7 @@ export function buildNoConflictingChecksCreate(
             (ZOD_TYPE_CHANGING_METHODS.includes(item.name) ||
               ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(item.name)),
         );
-        const constraints = schemaChain.constraints.filter(
+        const constraints = collectZodChainConstraints(chain).filter(
           (it) => schemaEnd === -1 || it.chainIndex < schemaEnd,
         );
         // A `.check(...)` with an argument that is not a zod call (a callback, `trimIt`) may mutate too.
@@ -685,7 +695,7 @@ export function buildNoConflictingChecksCreate(
             literalValue: readLiteralArgument(constraint.node),
             index: index + 1,
             origin: constraint.origin,
-            local: chain[chainIndex].local,
+            local: chainIndex >= localStart,
           });
         }
 
@@ -695,7 +705,7 @@ export function buildNoConflictingChecksCreate(
 
         if (baseType === 'literal') {
           // Past a mutating check the value is no longer the literal.
-          analyzeLiteral(chain, checks.slice(0, segmentStarts.at(1)));
+          analyzeLiteral(chain[0].node, checks.slice(0, segmentStarts.at(1)));
           return;
         }
 

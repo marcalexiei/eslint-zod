@@ -414,11 +414,18 @@ describe('collectZodSchemaChain', () => {
       "import * as z from 'zod/mini';\nconst a = z.string().check(z.minLength(5));\na.check(z.maxLength(3));",
       { scope: zodMiniImportScope },
     );
-    const { constraints } = tracker.collectZodSchemaChain(find(LAST_CALL));
+    const { methods } = tracker.collectZodSchemaChain(find(LAST_CALL));
+    const constraints = tracker.collectZodChainConstraints(methods);
     expect(constraints.map((item) => [item.name, item.chainIndex])).toEqual([
       ['minLength', 1],
       ['maxLength', 2],
     ]);
+  });
+
+  it('reads a chain once', () => {
+    const { tracker, find } = track("import * as z from 'zod';\nconst a = z.string();\na.min(1);");
+    const call = find<TSESTree.CallExpression>(LAST_CALL);
+    expect(tracker.collectZodSchemaChain(call)).toBe(tracker.collectZodSchemaChain(call));
   });
 
   it('stops at a binding that is not provably a schema', () => {

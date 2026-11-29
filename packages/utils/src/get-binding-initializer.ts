@@ -4,11 +4,13 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import { findVariable } from './find-variable.js';
 import type { ScopeVariable, SourceCode } from './rule-types.js';
 
-/** The initializer of a variable declared once and never reassigned, which is its value wherever it is read. */
-export function getBindingInitializer(variable: ScopeVariable | null): TSESTree.Expression | null {
+/** Saves scanning every reference of a variable at each of its uses. */
+const initializerCache = new WeakMap<ScopeVariable, TSESTree.Expression | null>();
+
+function findBindingInitializer(variable: ScopeVariable): TSESTree.Expression | null {
   // More than one definition means the binding is re-declared; a type of the same name holds no value.
-  const definitions = variable?.defs.filter((it) => it.type !== 'Type');
-  if (!variable || definitions?.length !== 1) {
+  const definitions = variable.defs.filter((it) => it.type !== 'Type');
+  if (definitions.length !== 1) {
     return null;
   }
   const [definition] = definitions;
@@ -21,8 +23,24 @@ export function getBindingInitializer(variable: ScopeVariable | null): TSESTree.
   return reassigned ? null : definition.node.init;
 }
 
+/** The initializer of a variable declared once and never reassigned, which is its value wherever it is read. */
+export function getBindingInitializer(variable: ScopeVariable | null): TSESTree.Expression | null {
+  if (!variable) {
+    return null;
+  }
+  const cached = initializerCache.get(variable);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const initializer = findBindingInitializer(variable);
+  initializerCache.set(variable, initializer);
+  return initializer;
+}
+
 /** `node` without the `as`, `satisfies` and `!` around it, none of which changes the value. */
-export function skipTypeAssertions(node: TSESTree.Expression): TSESTree.Expression {
+export function skipTypeAssertions(node: TSESTree.Expression): TSESTree.Expression;
+export function skipTypeAssertions(node: TSESTree.Node): TSESTree.Node;
+export function skipTypeAssertions(node: TSESTree.Node): TSESTree.Node {
   let current = node;
   while (
     current.type === AST_NODE_TYPES.TSAsExpression ||

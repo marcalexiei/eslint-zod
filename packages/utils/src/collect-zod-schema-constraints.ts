@@ -78,7 +78,9 @@ export function isZodCheckMethodName(name: string): boolean {
  */
 export function collectZodSchemaConstraints(opts: {
   /** Chain items from `collectZodChainMethods`; an item without `member` counts as a factory. */
-  methods: Array<Pick<ZodChainItem, 'name' | 'node'> & Partial<Pick<ZodChainItem, 'member'>>>;
+  methods: ReadonlyArray<
+    Pick<ZodChainItem, 'name' | 'node'> & Partial<Pick<ZodChainItem, 'member'>>
+  >;
 
   /** Detector bound to the file's imports (see `detectZodSchemaRootNode`). */
   detectZodSchemaRootNode: (node: TSESTree.Node) => ZodSchemaMeta | null;

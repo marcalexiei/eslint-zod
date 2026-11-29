@@ -46,9 +46,10 @@ A chain continuing from a local schema is compared with that schema's chain:
 with `const opt = z.string().optional()`, `opt.optional()` is reported, and the message names `opt`.
 Across the variable only an identical call repeats, so `opt.optional()` is reported and narrowing a shared schema (`base.min(5)` on `.min(3)`) is not.
 Arguments are the same when they are equal constants or the same variable, never reassigned.
-The call behind the variable is shared, so a call restoring what a method in between undid is not reported:
-`.strict()` after `.loose()`, `.partial()` after `.required()`, `.optional()` after `.nonoptional()`.
-Neither is `.clone()`, which makes a distinct schema each time.
+The call behind the variable is shared, so a wrapper or an object mode must be repeated right away:
+with another method in between the second call can matter.
+`opt.refine(check).optional()` skips the check for `undefined`, and `.loose().strict()` restores a mode.
+`.clone()` is never compared across the variable, since it makes a distinct schema each time.
 A repeat written entirely behind the variable is reported there, once.
 A schema is followed only through a variable that is declared once and never reassigned.
 

@@ -59,20 +59,29 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
   create(context, [{ preferredMethod }]) {
     const { sourceCode } = context;
 
-    const { createSchemaVisitor, collectZodSchemaChain, isZodFactoryChainItem } =
-      zodImportScope.createTracker({ kind: 'value', sourceCode });
+    const {
+      createSchemaVisitor,
+      collectZodSchemaChain,
+      collectZodChainConstraints,
+      isZodFactoryChainItem,
+    } = zodImportScope.createTracker({ kind: 'value', sourceCode });
 
     return createSchemaVisitor({
       localSchemas: true,
       onSchema(node): void {
-        const { methods, constraints, localStart, binding } = collectZodSchemaChain(node);
+        const { methods, localStart, binding } = collectZodSchemaChain(node);
 
         // Pair the two only on the same schema:
         // in `z.string().optional().array().default([])` they sit on either side of a type change.
         let optionalMethod: (typeof methods)[number] | undefined;
         let defaultMethod: (typeof methods)[number] | undefined;
-        for (const method of methods) {
-          if (ZOD_TYPE_CHANGING_METHODS.includes(method.name)) {
+        for (const [index, method] of methods.entries()) {
+          // A pair behind the binding is reported on the binding's own chain.
+          if (index === localStart && optionalMethod && defaultMethod) {
+            optionalMethod = undefined;
+            defaultMethod = undefined;
+          }
+          if (ZOD_TYPE_CHANGING_METHODS.includes(method.name) || method.name === 'nonoptional') {
             optionalMethod = undefined;
             defaultMethod = undefined;
           } else if (
@@ -81,15 +90,13 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
           ) {
             // What follows is called on a parse result or the like, not on a schema.
             break;
-          } else if (method.name === 'nonoptional') {
-            optionalMethod = undefined;
           } else if (method.name === 'optional') {
             optionalMethod ??= method;
           } else if (method.name === 'default') {
             defaultMethod ??= method;
           }
 
-          if (optionalMethod && defaultMethod) {
+          if (index >= localStart && optionalMethod && defaultMethod) {
             break;
           }
         }
@@ -104,10 +111,6 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
             ? [defaultMethod, optionalMethod]
             : [optionalMethod, defaultMethod];
         const reportNode = later.node;
-        // Both behind the binding: the binding's own chain reports it.
-        if (methods.indexOf(later) < localStart) {
-          return;
-        }
 
         const methodToRemove = preferredMethod === 'default' ? optionalMethod : defaultMethod;
         // A call behind the binding is shared with every other use of it, so it is not removed.
@@ -141,7 +144,11 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
           fix(fixer) {
             if (
               readsZodSchemaKind(sourceCode, nodeToRemove) ||
-              restoresZodMetadata(methods, constraints, methods.indexOf(methodToRemove))
+              restoresZodMetadata(
+                methods,
+                collectZodChainConstraints(methods),
+                methods.indexOf(methodToRemove),
+              )
             ) {
               return null;
             }

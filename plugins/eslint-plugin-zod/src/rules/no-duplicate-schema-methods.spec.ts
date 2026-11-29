@@ -400,6 +400,49 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       `,
     },
     {
+      name: 'a wrapper repeated past a check of what the const binding returns',
+      code: dedent`
+        import * as z from 'zod';
+        const opt = z.string().optional();
+        export const a = opt.refine((v) => v !== undefined).optional();
+        export const b = opt.overwrite((v) => v).optional();
+        export const c = opt.superRefine(() => {}).optional();
+        export const d = opt.check(() => {}).optional();
+        const def = z.string().default('a');
+        export const e = def.refine((v) => v !== 'a').default('a');
+      `,
+    },
+    {
+      name: 'a wrapper repeated past an opposing one across a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const required = z.string().nonoptional();
+        export const a = required.default('a').nonoptional();
+        export const b = required.prefault('a').nonoptional();
+        export const c = required.catch('a').nonoptional();
+        const def = z.string().default('a');
+        export const d = def.nonoptional().default('a');
+        const caught = z.string().catch('a');
+        export const e = caught.nonoptional().catch('a');
+        const pre = z.string().prefault('a');
+        export const f = pre.optional().prefault('a');
+        export const g = pre.nonoptional().prefault('a');
+      `,
+    },
+    {
+      name: 'a repeat dropping metadata written since the const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const opt = z.string().optional();
+        export const a = opt.describe('a').optional();
+        export const b = opt.meta({ description: 'a' }).optional();
+        const strict = z.object({}).strict();
+        export const c = strict.describe('a').strict();
+        const partial = z.object({ a: z.string() }).partial().describe('a');
+        export const d = partial.partial();
+      `,
+    },
+    {
       name: 'optional() after nonoptional() across a const binding',
       code: dedent`
         import * as z from 'zod';
@@ -889,6 +932,20 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         {
           messageId: 'noDuplicateSchemaMethodOnBinding',
           data: { method: 'normalize', binding: 'base' },
+        },
+      ],
+    },
+    {
+      name: 'an asserted argument already used on a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.array(z.string()).default([] as string[]);
+        export const schema = base.default([] as string[]);
+      `,
+      errors: [
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'default', binding: 'base' },
         },
       ],
     },

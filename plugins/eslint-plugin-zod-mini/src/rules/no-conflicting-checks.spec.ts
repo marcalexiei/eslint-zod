@@ -267,6 +267,29 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         export const schema = base.check(z.minLength(5), z.maxLength(8));
       `,
     },
+    {
+      name: 'a pattern of the same text that names another variable',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const pattern = /a/;
+        const base = z.string().check(z.regex(pattern));
+        export function build(pattern) {
+          return base.check(z.regex(pattern));
+        }
+      `,
+    },
+    {
+      name: 'a pattern reassigned or built again since the const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        let pattern = /a/;
+        const base = z.string().check(z.regex(pattern));
+        pattern = /b/;
+        export const schema = base.check(z.regex(pattern));
+        const built = z.string().check(z.regex(build()));
+        export const other = built.check(z.regex(build()));
+      `,
+    },
   ],
   invalid: [
     {
@@ -850,6 +873,21 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         export const schema = id.check(z.length(5));
       `,
       errors: [{ messageId: 'impossibleCase', line: 3 }],
+    },
+    {
+      name: 'a pattern already used on a const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string().check(z.regex(/a/));
+        export const schema = base.check(z.regex(/a/));
+      `,
+      errors: [
+        {
+          messageId: 'redundantCheck',
+          data: { redundant: 'regex(/a/)', by: 'regex(/a/)', byBinding: ' on `base`' },
+          line: 3,
+        },
+      ],
     },
     {
       name: 'a finding behind the binding is reported on the binding only',

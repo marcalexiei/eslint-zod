@@ -229,6 +229,29 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         export const schema = base.min(5).max(8);
       `,
     },
+    {
+      name: 'a pattern of the same text that names another variable',
+      code: dedent`
+        import * as z from 'zod';
+        const pattern = /a/;
+        const base = z.string().regex(pattern);
+        export function build(pattern) {
+          return base.regex(pattern);
+        }
+      `,
+    },
+    {
+      name: 'a pattern reassigned or built again since the const binding',
+      code: dedent`
+        import * as z from 'zod';
+        let pattern = /a/;
+        const base = z.string().regex(pattern);
+        pattern = /b/;
+        export const schema = base.regex(pattern);
+        const built = z.string().regex(build());
+        export const other = built.regex(build());
+      `,
+    },
   ],
   invalid: [
     {
@@ -684,6 +707,37 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         export const schema = id.length(5);
       `,
       errors: [{ messageId: 'impossibleCase', line: 3 }],
+    },
+    {
+      name: 'a pattern already used on a const binding',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().regex(/a/);
+        export const schema = base.regex(/a/);
+      `,
+      errors: [
+        {
+          messageId: 'redundantCheck',
+          data: { redundant: 'regex(/a/)', by: 'regex(/a/)', byBinding: ' on `base`' },
+          line: 3,
+        },
+      ],
+    },
+    {
+      name: 'content checks and multiples behind the binding are reported on the binding only',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().startsWith('a').startsWith('b').includes('c').includes('cd');
+        export const schema = base.startsWith('a1');
+        const even = z.number().multipleOf(2).multipleOf(4);
+        export const positive = even.positive();
+      `,
+      errors: [
+        { messageId: 'impossibleCase', line: 2 },
+        { messageId: 'redundantCheck', line: 2 },
+        { messageId: 'impossibleCase', line: 3 },
+        { messageId: 'redundantCheck', line: 4 },
+      ],
     },
     {
       name: 'a finding behind the binding is reported on the binding only',
