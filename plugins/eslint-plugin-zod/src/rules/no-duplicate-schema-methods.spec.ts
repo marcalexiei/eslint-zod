@@ -545,6 +545,24 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       ],
     },
     {
+      name: 'selective method repeated with an argument that reads the same each time',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ a: z.string() }).partial(MASKS.a).partial(MASKS.a);
+        z.object({ a: z.string() }).required({ [key]: true }).required({ [key]: true });
+        z.enum(['a', 'b']).exclude([...keys]).exclude([...keys]);
+        let last = ['a'] as const;
+        last = ['b'];
+        z.enum(['a', 'b']).extract(last).extract(last);
+      `,
+      errors: [
+        { messageId: 'noDuplicateSchemaMethod', data: { method: 'partial' } },
+        { messageId: 'noDuplicateSchemaMethod', data: { method: 'required' } },
+        { messageId: 'noDuplicateSchemaMethod', data: { method: 'exclude' } },
+        { messageId: 'noDuplicateSchemaMethod', data: { method: 'extract' } },
+      ],
+    },
+    {
       name: 'readonly() repeated past default() or catch(), one call being redundant',
       code: dedent`
         import * as z from 'zod';

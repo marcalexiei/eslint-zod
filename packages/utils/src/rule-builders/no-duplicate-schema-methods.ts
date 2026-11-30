@@ -78,6 +78,30 @@ const KEY_ADDING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
   'safeExtend',
 ]);
 
+/** Whether evaluating `node` again gives the same value, so equal text means an equal argument. */
+function isSameOnEachRead(node: TSESTree.Node): boolean {
+  switch (node.type) {
+    case AST_NODE_TYPES.Identifier:
+    case AST_NODE_TYPES.Literal:
+      return true;
+    case AST_NODE_TYPES.ArrayExpression:
+      return node.elements.every((it) => it === null || isSameOnEachRead(it));
+    case AST_NODE_TYPES.ObjectExpression:
+      return node.properties.every((it) => isSameOnEachRead(it));
+    case AST_NODE_TYPES.Property:
+      return (!node.computed || isSameOnEachRead(node.key)) && isSameOnEachRead(node.value);
+    case AST_NODE_TYPES.SpreadElement:
+      return isSameOnEachRead(node.argument);
+    case AST_NODE_TYPES.MemberExpression:
+      return isSameOnEachRead(node.object) && (!node.computed || isSameOnEachRead(node.property));
+    case AST_NODE_TYPES.TSAsExpression:
+    case AST_NODE_TYPES.TSSatisfiesExpression:
+      return isSameOnEachRead(node.expression);
+    default:
+      return false;
+  }
+}
+
 interface AppliedEntry extends AppliedCheck {
   /** Written at the reported chain rather than behind its binding. */
   local: boolean;
@@ -88,7 +112,7 @@ interface AppliedEntry extends AppliedCheck {
 function getCheckKey(check: AppliedCheck, sourceCode: Readonly<SourceCode>): string | null {
   if (SELECTIVE_METHODS.has(check.name)) {
     const args = check.node.arguments;
-    return areSameArguments(args, args, sourceCode)
+    return args.every((it) => isSameOnEachRead(it))
       ? `${check.name}(${args.map((it) => sourceCode.getText(it)).join()})`
       : null;
   }
