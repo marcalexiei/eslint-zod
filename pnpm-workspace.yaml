@@ -52,3 +52,6 @@ minimumReleaseAgeExclude:
   - nanoid@3.3.18
 
 autoDedupe: true
+
+lockfile:
+  includeResolutionSettings: true
