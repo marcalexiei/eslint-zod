@@ -12,14 +12,12 @@ export const noConflictingChecks = createZodMiniPluginRule({
         'Disallow check combinations that can never match, are redundant, or do not apply to the schema type',
     },
     messages: {
-      impossibleCase:
-        'These checks can never all pass: `{{first}}`{{firstBinding}} conflicts with `{{second}}`.',
-      redundantCheck: '`{{redundant}}` is redundant: `{{by}}`{{byBinding}} already implies it.',
-      confusingCombination:
-        'Combining `{{first}}`{{firstBinding}} and `{{second}}` is almost certainly a mistake.',
-      pointlessCheck: '`{{check}}` is pointless here: {{reason}}.',
+      impossibleCase: 'These checks can never all pass: {{first}} conflicts with {{second}}.',
+      redundantCheck: '{{redundant}} is redundant: {{by}} already implies it.',
+      confusingCombination: 'Combining {{first}} and {{second}} is almost certainly a mistake.',
+      pointlessCheck: '{{check}} is pointless here: {{reason}}.',
       inapplicableCheck:
-        '`{{check}}` does not apply to a `{{baseType}}` schema: it will silently no-op or reject every value.',
+        '{{check}} does not apply to a `{{baseType}}` schema: it will silently no-op or reject every value.',
     },
     schema: [
       {

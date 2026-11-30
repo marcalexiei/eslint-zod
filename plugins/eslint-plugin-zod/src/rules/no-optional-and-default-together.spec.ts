@@ -166,6 +166,16 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
   ],
   invalid: [
     {
+      name: 'a pair on a const binding that is parsed is reported once',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().optional().default('a');
+        base.parse(input);
+      `,
+      errors: [{ messageId: 'noOptionalAndDefaultTogether', line: 2 }],
+      output: null,
+    },
+    {
       name: 'no fix when it would bring back a dropped description',
       options: [{ preferredMethod: 'optional' }],
       code: dedent`

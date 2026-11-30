@@ -78,33 +78,8 @@ const KEY_ADDING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
   'safeExtend',
 ]);
 
-/** Whether evaluating `node` again gives the same value, so equal text means an equal argument. */
-function isSameOnEachRead(node: TSESTree.Node): boolean {
-  switch (node.type) {
-    case AST_NODE_TYPES.Identifier:
-    case AST_NODE_TYPES.Literal:
-      return true;
-    case AST_NODE_TYPES.ArrayExpression:
-      return node.elements.every((it) => it === null || isSameOnEachRead(it));
-    case AST_NODE_TYPES.ObjectExpression:
-      return node.properties.every((it) => isSameOnEachRead(it));
-    case AST_NODE_TYPES.Property:
-      return (!node.computed || isSameOnEachRead(node.key)) && isSameOnEachRead(node.value);
-    case AST_NODE_TYPES.SpreadElement:
-      return isSameOnEachRead(node.argument);
-    case AST_NODE_TYPES.MemberExpression:
-      return isSameOnEachRead(node.object) && (!node.computed || isSameOnEachRead(node.property));
-    case AST_NODE_TYPES.TSAsExpression:
-    case AST_NODE_TYPES.TSSatisfiesExpression:
-      return isSameOnEachRead(node.expression);
-    default:
-      return false;
-  }
-}
-
-/** A check still in effect: where it was written, and its arguments. */
-interface AppliedEntry {
-  name: string;
+interface AppliedEntry extends AppliedCheck {
+  /** Written at the reported chain rather than behind its binding. */
   local: boolean;
   args: ReadonlyArray<TSESTree.Node>;
 }
@@ -113,7 +88,7 @@ interface AppliedEntry {
 function getCheckKey(check: AppliedCheck, sourceCode: Readonly<SourceCode>): string | null {
   if (SELECTIVE_METHODS.has(check.name)) {
     const args = check.node.arguments;
-    return args.every((it) => isSameOnEachRead(it))
+    return areSameArguments(args, args, sourceCode)
       ? `${check.name}(${args.map((it) => sourceCode.getText(it)).join()})`
       : null;
   }
@@ -147,28 +122,16 @@ function forgetValueChecks(seen: Map<string, AppliedEntry>, changedBy: string): 
   }
 }
 
-/** Drops the key-wise checks made before `method` added keys. */
-function forgetKeyWiseChecks(seen: Map<string, AppliedEntry>, method: string): void {
-  if (!KEY_ADDING_METHODS.has(method)) {
-    return;
-  }
-  for (const [key, { name }] of seen) {
-    if (KEY_WISE_METHODS.has(name)) {
-      seen.delete(key);
-    }
-  }
-}
-
-/**
- * Drops a shared schema's wrappers and object modes when another method is called,
- * since it may make a repeat matter; inline, the earlier call can be deleted instead.
- */
-function forgetSharedChecks(seen: Map<string, AppliedEntry>, method: string): void {
-  for (const [key, { name, local }] of seen) {
-    if (!local && name !== method && METADATA_DROPPING_METHODS.has(name)) {
-      seen.delete(key);
-    }
-  }
+/** Whether a repeat of `entry` can matter again once `method` is called. */
+function isUndoneBy({ name, local }: AppliedEntry, method: string): boolean {
+  return (
+    (name === 'describe' && METADATA_DROPPING_METHODS.has(method)) ||
+    // What `catch` returned can still fail here, leaving the next `catch` to handle it.
+    (name === 'catch' && (method === 'refine' || isZodCheckMethodName(method))) ||
+    (KEY_WISE_METHODS.has(name) && KEY_ADDING_METHODS.has(method)) ||
+    // Inline, the earlier wrapper or object mode could be deleted instead; a shared one cannot.
+    (!local && name !== method && METADATA_DROPPING_METHODS.has(name))
+  );
 }
 
 /** Message ids reported by the rule; implemented by each plugin's `messages`. */
@@ -189,12 +152,13 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
   const excluded: ReadonlyArray<string> = excludedMethods;
 
   return function create(context) {
+    const { sourceCode } = context;
     const {
       createSchemaVisitor,
       collectZodSchemaChain,
       collectZodChainConstraints,
       isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
+    } = scope.createTracker({ kind: 'value', sourceCode });
 
     return createSchemaVisitor({
       localSchemas: true,
@@ -203,43 +167,19 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
         // Read only when the chain has a `.check(...)`.
         let constraints: Array<ZodSchemaConstraint> | undefined;
         const seen = new Map<string, AppliedEntry>();
-        let local = false;
-        // Where the repeat last found by `isRepeat` was first called.
-        let repeatsLocal = true;
 
-        const report = (reported: TSESTree.Node, method: string): void => {
-          // A repeat behind the binding is reported on the binding's own chain.
-          if (!local) {
-            return;
-          }
-          context.report(
-            repeatsLocal || !binding
-              ? { node: reported, messageId: 'noDuplicateSchemaMethod', data: { method } }
-              : {
-                  node: reported,
-                  messageId: 'noDuplicateSchemaMethodOnBinding',
-                  data: { method, binding: binding.name },
-                },
-          );
-        };
-
-        // Records `check`; whether it repeats one still in effect.
-        const isRepeat = (
-          check: AppliedCheck,
-          tracked: boolean,
-          args: ReadonlyArray<TSESTree.Node> = check.node.arguments,
-        ): boolean => {
-          const key = tracked ? getCheckKey(check, context.sourceCode) : null;
+        // Records `check`, and reports it on `reported` when it repeats one still in effect.
+        const apply = (check: AppliedEntry, reported: TSESTree.Node, tracked: boolean): void => {
+          const key = tracked ? getCheckKey(check, sourceCode) : null;
           const earlier = key === null ? undefined : seen.get(key);
           // Across the binding only an identical call repeats: `base.min(5)` narrows a shared `base.min(3)`.
           // A clone never does, and the key of `normalize` already holds its argument.
           const repeated =
             earlier !== undefined &&
-            (earlier.local === local ||
+            (earlier.local === check.local ||
               (check.name !== 'clone' &&
                 (check.name === 'normalize' ||
-                  areSameArguments(earlier.args, args, context.sourceCode))));
-          repeatsLocal = earlier?.local ?? true;
+                  areSameArguments(earlier.args, check.args, sourceCode))));
           if (mayWriteZodDescription(check)) {
             seen.delete('describe');
           }
@@ -247,19 +187,37 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
             forgetValueChecks(seen, check.name);
           }
           if (key !== null) {
-            seen.set(key, { name: check.name, local, args });
+            seen.set(key, check);
           }
-          return repeated;
+          if (
+            !repeated ||
+            // A repeat behind the binding is reported on the binding's own chain.
+            !check.local ||
+            (PEELABLE_WRAPPERS.has(check.name) && readsZodSchemaKind(sourceCode, check.node))
+          ) {
+            return;
+          }
+          context.report(
+            binding && !earlier.local
+              ? {
+                  node: reported,
+                  messageId: 'noDuplicateSchemaMethodOnBinding',
+                  data: { method: check.name, binding: binding.name },
+                }
+              : {
+                  node: reported,
+                  messageId: 'noDuplicateSchemaMethod',
+                  data: { method: check.name },
+                },
+          );
         };
 
         for (const [index, method] of methods.entries()) {
-          local = index >= localStart;
-          if (binding) {
-            forgetSharedChecks(seen, method.name);
-          }
-          // What `catch` returned can still fail here, leaving the next `catch` to handle it.
-          if (method.name === 'refine' || isZodCheckMethodName(method.name)) {
-            seen.delete('catch');
+          const local = index >= localStart;
+          for (const [key, entry] of seen) {
+            if (isUndoneBy(entry, method.name)) {
+              seen.delete(key);
+            }
           }
           // A type-changing method starts a new segment: what follows constrains a different schema.
           if (ZOD_TYPE_CHANGING_METHODS.includes(method.name)) {
@@ -271,35 +229,24 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
             for (const argument of method.node.arguments) {
               constraints ??= collectZodChainConstraints(methods);
               const check = constraints.find((it) => it.node === argument);
-              if (!check) {
+              if (check) {
+                apply(
+                  { ...check, local, args: check.node.arguments },
+                  check.node,
+                  comparedCheckArguments.includes(check.name),
+                );
+              } else {
                 // A custom check may rewrite the value or the description.
                 seen.delete('describe');
                 forgetValueChecks(seen, 'check');
-              } else if (isRepeat(check, comparedCheckArguments.includes(check.name))) {
-                report(check.node, check.name);
               }
             }
           } else {
-            if (METADATA_DROPPING_METHODS.has(method.name)) {
-              seen.delete('describe');
-            }
-            forgetKeyWiseChecks(seen, method.name);
             // A wrapper factory takes the schema first: `z.optional(schema)` is `schema.optional()`.
             const isWrapperFactory =
               PEELABLE_WRAPPERS.has(method.name) && isZodFactoryChainItem(method);
-            if (
-              isRepeat(
-                method,
-                !excluded.includes(method.name),
-                method.node.arguments.slice(isWrapperFactory ? 1 : 0),
-              ) &&
-              !(
-                PEELABLE_WRAPPERS.has(method.name) &&
-                readsZodSchemaKind(context.sourceCode, method.node)
-              )
-            ) {
-              report(node, method.name);
-            }
+            const args = method.node.arguments.slice(isWrapperFactory ? 1 : 0);
+            apply({ ...method, local, args }, node, !excluded.includes(method.name));
           }
         }
       },

@@ -670,7 +670,7 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
       errors: [
         {
           messageId: 'impossibleCase',
-          data: { first: 'min(5)', firstBinding: ' on `base`', second: 'max(3)' },
+          data: { first: '`min(5)` on `base`', second: '`max(3)`' },
           line: 3,
         },
       ],
@@ -686,7 +686,7 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
       errors: [
         {
           messageId: 'redundantCheck',
-          data: { redundant: 'max(10)', by: 'max(3)', byBinding: ' on `trimmed`' },
+          data: { redundant: '`max(10)`', by: '`max(3)` on `trimmed`' },
           line: 4,
         },
       ],
@@ -710,7 +710,7 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
       errors: [
         {
           messageId: 'redundantCheck',
-          data: { redundant: 'regex(/a/)', by: 'regex(/a/)', byBinding: ' on `base`' },
+          data: { redundant: '`regex(/a/)`', by: '`regex(/a/)` on `base`' },
           line: 3,
         },
       ],
