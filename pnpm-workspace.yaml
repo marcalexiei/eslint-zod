@@ -16,8 +16,8 @@ catalogs:
     # 0.23.7 moves to rolldown 1.3, while vite (via vitest) still needs 1.2
     tsdown: '0.23.5'
     # keep `@vitest/coverage-v8` aligned with `vitest`
-    '@vitest/coverage-v8': '5.1.0'
-    vitest: '5.1.0'
+    '@vitest/coverage-v8': '5.1.1'
+    vitest: '5.1.1'
 
     # published-artifact checks
     '@arethetypeswrong/cli': '0.18.5'
