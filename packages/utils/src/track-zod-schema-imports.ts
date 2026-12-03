@@ -205,15 +205,6 @@ export interface ZodSchemaImportTracker {
    */
   collectZodChainMethods: (node: TSESTree.CallExpression) => Array<ZodChainItem>;
 
-  /**
-   * Locates a method chained onto a schema — one name, or the first chained of several.
-   * Presence is decided on `getZodChainedMethodNames`,
-   * so an aliased factory (`import { number as finite }`) is not a match
-   * and a computed factory (`z['number']().finite()`) still is.
-   *
-   * `null` means not chained: do not report.
-   * A match with `member: null` means chained but unnameable: report without a fix.
-   */
   /** Whether a chain item is the schema factory rather than a method called on a schema. */
   isZodFactoryChainItem: (item: Pick<ZodChainItem, 'member'>) => boolean;
 
@@ -223,6 +214,15 @@ export interface ZodSchemaImportTracker {
    */
   getZodChainFactory: (node: TSESTree.CallExpression) => ZodChainItem | null;
 
+  /**
+   * Locates a method chained onto a schema — one name, or the first chained of several.
+   * Presence is decided on `getZodChainedMethodNames`,
+   * so an aliased factory (`import { number as finite }`) is not a match
+   * and a computed factory (`z['number']().finite()`) still is.
+   *
+   * `null` means not chained: do not report.
+   * A match with `member: null` means chained but unnameable: report without a fix.
+   */
   findZodChainedMethod: (
     node: TSESTree.CallExpression,
     meta: ZodSchemaMeta,
