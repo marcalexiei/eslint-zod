@@ -69,8 +69,16 @@ ruleTester.run(requireBrandTypeParameter.name, requireBrandTypeParameter, {
         brand();
       `,
     },
+    {
+      name: 'brand() called on a parse result',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.any().parse(input).brand();
+        const schema = z.any();
+        schema.parse(input).brand();
+      `,
+    },
   ],
-
   invalid: [
     suggest(
       'after a property access',
@@ -154,5 +162,18 @@ ruleTester.run(requireBrandTypeParameter.name, requireBrandTypeParameter, {
       `,
       errors: [{ messageId: 'missingTypeParameter' }],
     },
+    suggest(
+      'on a const binding',
+      dedent`
+        import * as z from 'zod/mini';
+        const base = z.string();
+        export const schema = base.check(z.minLength(1)).brand();
+      `,
+      dedent`
+        import * as z from 'zod/mini';
+        const base = z.string();
+        export const schema = base.check(z.minLength(1));
+      `,
+    ),
   ],
 });

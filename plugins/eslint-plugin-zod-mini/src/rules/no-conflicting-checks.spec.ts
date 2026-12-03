@@ -19,6 +19,7 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
       code: dedent`
         import * as z from 'zod/mini';
         z.string().check(z.minLength(3), z.trim(), z.minLength(1));
+        z.string().check(z.minLength(3), z.trim(), z.maxLength(2));
       `,
     },
     {
@@ -259,6 +260,37 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         z.string().check(z.startsWith('a')).parse('ab').startsWith('b');
       `,
     },
+    {
+      name: 'a local schema narrowing its binding is not redundant',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string().check(z.minLength(3), z.maxLength(10));
+        export const schema = base.check(z.minLength(5), z.maxLength(8));
+      `,
+    },
+    {
+      name: 'a pattern of the same text that names another variable',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const pattern = /a/;
+        const base = z.string().check(z.regex(pattern));
+        export function build(pattern) {
+          return base.check(z.regex(pattern));
+        }
+      `,
+    },
+    {
+      name: 'a pattern reassigned or built again since the const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        let pattern = /a/;
+        const base = z.string().check(z.regex(pattern));
+        pattern = /b/;
+        export const schema = base.check(z.regex(pattern));
+        const built = z.string().check(z.regex(build()));
+        export const other = built.check(z.regex(build()));
+      `,
+    },
   ],
   invalid: [
     {
@@ -274,14 +306,6 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
       code: dedent`
         import * as z from 'zod/mini';
         z.string().check(z.minLength(5), z.maxLength(2)).parse('abc');
-      `,
-      errors: [{ messageId: 'impossibleCase' }],
-    },
-    {
-      name: 'empty string length range across a mutating check — zod throws on it',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.string().check(z.minLength(5), z.trim(), z.maxLength(3));
       `,
       errors: [{ messageId: 'impossibleCase' }],
     },
@@ -802,6 +826,70 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
         z.number().check(z.gte(-5), z.lte(-10));
       `,
       errors: [{ messageId: 'impossibleCase' }],
+    },
+    {
+      name: 'a check conflicting with one behind a const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string().check(z.minLength(5));
+        export const schema = base.check(z.maxLength(3));
+      `,
+      errors: [
+        {
+          messageId: 'impossibleCase',
+          data: { first: '`minLength(5)` on `base`', second: '`maxLength(3)`' },
+          line: 3,
+        },
+      ],
+    },
+    {
+      name: 'a check implied by one behind a chain of bindings',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string().check(z.maxLength(3));
+        const trimmed = base as z.ZodMiniString;
+        export const schema = trimmed.check(z.maxLength(10));
+      `,
+      errors: [
+        {
+          messageId: 'redundantCheck',
+          data: { redundant: '`maxLength(10)`', by: '`maxLength(3)` on `trimmed`' },
+          line: 4,
+        },
+      ],
+    },
+    {
+      name: 'a format behind the binding against a local length',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const id = z.uuid();
+        export const schema = id.check(z.length(5));
+      `,
+      errors: [{ messageId: 'impossibleCase', line: 3 }],
+    },
+    {
+      name: 'a pattern already used on a const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string().check(z.regex(/a/));
+        export const schema = base.check(z.regex(/a/));
+      `,
+      errors: [
+        {
+          messageId: 'redundantCheck',
+          data: { redundant: '`regex(/a/)`', by: '`regex(/a/)` on `base`' },
+          line: 3,
+        },
+      ],
+    },
+    {
+      name: 'a finding behind the binding is reported on the binding only',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const base = z.string().check(z.minLength(5), z.maxLength(3));
+        export const schema = z.optional(base);
+      `,
+      errors: [{ messageId: 'impossibleCase', line: 2 }],
     },
   ],
 });

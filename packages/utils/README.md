@@ -70,7 +70,7 @@ Each rule shared between `eslint-plugin-zod` and `eslint-plugin-zod-mini` (some 
 - `buildNoAnySchemaCreate(scope)`
 - `buildNoCoerceBooleanCreate(scope)`
 - `buildNoConflictingChecksCreate(scope)` — also exports the `NoConflictingChecksOptions` and `NoConflictingChecksMessageIds` contracts
-- `buildNoDuplicateSchemaMethodsCreate(scope, excludedMethods, comparedCheckArguments?)` — an `as const` list naming a type-changing method, `check` or `with` is a type error, since the rule never compares it; only the listed `.check(...)` arguments are compared; a repeat is reported only while the earlier call is still in effect; also exports `NoDuplicateSchemaMethodsExclusions`
+- `buildNoDuplicateSchemaMethodsCreate(scope, excludedMethods, comparedCheckArguments?)` — an `as const` list naming a type-changing method, `check` or `with` is a type error, since the rule never compares it; only the listed `.check(...)` arguments are compared; a repeat is reported only while the earlier call is still in effect; also exports `NoDuplicateSchemaMethodsExclusions` and `NoDuplicateSchemaMethodsMessageIds`
 - `buildNoDuplicateUnionMembersCreate(scope)` — also covers `zod/v4/core`'s `_union`, `_discriminatedUnion`, `_enum` and `_literal` builders
 - `buildNoDynamicSchemaValueCreate(scope)`
 - `buildNoEmptyCustomSchemaCreate(scope)`

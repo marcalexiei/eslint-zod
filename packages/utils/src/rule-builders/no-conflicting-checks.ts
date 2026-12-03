@@ -2,6 +2,7 @@ import type { ZodExportName, ZodIsoMemberName } from '@eslint-zod/zod-api';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
+import { areSameArguments } from '../are-same-arguments.js';
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import type { ZodSchemaBaseType } from '../get-zod-schema-base-type.js';
@@ -101,6 +102,8 @@ interface AnalyzedCheck {
   /** Position in the chain, to report the later element of a pair. */
   index: number;
   origin: ZodSchemaConstraint['origin'];
+  /** The local schema the check sits behind, `null` when written at the reported chain. */
+  binding: TSESTree.Identifier | null;
 }
 
 interface Bound {
@@ -196,6 +199,8 @@ function readLiteralArgument(node: TSESTree.CallExpression): LiteralValue | unde
  * are analyzed by the same engine in both plugins.
  * Only literal arguments are analyzed;
  * constraints with non-literal arguments are excluded from value reasoning.
+ * A chain continuing from a local schema is analyzed whole,
+ * but only a finding on a check written at that chain is reported.
  */
 export function buildNoConflictingChecksCreate(
   scope: ZodImportScope,
@@ -212,16 +217,28 @@ export function buildNoConflictingChecksCreate(
 
     const {
       createSchemaVisitor,
-      collectZodChainMethods,
-      collectZodSchemaConstraints,
+      collectZodSchemaChain,
+      collectZodChainConstraints,
       isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value' });
+    } = scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
 
     function describe(check: AnalyzedCheck): string {
       const args = check.node.arguments
         .map((argument) => context.sourceCode.getText(argument))
         .join(', ');
-      return `${check.rawName}(${args})`;
+      const origin = check.binding ? ` on \`${check.binding.name}\`` : '';
+      return `\`${check.rawName}(${args})\`${origin}`;
+    }
+
+    /** A check behind a binding is the binding's own chain's to report, and its other uses need it. */
+    function report(
+      check: AnalyzedCheck,
+      messageId: NoConflictingChecksMessageIds,
+      data: Record<string, string>,
+    ): void {
+      if (!check.binding) {
+        context.report({ node: check.node, messageId, data });
+      }
     }
 
     /** Reports a pair on its later check. */
@@ -231,11 +248,7 @@ export function buildNoConflictingChecksCreate(
       b: AnalyzedCheck,
     ): void {
       const [first, second] = a.index <= b.index ? [a, b] : [b, a];
-      context.report({
-        node: second.node,
-        messageId,
-        data: { first: describe(first), second: describe(second) },
-      });
+      report(second, messageId, { first: describe(first), second: describe(second) });
     }
 
     function reportImpossiblePair(a: AnalyzedCheck, b: AnalyzedCheck): void {
@@ -244,59 +257,22 @@ export function buildNoConflictingChecksCreate(
       }
     }
 
-    /**
-     * zod builds one pattern from a string's `min` and `max` whatever sits between them,
-     * and throws on an empty one, so that pair is compared across segments too.
-     */
-    function analyzeStringLengthRange(
-      checks: Array<AnalyzedCheck>,
-      segmentOf: Map<AnalyzedCheck, number>,
-    ): void {
-      const bounds = collectBounds(checks, 'length');
-      const lower = findStrongestBound(bounds.lower, 'lower');
-      const upper = findStrongestBound(bounds.upper, 'upper');
-      // A pair inside one segment is already reported by `analyzeBounds`.
-      if (
-        lower &&
-        upper &&
-        segmentOf.get(lower.check) !== segmentOf.get(upper.check) &&
-        boundsConflict(lower, upper)
-      ) {
-        reportImpossiblePair(lower.check, upper.check);
-      }
-    }
-
     function reportRedundant(redundant: AnalyzedCheck, by: AnalyzedCheck): void {
-      if (!options.checkConfusingCases) {
-        return;
+      if (options.checkConfusingCases) {
+        report(redundant, 'redundantCheck', { redundant: describe(redundant), by: describe(by) });
       }
-      context.report({
-        node: redundant.node,
-        messageId: 'redundantCheck',
-        data: { redundant: describe(redundant), by: describe(by) },
-      });
     }
 
     function reportPointless(check: AnalyzedCheck, reason: string): void {
-      if (!options.checkConfusingCases) {
-        return;
+      if (options.checkConfusingCases) {
+        report(check, 'pointlessCheck', { check: describe(check), reason });
       }
-      context.report({
-        node: check.node,
-        messageId: 'pointlessCheck',
-        data: { check: describe(check), reason },
-      });
     }
 
     function reportInapplicable(check: AnalyzedCheck, baseType: string): void {
-      if (!options.checkInapplicableChecks) {
-        return;
+      if (options.checkInapplicableChecks) {
+        report(check, 'inapplicableCheck', { check: describe(check), baseType });
       }
-      context.report({
-        node: check.node,
-        messageId: 'inapplicableCheck',
-        data: { check: describe(check), baseType },
-      });
     }
 
     /** Bounds reasoning: empty ranges (impossible) and implied bounds (redundant). */
@@ -399,7 +375,8 @@ export function buildNoConflictingChecksCreate(
       entries: ReadonlyArray<AnalyzedCheck>,
       implies: (stronger: AnalyzedCheck, weaker: AnalyzedCheck) => boolean,
     ): void {
-      for (const weaker of entries) {
+      // Checks behind the binding are never reported, so a long chain stays cheap.
+      for (const weaker of entries.filter((it) => !it.binding)) {
         let strongest: AnalyzedCheck | undefined;
         for (const candidate of entries) {
           if (candidate === weaker || !implies(candidate, weaker)) {
@@ -425,7 +402,7 @@ export function buildNoConflictingChecksCreate(
     ): void {
       for (const [index, a] of entries.entries()) {
         for (const b of entries.slice(index + 1)) {
-          if (!holds(a, b) && !holds(b, a)) {
+          if (!b.binding && !holds(a, b) && !holds(b, a)) {
             reportImpossiblePair(a, b);
           }
         }
@@ -449,7 +426,10 @@ export function buildNoConflictingChecksCreate(
       }
     }
 
-    /** Repeated `regex(...)`, compared by source text: two spellings of one pattern stay distinct. */
+    /**
+     * Repeated `regex(...)`, compared by source text: two spellings of one pattern stay distinct.
+     * Across the binding the text may be read in another scope or at another time.
+     */
     function analyzeRegex(checks: Array<AnalyzedCheck>): void {
       const entries = checks.filter(
         (check) =>
@@ -459,7 +439,15 @@ export function buildNoConflictingChecksCreate(
       );
       const pattern = (check: AnalyzedCheck): string =>
         context.sourceCode.getText(check.node.arguments[0]);
-      reportImplied(entries, (stronger, weaker) => pattern(stronger) === pattern(weaker));
+      reportImplied(entries, (stronger, weaker) =>
+        stronger.binding === weaker.binding
+          ? pattern(stronger) === pattern(weaker)
+          : areSameArguments(
+              stronger.node.arguments.slice(0, 1),
+              weaker.node.arguments.slice(0, 1),
+              context.sourceCode,
+            ),
+      );
     }
 
     /** `lowercase` + `uppercase` only matches strings without case distinctions. */
@@ -545,10 +533,11 @@ export function buildNoConflictingChecksCreate(
 
     /** A literal either already satisfies a check (pointless) or never can (impossible). */
     function analyzeLiteral(
-      chain: Array<{ name: string; node: TSESTree.CallExpression }>,
+      factory: TSESTree.CallExpression,
+      binding: TSESTree.Identifier | null,
       checks: Array<AnalyzedCheck>,
     ): void {
-      const literal = readLiteralArgument(chain[0].node);
+      const literal = readLiteralArgument(factory);
       if (literal === undefined) {
         return;
       }
@@ -560,10 +549,11 @@ export function buildNoConflictingChecksCreate(
       const literalDisplay: AnalyzedCheck = {
         canonical: 'literal',
         descriptor: { appliesTo: [] },
-        node: chain[0].node,
+        node: factory,
         rawName: 'literal',
         index: -1,
         origin: 'chained',
+        binding,
       };
 
       for (const check of checks) {
@@ -581,8 +571,9 @@ export function buildNoConflictingChecksCreate(
     }
 
     return createSchemaVisitor({
+      localSchemas: true,
       onSchema(node, zodSchemaMeta): void {
-        const chain = collectZodChainMethods(node);
+        const { methods: chain, localStart, binding } = collectZodSchemaChain(node);
         // `detectZodSchemaRootNode` resolves computed-member factories (`z['uuid']()`) that `collectZodChainMethods` cannot navigate,
         // leaving `chain` empty.
         // Bail rather than deref `chain[0]`.
@@ -613,6 +604,7 @@ export function buildNoConflictingChecksCreate(
             rawName: baseName,
             index: 0,
             origin: 'chained',
+            binding,
           });
         }
 
@@ -623,7 +615,7 @@ export function buildNoConflictingChecksCreate(
             (ZOD_TYPE_CHANGING_METHODS.includes(item.name) ||
               ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(item.name)),
         );
-        const constraints = collectZodSchemaConstraints(node).filter(
+        const constraints = collectZodChainConstraints(chain).filter(
           (it) => schemaEnd === -1 || it.chainIndex < schemaEnd,
         );
         // A `.check(...)` with an argument that is not a zod call (a callback, `trimIt`) may mutate too.
@@ -661,6 +653,7 @@ export function buildNoConflictingChecksCreate(
             literalValue: readLiteralArgument(constraint.node),
             index: index + 1,
             origin: constraint.origin,
+            binding: chainIndex < localStart ? binding : null,
           });
         }
 
@@ -670,7 +663,7 @@ export function buildNoConflictingChecksCreate(
 
         if (baseType === 'literal') {
           // Past a mutating check the value is no longer the literal.
-          analyzeLiteral(chain, checks.slice(0, segmentStarts.at(1)));
+          analyzeLiteral(chain[0].node, binding, checks.slice(0, segmentStarts.at(1)));
           return;
         }
 
@@ -698,13 +691,9 @@ export function buildNoConflictingChecksCreate(
           }
         }
 
-        const segmentOf = new Map<AnalyzedCheck, number>();
         for (const [position, start] of segmentStarts.entries()) {
           const segment = new Set(checks.slice(start, segmentStarts[position + 1]));
           const segmentChecks = applicable.filter((check) => segment.has(check));
-          for (const check of segmentChecks) {
-            segmentOf.set(check, position);
-          }
 
           analyzeBounds(segmentChecks, 'length');
           analyzeBounds(segmentChecks, 'size');
@@ -714,10 +703,6 @@ export function buildNoConflictingChecksCreate(
           analyzeRegex(segmentChecks);
           analyzeCasing(segmentChecks);
           analyzeMultiples(segmentChecks);
-        }
-
-        if (baseType === 'string') {
-          analyzeStringLengthRange(applicable, segmentOf);
         }
       },
     });

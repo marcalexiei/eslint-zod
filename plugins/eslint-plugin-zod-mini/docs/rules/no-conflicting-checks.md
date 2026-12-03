@@ -14,6 +14,11 @@ It covers multi-argument `.check(...)`, repeated `.check()` calls, and format fa
 
 Complements [`no-duplicate-schema-methods`](./no-duplicate-schema-methods.md): that rule catches _repeats_ of the same method and excludes `.check()`, this one catches _conflicts and redundancies_ between the checks themselves.
 
+A chain continuing from a local schema is checked together with the checks of that schema:
+with `const base = z.string().check(z.minLength(5))`, `base.check(z.maxLength(3))` is reported, and the message names `base`.
+Only a check written at the continuing chain is reported, so narrowing a shared schema (`base.check(z.minLength(8))`) is not.
+A schema is followed only through a variable that is declared once and never reassigned.
+
 ## Options
 
 <!-- begin auto-generated rule options list -->
@@ -98,10 +103,10 @@ combining them narrows rather than contradicts. Two different UUID versions
 Deliberately out of scope (too complex for a linter):
 
 - Number-theory reasoning — `z.int()` combined with a range containing no integer, `z.multipleOf(k)` with a range containing no multiple
-- `z.regex()` compatibility with other checks; two `z.regex()` calls are compared by their argument source text only, so `z.regex(ASCII), z.regex(/^[ -~]*$/)` is not reported
+- `z.regex()` compatibility with other checks; two `z.regex()` calls are compared by their argument source text only, so `z.regex(ASCII), z.regex(/^[ -~]*$/)` is not reported.
+  Across a variable the pattern must also be a literal, or the same variable never reassigned
 - Format checks evaluated against `z.literal()` values
 - Checks on either side of a mutating check (`z.minLength(3), z.trim(), z.minLength(1)`) or of a callback check: they see different values, so they are not compared.
-  The exception is a string's `z.minLength()` above its `z.maxLength()` (`z.minLength(5), z.trim(), z.maxLength(3)`), which zod rejects when the schema is built
 
 ## When Not To Use It
 

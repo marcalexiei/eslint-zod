@@ -1,10 +1,11 @@
 import {
+  ZOD_NON_SCHEMA_PRODUCING_METHODS,
   ZOD_TYPE_CHANGING_METHODS,
   hasCommentInRange,
+  hasParenthesizedReceiver,
   readsZodSchemaKind,
   zodImportScope,
 } from '@eslint-zod/utils';
-import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
 
@@ -16,7 +17,10 @@ interface Options {
   preferredMethod: PreferredMethod;
 }
 
-type MessageIds = 'noOptionalAndDefaultTogether' | 'noOptionalAndDefaultTogetherRemoveMethod';
+type MessageIds =
+  | 'noOptionalAndDefaultTogether'
+  | 'noOptionalAndDefaultTogetherRemoveMethod'
+  | 'noOptionalAndDefaultTogetherOnBinding';
 
 const defaultOptions: Options = { preferredMethod: 'none' };
 
@@ -33,6 +37,8 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
         'Using both `.optional()` and `.default()` is redundant. A schema with a default value is already optional.',
       noOptionalAndDefaultTogetherRemoveMethod:
         'Using both `.optional()` and `.default()` is redundant. Remove the `.{{method}}()` method to avoid redundancy.',
+      noOptionalAndDefaultTogetherOnBinding:
+        'Using both `.optional()` and `.default()` is redundant: `{{binding}}` already calls `.{{method}}()`.',
     },
     schema: [
       {
@@ -52,52 +58,79 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
   create(context, [{ preferredMethod }]) {
     const { sourceCode } = context;
 
-    const { createSchemaVisitor, collectZodChainMethods, restoresZodMetadata } =
-      zodImportScope.createTracker({ kind: 'value' });
+    const {
+      createSchemaVisitor,
+      collectZodSchemaChain,
+      isZodFactoryChainItem,
+      restoresZodMetadata,
+    } = zodImportScope.createTracker({ kind: 'value', sourceCode });
 
     return createSchemaVisitor({
+      localSchemas: true,
       onSchema(node): void {
-        const methods = collectZodChainMethods(node);
+        const { methods, localStart, binding } = collectZodSchemaChain(node);
 
         // Pair the two only on the same schema:
         // in `z.string().optional().array().default([])` they sit on either side of a type change.
-        let optionalMethod: (typeof methods)[number] | undefined;
-        let defaultMethod: (typeof methods)[number] | undefined;
-        for (const method of methods) {
-          if (ZOD_TYPE_CHANGING_METHODS.includes(method.name)) {
-            optionalMethod = undefined;
-            defaultMethod = undefined;
-          } else if (method.name === 'optional') {
-            optionalMethod ??= method;
-          } else if (method.name === 'default') {
-            defaultMethod ??= method;
+        let optionalIndex = -1;
+        let defaultIndex = -1;
+        for (const [index, method] of methods.entries()) {
+          const paired = optionalIndex !== -1 && defaultIndex !== -1;
+          if (
+            // A pair behind the binding is reported on the binding's own chain.
+            (paired && index === localStart) ||
+            ZOD_TYPE_CHANGING_METHODS.includes(method.name) ||
+            method.name === 'nonoptional'
+          ) {
+            optionalIndex = -1;
+            defaultIndex = -1;
           }
-
-          if (optionalMethod && defaultMethod) {
+          if (
+            ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(method.name) &&
+            !isZodFactoryChainItem(method)
+          ) {
+            // What follows is called on a parse result or the like, not on a schema.
+            break;
+          }
+          if (method.name === 'optional' && optionalIndex === -1) {
+            optionalIndex = index;
+          } else if (method.name === 'default' && defaultIndex === -1) {
+            defaultIndex = index;
+          }
+          if (index >= localStart && optionalIndex !== -1 && defaultIndex !== -1) {
             break;
           }
         }
 
-        if (!optionalMethod || !defaultMethod) {
+        if (optionalIndex === -1 || defaultIndex === -1) {
           return;
         }
 
-        // Reported on whichever comes later.
-        const reportNode =
-          methods.indexOf(optionalMethod) > methods.indexOf(defaultMethod)
-            ? optionalMethod.node
-            : defaultMethod.node;
+        const earlierIndex = Math.min(optionalIndex, defaultIndex);
+        const reportNode = methods[Math.max(optionalIndex, defaultIndex)].node;
+        const removeIndex = preferredMethod === 'default' ? optionalIndex : defaultIndex;
 
-        if (preferredMethod === 'none') {
+        // A call behind the binding is shared with every other use of it, so it is not removed.
+        if (
+          binding &&
+          earlierIndex < localStart &&
+          (preferredMethod === 'none' || removeIndex === earlierIndex)
+        ) {
           context.report({
             node: reportNode,
-            messageId: 'noOptionalAndDefaultTogether',
+            messageId: 'noOptionalAndDefaultTogetherOnBinding',
+            data: { binding: binding.name, method: methods[earlierIndex].name },
           });
           return;
         }
 
-        const methodToRemove = preferredMethod === 'default' ? optionalMethod : defaultMethod;
-        const nodeToRemove = methodToRemove.node;
+        if (preferredMethod === 'none') {
+          context.report({ node: reportNode, messageId: 'noOptionalAndDefaultTogether' });
+          return;
+        }
+
+        const methodToRemove = methods[removeIndex];
+        const { member, node: nodeToRemove } = methodToRemove;
 
         context.report({
           node: reportNode,
@@ -105,30 +138,24 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
           data: { method: methodToRemove.name },
           fix(fixer) {
             if (
+              // The wrapper form (`z.optional(schema)`, `optional(schema)`) has no chained call to remove.
+              !member ||
+              isZodFactoryChainItem(methodToRemove) ||
+              // `.optional()` accepts a missing value when what sits in between rejects the default.
+              (removeIndex === optionalIndex && optionalIndex - defaultIndex > 1) ||
+              // `.brand()` returns its receiver, so what is left would be the shared schema itself.
+              (binding &&
+                methods.slice(localStart, removeIndex).every((it) => it.name === 'brand')) ||
+              // Only the receiver's text is kept, without its parentheses.
+              hasParenthesizedReceiver(member) ||
+              hasCommentInRange(sourceCode, [member.object.range[1], nodeToRemove.range[1]]) ||
               readsZodSchemaKind(sourceCode, nodeToRemove) ||
-              restoresZodMetadata(node, methods.indexOf(methodToRemove))
+              restoresZodMetadata(node, removeIndex - localStart)
             ) {
               return null;
             }
 
-            const calleeToRemove = nodeToRemove.callee;
-
-            // The wrapper form (`z.optional(schema)`, `optional(schema)`) has no chained call to remove.
-            if (
-              calleeToRemove.type !== AST_NODE_TYPES.MemberExpression ||
-              calleeToRemove.object.type === AST_NODE_TYPES.Identifier
-            ) {
-              return null;
-            }
-
-            // Only the receiver's text is kept.
-            if (
-              hasCommentInRange(sourceCode, [calleeToRemove.object.range[1], nodeToRemove.range[1]])
-            ) {
-              return null;
-            }
-
-            return fixer.replaceText(nodeToRemove, sourceCode.getText(calleeToRemove.object));
+            return fixer.replaceText(nodeToRemove, sourceCode.getText(member.object));
           },
         });
       },

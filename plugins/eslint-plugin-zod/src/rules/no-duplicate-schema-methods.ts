@@ -55,6 +55,8 @@ export const noDuplicateSchemaMethods = createZodPluginRule({
     messages: {
       noDuplicateSchemaMethod:
         'Method `.{{method}}()` is called more than once in this schema chain.',
+      noDuplicateSchemaMethodOnBinding:
+        'Method `.{{method}}()` is already called on `{{binding}}`.',
     },
     schema: [],
   },

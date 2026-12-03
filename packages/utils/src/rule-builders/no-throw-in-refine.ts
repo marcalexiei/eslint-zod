@@ -3,6 +3,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
+import { ZOD_NON_SCHEMA_HELPER_NAMES } from '../zod-non-schema-helper-names.js';
 
 type MessageIds = 'noThrowInRefine';
 
@@ -10,7 +11,10 @@ export function buildNoThrowInRefineCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({
+      kind: 'value',
+      sourceCode: context.sourceCode,
+    });
 
     function checkNode(node: TSESTree.Node): void {
       switch (node.type) {
@@ -60,8 +64,14 @@ export function buildNoThrowInRefineCreate(
     }
 
     return createSchemaVisitor({
+      // The local chain only: a refine behind the binding is reported on the binding.
+      localSchemas: true,
       onSchema(node): void {
         for (const method of collectZodChainMethods(node)) {
+          // What follows is called on a parse result or the like, not on a schema.
+          if (ZOD_NON_SCHEMA_HELPER_NAMES.includes(method.name)) {
+            break;
+          }
           if (method.name !== 'refine') {
             continue;
           }

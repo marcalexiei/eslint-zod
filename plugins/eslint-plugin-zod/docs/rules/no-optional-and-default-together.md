@@ -16,6 +16,17 @@ Since having a default value implicitly makes a schema optional, using both meth
 The two are only paired on the same schema:
 in `z.string().optional().array().default([])` the `.array()` between them makes it a different one, so nothing is reported.
 
+A chain continuing from a local schema is paired with that schema's methods:
+with `const num = z.number().optional()`, `num.default(1)` is reported, and the message names `num`.
+The fix only removes a call written at the continuing chain:
+the variable's own calls are shared with its other uses, so when the method to remove sits behind it, nothing is fixed.
+Nor is it when removing the call would leave only the variable, since registering the result would then register the shared schema.
+
+A pair written entirely behind the variable is reported there.
+
+`.nonoptional()` undoes both, so neither is paired with one after it.
+Nothing is paired past a method that does not return a schema, such as `.parse()`.
+
 ## Options
 
 <!-- begin auto-generated rule options list -->
@@ -34,6 +45,8 @@ This allows developers to manually decide how to resolve the issue.
 ### `preferredMethod: 'default'`
 
 Reports the error and provides an automatic fix that removes `.optional()` and keeps `.default()`.
+There is no fix when another method sits between `.default()` and a later `.optional()`:
+in `.default(4).refine(check).optional()` the `.optional()` accepts a missing value when the check rejects the default.
 
 ### `preferredMethod: 'optional'`
 

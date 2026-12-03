@@ -59,6 +59,15 @@ ruleTester.run(noThrowInRefine.name, noThrowInRefine, {
         z.string().refine();
       `,
     },
+    {
+      name: 'refine() called on a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.any().parse(input).refine(() => { throw new Error(); });
+        const schema = z.any();
+        schema.parse(input).refine(() => { throw new Error(); });
+      `,
+    },
   ],
   invalid: [
     {
@@ -202,6 +211,18 @@ ruleTester.run(noThrowInRefine.name, noThrowInRefine, {
         });
       `,
       errors: [{ messageId: 'noThrowInRefine' }, { messageId: 'noThrowInRefine' }],
+    },
+    {
+      name: 'on a const binding, reported once',
+      code: dedent`
+        import * as z from 'zod';
+        const base = z.string().refine(() => { throw new Error(); });
+        export const schema = base.refine(() => { throw new Error(); }).optional();
+      `,
+      errors: [
+        { messageId: 'noThrowInRefine', line: 2 },
+        { messageId: 'noThrowInRefine', line: 3 },
+      ],
     },
   ],
 });
