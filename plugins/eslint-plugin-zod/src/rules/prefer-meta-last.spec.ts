@@ -248,6 +248,16 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
       `,
     },
     {
+      name: 'meta() before describe() or register() — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().meta({ description: 'a' }).describe('b');
+        z.string().meta({ title: 'a' }).register(registry, { title: 'b' }).min(1);
+      `,
+      errors: [{ messageId: 'metaNotLast' }, { messageId: 'metaNotLast' }],
+      output: null,
+    },
+    {
       name: 'comment in the rewritten text — reported without a fix',
       code: dedent`
         import * as z from 'zod';

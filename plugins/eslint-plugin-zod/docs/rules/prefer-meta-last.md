@@ -61,6 +61,9 @@ A call that does not return a schema (`.parse()`, `.safeParse()`, `.toJSONSchema
 
 Moving `.meta()` past a method that wraps the schema (`.optional()`, `.array()`, `.transform()`) attaches the metadata to the wrapper instead of the inner schema.
 
+The fix is withheld when `.describe()` or `.register()` follows a misplaced `.meta()`:
+moving `.meta()` past them would let it overwrite the metadata they write.
+
 ## When Not To Use It
 
 If you have a specific need to call methods after `.meta()` or if you're working with a codebase that has an established different convention for metadata placement, you might want to disable this rule.
