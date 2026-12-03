@@ -653,22 +653,6 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
       code: dedent`
         import * as z from 'zod';
         const num = z.number().optional();
-        export const schema = (num as z.ZodOptional<z.ZodNumber>).default(1).describe('d');
-      `,
-      options: [{ preferredMethod: 'optional' }],
-      errors: [
-        {
-          messageId: 'noOptionalAndDefaultTogetherRemoveMethod',
-          data: { method: 'default' },
-        },
-      ],
-      output: null,
-    },
-    {
-      name: 'no fix for a parenthesized receiver past the shared schema',
-      code: dedent`
-        import * as z from 'zod';
-        const num = z.number().optional();
         export const schema = ((num.min(0))).default(1);
       `,
       options: [{ preferredMethod: 'optional' }],

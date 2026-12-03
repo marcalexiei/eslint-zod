@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { findVariable } from './find-variable.js';
-import { skipTypeAssertions } from './get-binding-initializer.js';
+import { isNeverReassigned, skipTypeAssertions } from './get-binding-initializer.js';
 import type { SourceCode } from './rule-types.js';
 
 /** A literal, signed or not, or a template without expressions. */
@@ -34,7 +34,7 @@ export function areSameArguments(
       return (
         variable !== null &&
         variable === findVariable(sourceCode.getScope(right), right.name) &&
-        variable.references.every((it) => !it.isWrite() || it.init)
+        isNeverReassigned(variable)
       );
     }
     if (left.type === AST_NODE_TYPES.ArrayExpression && right.type === left.type) {

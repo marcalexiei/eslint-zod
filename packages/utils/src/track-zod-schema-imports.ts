@@ -240,8 +240,6 @@ export interface ZodSchemaImportTracker {
   /**
    * The chain of the schema `node` builds, followed through local bindings:
    * with `const base = z.string().min(5)`, `base.max(3)` gives `[string, min, max]` and `localStart: 2`.
-   * Calls before `localStart` belong to the binding, which other code shares:
-   * report and fix only the calls from `localStart` on.
    * Needs a tracker built with a `sourceCode`.
    */
   collectZodSchemaChain: (node: TSESTree.CallExpression) => ZodSchemaChain;
@@ -250,7 +248,8 @@ export interface ZodSchemaImportTracker {
   collectZodChainConstraints: (methods: ReadonlyArray<ZodChainItem>) => Array<ZodSchemaConstraint>;
 
   /**
-   * Whether removing the call at `chainIndex` would bring back metadata it dropped.
+   * Whether removing the call at `chainIndex` of `node`'s own chain would bring back metadata it dropped,
+   * read across local bindings when the tracker has a `sourceCode`.
    * Without an index, whether removing a wrapper around `node` would.
    */
   restoresZodMetadata: (node: TSESTree.CallExpression, chainIndex?: number) => boolean;
@@ -588,8 +587,16 @@ export function trackZodSchemaImports(
     collectZodChainConstraints,
 
     restoresZodMetadata(node, chainIndex): boolean {
-      const methods = collectZodChainMethods(node);
-      return restoresZodMetadata(methods, collectConstraints(node), chainIndex ?? methods.length);
+      // Metadata written behind a binding comes back too, when every call there is named.
+      const chain = sourceCode && collectZodSchemaChain(node);
+      const { methods, localStart } = chain?.methods.length
+        ? chain
+        : { methods: collectZodChainMethods(node), localStart: 0 };
+      return restoresZodMetadata(
+        methods,
+        collectZodChainConstraints(methods),
+        chainIndex === undefined ? methods.length : localStart + chainIndex,
+      );
     },
 
     isZodSchemaOfType: (node, schemaType) => isZodSchemaOfType(node, schemaType, imports),

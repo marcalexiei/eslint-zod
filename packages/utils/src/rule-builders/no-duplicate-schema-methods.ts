@@ -55,20 +55,18 @@ const PEELABLE_WRAPPERS: ReadonlySet<string> = new Set<ZodMethodName>([
   'readonly',
 ]);
 
-/** Methods whose argument selects what they apply to, so only identical calls repeat. */
-const SELECTIVE_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
-  'exactPartial',
-  'exclude',
-  'extract',
-  'partial',
-  'required',
-]);
-
 /** Methods applied to each key an object has at that point. */
 const KEY_WISE_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
   'exactPartial',
   'partial',
   'required',
+]);
+
+/** Methods whose argument selects what they apply to, so only identical calls repeat. */
+const SELECTIVE_METHODS: ReadonlySet<string> = new Set([
+  ...KEY_WISE_METHODS,
+  'exclude' satisfies ZodMethodName,
+  'extract' satisfies ZodMethodName,
 ]);
 
 /** Methods adding keys to an object. */
@@ -221,19 +219,14 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
           ) {
             return;
           }
-          context.report(
-            binding && !earlier.local
-              ? {
-                  node: reported,
-                  messageId: 'noDuplicateSchemaMethodOnBinding',
-                  data: { method: check.name, binding: binding.name },
-                }
-              : {
-                  node: reported,
-                  messageId: 'noDuplicateSchemaMethod',
-                  data: { method: check.name },
-                },
-          );
+          context.report({
+            node: reported,
+            messageId:
+              binding && !earlier.local
+                ? 'noDuplicateSchemaMethodOnBinding'
+                : 'noDuplicateSchemaMethod',
+            data: { method: check.name, binding: binding?.name ?? '' },
+          });
         };
 
         for (const [index, method] of methods.entries()) {

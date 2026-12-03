@@ -409,6 +409,14 @@ describe('collectZodSchemaChain', () => {
     ).toEqual({ names: ['string', 'min', 'trim', 'max'], localStart: 3, binding: 'c' });
   });
 
+  it('reads through an asserted receiver', () => {
+    expect(namesOf('const a = z.string().min(5);\n(a as z.ZodString).max(3);')).toEqual({
+      names: ['string', 'min', 'max'],
+      localStart: 2,
+      binding: 'a',
+    });
+  });
+
   it('collects constraints across the binding, indexed into the whole chain', () => {
     const { tracker, find } = track(
       "import * as z from 'zod/mini';\nconst a = z.string().check(z.minLength(5));\na.check(z.maxLength(3));",

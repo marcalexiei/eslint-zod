@@ -44,7 +44,7 @@ it reports the combinations that are unsatisfiable or redundant rather than mere
 
 A chain continuing from a local schema is compared with that schema's chain:
 with `const opt = z.string().optional()`, `opt.optional()` is reported, and the message names `opt`.
-Across the variable only an identical call repeats, so `opt.optional()` is reported and narrowing a shared schema (`base.min(5)` on `.min(3)`) is not.
+Across the variable only an identical call repeats, so narrowing a shared schema (`base.min(5)` on `.min(3)`) is not reported.
 Arguments are the same when they are equal constants or the same variable, never reassigned.
 The call behind the variable is shared, so a wrapper or an object mode must be repeated right away:
 with another method in between the second call can matter.

@@ -4,7 +4,6 @@ import {
   hasCommentInRange,
   hasParenthesizedReceiver,
   readsZodSchemaKind,
-  restoresZodMetadata,
   zodImportScope,
 } from '@eslint-zod/utils';
 
@@ -62,8 +61,8 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
     const {
       createSchemaVisitor,
       collectZodSchemaChain,
-      collectZodChainConstraints,
       isZodFactoryChainItem,
+      restoresZodMetadata,
     } = zodImportScope.createTracker({ kind: 'value', sourceCode });
 
     return createSchemaVisitor({
@@ -151,7 +150,7 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
               hasParenthesizedReceiver(member) ||
               hasCommentInRange(sourceCode, [member.object.range[1], nodeToRemove.range[1]]) ||
               readsZodSchemaKind(sourceCode, nodeToRemove) ||
-              restoresZodMetadata(methods, collectZodChainConstraints(methods), removeIndex)
+              restoresZodMetadata(node, removeIndex - localStart)
             ) {
               return null;
             }

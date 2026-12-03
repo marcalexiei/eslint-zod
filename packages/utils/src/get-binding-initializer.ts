@@ -7,6 +7,11 @@ import type { ScopeVariable, SourceCode } from './rule-types.js';
 /** Saves scanning every reference of a variable at each of its uses. */
 const initializerCache = new WeakMap<ScopeVariable, TSESTree.Expression | null>();
 
+/** Whether every write to `variable` is its declaration. */
+export function isNeverReassigned(variable: ScopeVariable): boolean {
+  return variable.references.every((it) => !it.isWrite() || it.init);
+}
+
 function findBindingInitializer(variable: ScopeVariable): TSESTree.Expression | null {
   // More than one definition means the binding is re-declared; a type of the same name holds no value.
   const definitions = variable.defs.filter((it) => it.type !== 'Type');
@@ -17,10 +22,7 @@ function findBindingInitializer(variable: ScopeVariable): TSESTree.Expression | 
   if (definition.type !== 'Variable' || definition.node.id.type !== AST_NODE_TYPES.Identifier) {
     return null;
   }
-  const reassigned = variable.references.some(
-    (reference) => reference.isWrite() && !reference.init,
-  );
-  return reassigned ? null : definition.node.init;
+  return isNeverReassigned(variable) ? definition.node.init : null;
 }
 
 /** The initializer of a variable declared once and never reassigned, which is its value wherever it is read. */
@@ -28,12 +30,11 @@ export function getBindingInitializer(variable: ScopeVariable | null): TSESTree.
   if (!variable) {
     return null;
   }
-  const cached = initializerCache.get(variable);
-  if (cached !== undefined) {
-    return cached;
+  let initializer = initializerCache.get(variable);
+  if (initializer === undefined) {
+    initializer = findBindingInitializer(variable);
+    initializerCache.set(variable, initializer);
   }
-  const initializer = findBindingInitializer(variable);
-  initializerCache.set(variable, initializer);
   return initializer;
 }
 

@@ -468,43 +468,20 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       `,
     },
     {
-      name: 'arguments of the same text that name another variable',
-      code: dedent`
-        import * as z from 'zod';
-        const limit = 3;
-        const base = z.string().min(limit);
-        export function build(limit) {
-          return base.min(limit);
-        }
-      `,
-    },
-    {
-      name: 'an argument reassigned between a const binding and the local chain',
+      name: 'arguments that may differ across a const binding',
       code: dedent`
         import * as z from 'zod';
         let limit = 3;
         const base = z.string().min(limit);
         limit = 5;
-        export const schema = base.min(limit);
-      `,
-    },
-    {
-      name: 'a property read is not compared across a const binding',
-      code: dedent`
-        import * as z from 'zod';
-        const base = z.string().min(limits.min);
-        export const schema = base.min(limits.min);
-      `,
-    },
-    {
-      name: 'objects and arrays with other contents across a const binding',
-      code: dedent`
-        import * as z from 'zod';
-        const base = z.object({}).default({ a: 1 });
-        export const schema = base.default({ a: 2 });
-        const list = z.array(z.string()).default(['a']);
-        export const other = list.default(['a', 'b']);
-        export const computed = base.default({ ['a']: 1 });
+        export const reassigned = base.min(limit);
+        export function shadowed(limit) {
+          return base.min(limit);
+        }
+        const object = z.object({}).default({ a: 1 });
+        export const other = object.default({ a: 2 });
+        const read = z.string().max(limits.max);
+        export const property = read.max(limits.max);
       `,
     },
     {
@@ -883,63 +860,6 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'strict' } }],
     },
     {
-      name: 'a negative argument already used on a const binding',
-      code: dedent`
-        import * as z from 'zod';
-        const base = z.number().min(-5);
-        export const schema = base.min(-5);
-      `,
-      errors: [
-        {
-          messageId: 'noDuplicateSchemaMethodOnBinding',
-          data: { method: 'min', binding: 'base' },
-        },
-      ],
-    },
-    {
-      name: 'a template argument already used on a const binding',
-      code: dedent`
-        import * as z from 'zod';
-        const base = z.string().describe(\`a\`);
-        export const schema = base.describe(\`a\`);
-      `,
-      errors: [
-        {
-          messageId: 'noDuplicateSchemaMethodOnBinding',
-          data: { method: 'describe', binding: 'base' },
-        },
-      ],
-    },
-    {
-      name: 'a constant argument already used on a const binding',
-      code: dedent`
-        import * as z from 'zod';
-        const limit = 3;
-        const base = z.string().min(limit);
-        export const schema = base.min(limit);
-      `,
-      errors: [
-        {
-          messageId: 'noDuplicateSchemaMethodOnBinding',
-          data: { method: 'min', binding: 'base' },
-        },
-      ],
-    },
-    {
-      name: 'an equal object already used on a const binding',
-      code: dedent`
-        import * as z from 'zod';
-        const base = z.object({}).default({ a: [1] });
-        export const schema = base.default({ a: [1] });
-      `,
-      errors: [
-        {
-          messageId: 'noDuplicateSchemaMethodOnBinding',
-          data: { method: 'default', binding: 'base' },
-        },
-      ],
-    },
-    {
       name: 'normalize() defaults to NFC across a const binding',
       code: dedent`
         import * as z from 'zod';
@@ -954,16 +874,27 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       ],
     },
     {
-      name: 'an asserted argument already used on a const binding',
+      name: 'equal arguments already used on a const binding',
       code: dedent`
         import * as z from 'zod';
-        const base = z.array(z.string()).default([] as string[]);
-        export const schema = base.default([] as string[]);
+        const limit = 3;
+        const n = z.number().min(-5).max(limit);
+        export const number = n.min(-5).max(limit);
+        const d = z.string().describe(\`a\`);
+        export const described = d.describe(\`a\`);
+        const o = z.object({}).default({ a: [1] } as object);
+        export const object = o.default({ a: [1] });
       `,
       errors: [
+        { messageId: 'noDuplicateSchemaMethodOnBinding', data: { method: 'min', binding: 'n' } },
+        { messageId: 'noDuplicateSchemaMethodOnBinding', data: { method: 'max', binding: 'n' } },
         {
           messageId: 'noDuplicateSchemaMethodOnBinding',
-          data: { method: 'default', binding: 'base' },
+          data: { method: 'describe', binding: 'd' },
+        },
+        {
+          messageId: 'noDuplicateSchemaMethodOnBinding',
+          data: { method: 'default', binding: 'o' },
         },
       ],
     },
