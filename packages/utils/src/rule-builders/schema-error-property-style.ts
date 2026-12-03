@@ -63,7 +63,7 @@ export function buildSchemaErrorPropertyStyleCreate(
 
             case AST_NODE_TYPES.ObjectExpression:
               errorMessageNode = params.properties.find(
-                (property): property is TSESTree.Property =>
+                (property): property is TSESTree.ObjectExpressionProperty =>
                   property.type === AST_NODE_TYPES.Property &&
                   getStaticPropertyName(property) === 'error',
               )?.value;

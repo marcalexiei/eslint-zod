@@ -9,15 +9,14 @@ catalogs:
 
   dev:
     # typescript-eslint ecosystem (keep versions aligned)
-    '@typescript-eslint/rule-tester': '8.72.2'
-    typescript-eslint: '8.72.2'
+    '@typescript-eslint/rule-tester': '8.74.0'
+    typescript-eslint: '8.74.0'
 
     # build & test toolchain
-    # 0.23.7 moves to rolldown 1.3, while vite (via vitest) still needs 1.2
-    tsdown: '0.23.5'
+    tsdown: '0.23.7'
     # keep `@vitest/coverage-v8` aligned with `vitest`
-    '@vitest/coverage-v8': '5.1.0'
-    vitest: '5.1.0'
+    '@vitest/coverage-v8': '5.1.2'
+    vitest: '5.1.2'
 
     # published-artifact checks
     '@arethetypeswrong/cli': '0.18.5'
@@ -34,7 +33,9 @@ catalogs:
 overrides:
   # vitest declares an optional `@types/node` peer: without a version here the
   # projects that don't depend on `@types/node` themselves resolve a second copy
-  '@types/node': '26.6.6'
+  '@types/node': '26.6.11'
+  # eslint-doc-generator 3.7.1 (latest) needs editorconfig 3, still on a vulnerable minimatch 10
+  'editorconfig@3>minimatch': '^11.0.8'
 
 allowBuilds:
   # postinstall places the platform binary; without it `pnpm exec` fails
