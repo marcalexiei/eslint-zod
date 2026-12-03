@@ -30,9 +30,9 @@ export function buildRequireErrorMessageCreate(
             continue;
           }
 
-          const findProperty = (key: string): TSESTree.Property | undefined =>
+          const findProperty = (key: string): TSESTree.ObjectExpressionProperty | undefined =>
             params.properties.findLast(
-              (property): property is TSESTree.Property =>
+              (property): property is TSESTree.ObjectExpressionProperty =>
                 property.type === AST_NODE_TYPES.Property &&
                 getStaticPropertyName(property) === key,
             );
