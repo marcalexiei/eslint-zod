@@ -278,6 +278,14 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       `,
     },
     {
+      name: 'string methods called on a property of a parsed value',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ a: z.string() }).parse(x).a.trim().trim();
+        z.object({ a: z.string() }).safeParse(x).data?.a.trim().trim();
+      `,
+    },
+    {
       name: 'a method returning another schema starts a new segment',
       code: dedent`
         import * as z from 'zod';
@@ -624,6 +632,14 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         z.array(z.string()).readonly().optional().readonly();
       `,
       errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'readonly' } }],
+    },
+    {
+      name: 'a repeat on a schema read from a property is still reported',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ a: z.string() }).shape.a.trim().trim();
+      `,
+      errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'trim' } }],
     },
     {
       name: 'a repeat before parse() is still reported',

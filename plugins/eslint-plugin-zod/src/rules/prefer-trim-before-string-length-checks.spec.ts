@@ -213,6 +213,23 @@ ruleTester.run(preferTrimBeforeStringLengthChecks.name, preferTrimBeforeStringLe
       output: null,
     },
     {
+      name: 'a check that may rewrite the value before trim — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().min(1).overwrite((s) => \` \${s} \`).trim();
+        z.string().min(1).check((ctx) => {}).trim();
+        z.string().min(1).with((ctx) => {}).trim();
+        z.string().min(1).superRefine(() => {}).trim();
+      `,
+      errors: [
+        { messageId: 'trimBeforeLengthCheck' },
+        { messageId: 'trimBeforeLengthCheck' },
+        { messageId: 'trimBeforeLengthCheck' },
+        { messageId: 'trimBeforeLengthCheck' },
+      ],
+      output: null,
+    },
+    {
       name: 'trim after nonempty',
       code: dedent`
         import * as z from 'zod';

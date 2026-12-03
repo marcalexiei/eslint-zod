@@ -63,6 +63,16 @@ export const preferMetaLast = createZodPluginRule({
               return null;
             }
 
+            // Moved past `.describe()` or `.register()`, a `.meta()` would win over the metadata they write.
+            const firstMisplaced = metaMembers.findIndex((member) => member !== null);
+            if (
+              chain
+                .slice(firstMisplaced, lastOtherIndex + 1)
+                .some((c) => c.name === 'describe' || c.name === 'register')
+            ) {
+              return null;
+            }
+
             const source = context.sourceCode;
             // The text between the receiver and `.meta` is dropped by the move.
             if (
