@@ -5,6 +5,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import { areSameArguments } from '../are-same-arguments.js';
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
+import type { ZodSchemaMeta } from '../detect-zod-schema-root-node.js';
 import { getArgumentValue } from '../get-binding-initializer.js';
 import { mayRewriteZodValue } from '../has-opaque-zod-check.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
@@ -156,6 +157,13 @@ function isUndoneBy({ name, local }: AppliedEntry, method: string): boolean {
   );
 }
 
+/** Whether the calls at `node` continue from a value a schema returned: `schema.parse(x).name.trim()`. */
+function continuesFromNonSchemaValue(meta: ZodSchemaMeta, localCallCount: number): boolean {
+  return meta.methods
+    .slice(0, Math.max(0, meta.methods.length - localCallCount))
+    .some((name) => ZOD_NON_SCHEMA_HELPER_NAMES.includes(name));
+}
+
 /** Message ids reported by the rule; implemented by each plugin's `messages`. */
 export type NoDuplicateSchemaMethodsMessageIds =
   'noDuplicateSchemaMethod' | 'noDuplicateSchemaMethodOnBinding';
@@ -184,8 +192,11 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
 
     return createSchemaVisitor({
       localSchemas: true,
-      onSchema(node): void {
+      onSchema(node, meta): void {
         const { methods, localStart, binding } = collectZodSchemaChain(node);
+        if (continuesFromNonSchemaValue(meta, methods.length - localStart)) {
+          return;
+        }
         // Read only when the chain has a `.check(...)`.
         let constraints: Array<ZodSchemaConstraint> | undefined;
         const seen = new Map<string, AppliedEntry>();

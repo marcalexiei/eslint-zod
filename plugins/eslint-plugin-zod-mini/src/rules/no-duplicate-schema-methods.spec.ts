@@ -33,6 +33,14 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       `,
     },
     {
+      name: 'string methods called on a property of a parsed value',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.object({ a: z.string() }).parse(x).a.trim().trim();
+        z.object({ a: z.string() }).safeParse(x).data?.a.trim().trim();
+      `,
+    },
+    {
       name: 'check arguments - describe() restoring what a custom check may have replaced',
       code: dedent`
         import * as z from 'zod/mini';
@@ -283,6 +291,14 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         z.string().clone().check(z.trim()).clone();
       `,
       errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'clone' } }],
+    },
+    {
+      name: 'a repeat on a schema read from a property is still reported',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.object({ a: z.string() }).shape.a.check(z.trim(), z.trim());
+      `,
+      errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'trim' } }],
     },
     {
       name: 'a repeat before parse() is still reported',
