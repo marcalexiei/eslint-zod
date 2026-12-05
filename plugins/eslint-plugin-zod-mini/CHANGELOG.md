@@ -1,5 +1,22 @@
 # eslint-plugin-zod-mini
 
+## 2.4.0
+
+### Minor Changes
+
+- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - feat: check a chain continuing from a local schema variable in more `problem` rules, such as `no-conflicting-checks` and `no-duplicate-schema-methods`.
+  This analysis is complex, so please [report any wrong result](https://github.com/marcalexiei/eslint-zod/issues/new?template=bug.yml).
+
+### Patch Changes
+
+- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - fix: stop reporting methods called on a parse result, and follow a schema variable that shares its name with its type.
+
+- [#643](https://github.com/marcalexiei/eslint-zod/pull/643) [`a38c04c`](https://github.com/marcalexiei/eslint-zod/commit/a38c04c63b2771ec365b70259596646f27bd9641) - fix(no-duplicate-schema-methods): stop reporting string methods repeated on a property of a parsed value.
+
+- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - fix(no-conflicting-checks): stop reporting a string's minimum and maximum length across a mutating check, which zod now accepts.
+- Updated dependencies [[`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19), [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19), [`a38c04c`](https://github.com/marcalexiei/eslint-zod/commit/a38c04c63b2771ec365b70259596646f27bd9641), [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19), [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19)]:
+  - @eslint-zod/utils@7.2.0
+
 ## 2.3.0
 
 ### Minor Changes
