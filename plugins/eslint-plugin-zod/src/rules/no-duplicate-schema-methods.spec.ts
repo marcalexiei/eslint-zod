@@ -536,6 +536,7 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
         z.object({ a: z.string() }).partial(MASKS.a).partial(MASKS.a);
         z.object({ a: z.string() }).required({ [key]: true }).required({ [key]: true });
         z.enum(['a', 'b']).exclude([...keys]).exclude([...keys]);
+        z.enum(['a', 'b']).exclude(maybeKeys!).exclude(maybeKeys!);
         let last = ['a'] as const;
         last = ['b'];
         z.enum(['a', 'b']).extract(last).extract(last);
@@ -543,6 +544,7 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       errors: [
         { messageId: 'noDuplicateSchemaMethod', data: { method: 'partial' } },
         { messageId: 'noDuplicateSchemaMethod', data: { method: 'required' } },
+        { messageId: 'noDuplicateSchemaMethod', data: { method: 'exclude' } },
         { messageId: 'noDuplicateSchemaMethod', data: { method: 'exclude' } },
         { messageId: 'noDuplicateSchemaMethod', data: { method: 'extract' } },
       ],

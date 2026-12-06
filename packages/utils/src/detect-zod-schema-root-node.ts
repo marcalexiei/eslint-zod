@@ -1,6 +1,8 @@
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
+import { isTypeAssertion } from './get-binding-initializer.js';
+
 /** What {@link detectZodSchemaRootNode} learned about a zod call chain. */
 export interface ZodSchemaMeta {
   /**
@@ -113,12 +115,7 @@ export function parseZodCallExpression(
     }
 
     // Resolver path only: `collectZodChainMethods` cannot walk an assertion, so plain detection must not see through one.
-    if (
-      resolveRoot &&
-      (cur.type === AST_NODE_TYPES.TSAsExpression ||
-        cur.type === AST_NODE_TYPES.TSSatisfiesExpression ||
-        cur.type === AST_NODE_TYPES.TSNonNullExpression)
-    ) {
+    if (resolveRoot && isTypeAssertion(cur)) {
       cur = cur.expression;
       continue;
     }

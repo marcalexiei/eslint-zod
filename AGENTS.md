@@ -112,6 +112,7 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
   declared once, with a plain name, and never reassigned, whether `const`, `let` or `var`; a type of the same name does not count.
   `getIdentifierValue(sourceCode, identifier)` in the same file is that initializer with `as`, `satisfies` and `!` skipped,
   and `getArgumentValue(sourceCode, argument)` is a call argument's value read the same way (`null` for a spread).
+  `isTypeAssertion(node)` beside `skipTypeAssertions` tells those three nodes apart; use it rather than listing them.
   `prefer-validate`, `no-dynamic-schema-value`, `no-reshape-on-refined-object`, `consistent-object-property-key-style` and `no-duplicate-schema-methods` follow variables through them too, so all rules agree.
 - `collectZodSchemaChain(node)` (tracker method) — the chain of the schema `node` builds, followed through the same bindings as `resolveZodSchema`, with `localStart` (the first call written at `node`) and `binding` (the variable it continues from).
   A rule reading it reports only on calls from `localStart` on: the earlier ones are the binding's, reported on its own chain and shared with its other uses, so a fix never touches them.

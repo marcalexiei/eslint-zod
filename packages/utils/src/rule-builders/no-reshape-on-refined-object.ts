@@ -4,7 +4,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
 import { findVariable } from '../find-variable.js';
-import { getBindingInitializer } from '../get-binding-initializer.js';
+import { getBindingInitializer, isTypeAssertion } from '../get-binding-initializer.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import type { RuleContext, RuleFix, RuleListener } from '../rule-types.js';
@@ -89,12 +89,7 @@ type Evaluate = (node: TSESTree.Node, env: Env) => Value | null;
 
 function unwrap(node: TSESTree.Node): TSESTree.Node {
   let current = node;
-  while (
-    current.type === AST_NODE_TYPES.ChainExpression ||
-    current.type === AST_NODE_TYPES.TSAsExpression ||
-    current.type === AST_NODE_TYPES.TSSatisfiesExpression ||
-    current.type === AST_NODE_TYPES.TSNonNullExpression
-  ) {
+  while (current.type === AST_NODE_TYPES.ChainExpression || isTypeAssertion(current)) {
     current = current.expression;
   }
   return current;

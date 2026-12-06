@@ -3,7 +3,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { parseZodCallExpression } from './detect-zod-schema-root-node.js';
 import type { ZodImports, ZodSchemaMeta } from './detect-zod-schema-root-node.js';
-import { getIdentifierValue } from './get-binding-initializer.js';
+import { getIdentifierValue, isTypeAssertion } from './get-binding-initializer.js';
 import type { SourceCode } from './rule-types.js';
 import { chainsZodNonSchemaMethod } from './zod-non-schema-producing-methods.js';
 import { isZodSchemaFactoryCall } from './zod-schema-factory-names.js';
@@ -24,13 +24,10 @@ export function createZodSchemaResolver(
     cache.set(node, null);
     let result: ZodSchemaMeta | null = null;
 
+    if (isTypeAssertion(node)) {
+      result = resolve(node.expression);
+    }
     switch (node.type) {
-      case AST_NODE_TYPES.TSAsExpression:
-      case AST_NODE_TYPES.TSSatisfiesExpression:
-      case AST_NODE_TYPES.TSNonNullExpression:
-        result = resolve(node.expression);
-        break;
-
       case AST_NODE_TYPES.Identifier: {
         const init = getIdentifierValue(sourceCode, node);
         result = init ? resolve(init) : null;
