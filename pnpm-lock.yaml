@@ -444,9 +444,6 @@ importers:
       '@eslint-zod/utils':
         specifier: workspace:*
         version: link:../../packages/utils
-      '@typescript-eslint/types':
-        specifier: catalog:deps
-        version: 8.74.0
       eslint:
         specifier: ^9 || ^10
         version: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
