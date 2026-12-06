@@ -37,7 +37,6 @@ Only what the plugins import; every other helper is internal to this package.
 - `createPluginMeta(packageJSONURL)` — a plugin's `name`, `version`, `getRuleURL` and `createRule`, read from its `package.json`; rule docs are expected at `docs/rules/<rule-name>.md` under `repository.directory`; type `RuleCreator`
 - `zodImportScope`, `zodMiniImportScope`, `zodCoreImportScope` — each plugin's import scope; `scope.createTracker({ kind, sourceCode? })` gives a rule its per-file tracker (type `ZodSchemaImportTracker`), whose members are documented in its source
 - type `ZodSchemaMeta` — what schema detection returns
-- `getZodSchemaBaseType(schemaType)` — map a schema factory name to its base type category, `null` for factories rules should not reason about
 - `getZodSchemaFactoryName(meta)` — the factory a detected chain builds its schema with: `meta.schemaType`, except that `coerce.<name>()` gives `<name>`
 - `buildZodChainRemoveMethodFix(opts)` — remove one method from a chain
 - `hasCommentInRange(sourceCode, range)` — whether a comment sits inside a range a fixer is about to remove or rewrite

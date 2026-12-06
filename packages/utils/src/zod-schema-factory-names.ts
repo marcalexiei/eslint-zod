@@ -79,13 +79,11 @@ const FACTORIES_WITHOUT_BASE_TYPE: ReadonlyArray<ZodExportName> = [
  * `iso` and `coerce` are absent: only their members are called.
  * Builds on {@link ZOD_BASE_TYPE_NAMES} rather than restating it.
  */
-export const ZOD_SCHEMA_FACTORY_NAMES: ReadonlyArray<string> = Object.freeze([
+const FACTORY_NAMES: ReadonlySet<string> = new Set([
   // every factory with a base type; `iso` is a namespace, never called itself
   ...ZOD_BASE_TYPE_NAMES.filter((name) => name !== 'iso'),
   ...FACTORIES_WITHOUT_BASE_TYPE,
 ]);
-
-const FACTORY_NAMES = new Set<string>(ZOD_SCHEMA_FACTORY_NAMES);
 
 /** True when `name` is a top-level Zod factory whose call evaluates to a schema. */
 export function isZodSchemaFactoryName(name: string): boolean {

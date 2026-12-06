@@ -1,30 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ZodSchemaMeta } from './detect-zod-schema-root-node.js';
-import {
-  ZOD_SCHEMA_FACTORY_NAMES,
-  isZodSchemaFactoryCall,
-  isZodSchemaFactoryName,
-} from './zod-schema-factory-names.js';
+import { isZodSchemaFactoryCall, isZodSchemaFactoryName } from './zod-schema-factory-names.js';
 import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
 
-describe('ZOD_SCHEMA_FACTORY_NAMES', () => {
-  it('is frozen at runtime', () => {
-    expect(Object.isFrozen(ZOD_SCHEMA_FACTORY_NAMES)).toBe(true);
-  });
-
-  it('has no duplicates', () => {
-    expect(new Set(ZOD_SCHEMA_FACTORY_NAMES).size).toBe(ZOD_SCHEMA_FACTORY_NAMES.length);
-  });
-
-  it('spreads every top-level string format', () => {
+describe('isZodSchemaFactoryName', () => {
+  it('recognizes every top-level string format', () => {
     for (const name of ZOD_STRING_FORMAT_NAMES) {
       expect(isZodSchemaFactoryName(name)).toBe(true);
     }
   });
-});
 
-describe('isZodSchemaFactoryName', () => {
   it.each([
     'string',
     'object',
