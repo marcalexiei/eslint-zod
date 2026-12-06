@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
+import { getZodSchemaFactoryName } from '../get-zod-schema-factory-name.js';
 import { hasCommentInRange } from '../has-comment-in-range.js';
 import type { RuleContext, RuleFix, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
@@ -17,13 +18,7 @@ export function buildNoCoerceBooleanCreate(
     return createSchemaVisitor({
       schemaType: 'coerce',
       onSchema(node, zodSchemaMeta): void {
-        // The method invoked on `coerce`.
-        // For namespace style (`z.coerce.boolean()`) the chain is `['coerce', 'boolean', ...]`;
-        // for a named `coerce` import (`coerce.boolean()`) the chain is `['boolean', ...]`.
-        const coerceIndex = zodSchemaMeta.methods.indexOf('coerce');
-        const coercedType = zodSchemaMeta.methods[coerceIndex + 1];
-
-        if (coercedType !== 'boolean') {
+        if (getZodSchemaFactoryName(zodSchemaMeta) !== 'boolean') {
           return;
         }
 
@@ -37,7 +32,6 @@ export function buildNoCoerceBooleanCreate(
         const factoryCallee = getZodChainFactory(node)?.member;
 
         if (
-          zodSchemaMeta.schemaDecl !== 'namespace' ||
           factoryCallee?.object.type !== AST_NODE_TYPES.MemberExpression ||
           // the suggestion rewrites the whole callee
           hasCommentInRange(context.sourceCode, factoryCallee.range)

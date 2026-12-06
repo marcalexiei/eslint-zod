@@ -199,14 +199,12 @@ export function buildPreferTupleOverArrayLengthCreate(
               return null;
             }
 
-            const array = methods.find((it) => it.name === 'array');
-
             // Need exactly one argument (the element schema) to build the tuple.
-            if (!array?.member || array.node.arguments.length !== 1) {
+            if (!head.member || head.node.arguments.length !== 1) {
               return null;
             }
 
-            const [element] = array.node.arguments;
+            const [element] = head.node.arguments;
             if (element.type === AST_NODE_TYPES.SpreadElement) {
               return null;
             }
@@ -228,7 +226,7 @@ export function buildPreferTupleOverArrayLengthCreate(
             const tupleArguments = kind === 'min' ? `[${items}], ${elementText}` : `[${items}]`;
 
             return [
-              fixer.replaceText(array.member.property, 'tuple'),
+              fixer.replaceText(head.member.property, 'tuple'),
               fixer.replaceText(element, tupleArguments),
               ...removeFixes,
             ];
