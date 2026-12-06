@@ -17,7 +17,7 @@ inline or through a local variable (`const shape = { … }; z.object(shape);`).
 A key that fits neither style is left alone, since its spelling is usually deliberate:
 `_id`, `'Content-Type'`, `userID`, `UserName`, or a numeric key.
 A one-word key such as `id` fits both.
-Spread elements (`...other`) and computed keys that are not string literals are ignored.
+Spread elements (`...other`) and computed keys other than a string or a template literal without expressions are ignored.
 
 ## Why?
 

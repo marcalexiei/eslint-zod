@@ -2,6 +2,7 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { isTypeAssertion } from './get-binding-initializer.js';
+import { getStaticPropertyName } from './get-static-property-name.js';
 
 /** What {@link detectZodSchemaRootNode} learned about a zod call chain. */
 export interface ZodSchemaMeta {
@@ -32,20 +33,6 @@ export interface ZodImports {
   namespaces: Set<string>;
   /** Local name → original zod export name. */
   named: Map<string, string>;
-}
-
-/** A static property name: an identifier, a literal or a template literal without expressions. */
-function getPropertyName(prop: TSESTree.Expression | TSESTree.PrivateIdentifier): string | null {
-  switch (prop.type) {
-    case AST_NODE_TYPES.Identifier:
-      return prop.name;
-    case AST_NODE_TYPES.Literal:
-      return prop.value == null ? null : String(prop.value);
-    case AST_NODE_TYPES.TemplateLiteral:
-      return prop.expressions.length === 0 ? prop.quasis[0].value.cooked : null;
-    default:
-      return null;
-  }
 }
 
 /** Quick check: only process outermost call in a chain */
@@ -100,10 +87,11 @@ export function parseZodCallExpression(
     }
 
     if (cur.type === AST_NODE_TYPES.MemberExpression) {
-      const name = getPropertyName(cur.property);
+      const name = getStaticPropertyName(cur);
+      // A computed reference (`z[name]`) cannot be reasoned about.
       if (!name) {
         return null;
-      } // dynamic/computed property — can't reason
+      }
       methodsRightToLeft.push(name);
       cur = cur.object;
       continue;

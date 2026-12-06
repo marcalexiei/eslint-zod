@@ -46,6 +46,9 @@ describe('detectZodSchemaRootNode', () => {
     // eslint-disable-next-line no-template-curly-in-string -- the code is a template literal
     ['a template key with interpolations', 'z[`str${x}`]()'],
     ['a null key', 'z[null]()'],
+    ['a numeric key', 'z[0]()'],
+    ['a key read from a variable', 'z[string]()'],
+    ['a key read from a variable, further down the chain', 'z.string()[min](1)'],
     ['a non-static key', 'z[a + b]()'],
     ['a root that is not an identifier', '(a + b).string()'],
     ['a root bound locally', 'base.optional()'],
