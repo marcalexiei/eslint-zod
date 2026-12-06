@@ -43,8 +43,8 @@ Only what the plugins import; every other helper is internal to this package.
 - `readsZodSchemaKind(sourceCode, call)` — whether later code may read the kind of schema `call` builds (a property read, `instanceof`, `.unwrap()`, `.removeDefault()`, `.removeCatch()`, `.apply()`), so a fixer must not remove a wrapper or swap the schema there. Once the schema is passed, stored or returned, any such read in the file counts; other files are not seen
 - `hasParenthesizedReceiver(member)` — whether a member expression's object is wrapped in parentheses (`(z.string()).min(1)`)
 - `findVariable(scope, name)` — the variable `name` resolves to from `scope` outward, `null` when nothing declares it; a fixer checks with it that the import it writes against is not shadowed at the fix
-- `ZOD_MUTATING_CHECK_NAMES` — Zod check names that mutate the validated value
 - `ZOD_NON_SCHEMA_PRODUCING_METHODS` — Zod method names that do not return a schema
+- `ZOD_RECORD_FACTORY_NAMES` — the record factories (`record`, `partialRecord`, `looseRecord`), whose first argument is the key schema
 - `ZOD_STRING_FORMAT_METHODS` — deprecated `z.string().<format>()` methods and the top-level factory replacing each; type `ZodStringFormatMethodName`
 - `ZOD_TYPE_CHANGING_METHODS` — chained methods after which the schema may have another type (`array`, `or`, `pipe`, `apply`, …)
 

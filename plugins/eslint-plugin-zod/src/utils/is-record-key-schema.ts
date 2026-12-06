@@ -1,9 +1,7 @@
+import { ZOD_RECORD_FACTORY_NAMES } from '@eslint-zod/utils';
 import type { ZodSchemaImportTracker } from '@eslint-zod/utils';
-import type { ZodExportName } from '@eslint-zod/zod-api';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import type { TSESTree } from '@typescript-eslint/types';
-
-const RECORD_FACTORIES: ReadonlyArray<ZodExportName> = ['record', 'partialRecord', 'looseRecord'];
 
 /**
  * Whether `node` is the key schema of a `z.record()`, `z.partialRecord()` or `z.looseRecord()`.
@@ -19,6 +17,6 @@ export function isRecordKeySchema(
   return (
     parent.type === AST_NODE_TYPES.CallExpression &&
     parent.arguments.at(0) === node &&
-    RECORD_FACTORIES.some((factory) => isZodSchemaOfType(parent, factory))
+    ZOD_RECORD_FACTORY_NAMES.some((factory) => isZodSchemaOfType(parent, factory))
   );
 }
