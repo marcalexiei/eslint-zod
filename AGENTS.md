@@ -210,6 +210,10 @@ Everything else is local to `@eslint-zod/utils`:
   It is published as `@eslint-zod/utils/rule-types`, with its own exports-map and tsdown entry.
 - `createPluginMeta(packageJSONURL)` gives a plugin its name, version and rule factory in one call; that call is all a plugin's `src/meta.ts` holds.
   The factory comes from `createRuleCreator(getRuleURL)`, which sets the docs URL and merges the user's options over `defaultOptions`.
+- A plugin's `src/index.ts` registers its rules with `indexRulesByName([...])` and builds each config with `createPluginConfig`.
+  Both return `eslint`-free types (`CompatiblePlugin`, `CompatibleConfig`), so each plugin keeps its own `satisfies ESLint.Plugin` and `satisfies Linter.Config` checks.
+  Its declarations import those types from `@eslint-zod/utils`.
+  That is why `definePluginTsdownConfig` runs the declaration build in `tsc -b` mode: without the referenced build, they emit as `any`.
 - `json-schema.ts` vendors typescript-eslint's JSON Schema types for `meta.schema`.
   A looser type there is the one thing its `RuleTester` rejects in a rule module, so the specs stop type-checking if the copy drifts.
 - `findVariable` is a local scope walk, exported for fixers that must check an import is not shadowed where they write; a scope definition's kind is compared as a string literal (`definition.type === 'ImportBinding'`).

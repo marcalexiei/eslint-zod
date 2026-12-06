@@ -2,6 +2,8 @@
 
 export { createPluginMeta } from './create-rule-creator.js';
 export type { RuleCreator } from './create-rule-creator.js';
+export { createPluginConfig, indexRulesByName } from './create-plugin-config.js';
+export type { CompatibleConfig, CompatiblePlugin } from './create-plugin-config.js';
 
 export type { ZodSchemaImportTracker } from './track-zod-schema-imports.js';
 export { zodCoreImportScope, zodImportScope, zodMiniImportScope } from './zod-import-scope.js';
