@@ -3,17 +3,26 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { collectZodSchemaConstraints } from './collect-zod-schema-constraints.js';
 import type { ZodSchemaConstraint } from './collect-zod-schema-constraints.js';
-import { detectZodSchemaRootNode, isZodSchemaOfType } from './detect-zod-schema-root-node.js';
+import {
+  detectZodSchemaRootNode,
+  isZodSchemaOfType,
+  parseZodCallExpression,
+} from './detect-zod-schema-root-node.js';
 import type { ZodImports, ZodSchemaMeta } from './detect-zod-schema-root-node.js';
 import { findVariable } from './find-variable.js';
-import { getIdentifierValue, skipTypeAssertions } from './get-binding-initializer.js';
+import {
+  getIdentifierValue,
+  isTypeAssertion,
+  skipTypeAssertions,
+} from './get-binding-initializer.js';
 import { getStaticPropertyName } from './get-static-property-name.js';
 import { getZodChainedMethodNames } from './get-zod-chained-method-names.js';
 import { isZodFactoryChainItem } from './is-zod-factory-chain-item.js';
-import { createZodSchemaResolver } from './resolve-zod-schema.js';
 import type { RuleListener, SourceCode } from './rule-types.js';
 import type { ZodImportScope } from './zod-import-scope.js';
 import { restoresZodMetadata } from './zod-metadata.js';
+import { chainsZodNonSchemaMethod } from './zod-non-schema-producing-methods.js';
+import { isZodSchemaFactoryCall } from './zod-schema-factory-names.js';
 
 /** One zod import: the export it names, its local identifier, and the declaration carrying it. */
 interface ZodImportBinding {
@@ -158,9 +167,6 @@ export interface ZodSchemaImportTracker {
    * Must be called after `importDeclarationListener` has processed the file's imports.
    */
   isZodNamespace: (name: string) => boolean;
-
-  /** True if the name is bound to a zod import, as the namespace or a named export. */
-  isZodImportName: (name: string) => boolean;
 
   /**
    * Given a local name used in code, returns the original zod export name,
@@ -466,24 +472,41 @@ export function trackZodSchemaImports(
     return imports.namespaces.has(name) || imports.named.has(name);
   }
 
-  let schemaResolver: ((node: TSESTree.Node) => ZodSchemaMeta | null) | undefined;
+  const schemaCache = new WeakMap<TSESTree.Node, ZodSchemaMeta | null>();
 
   function resolveZodSchema(node: TSESTree.Node): ZodSchemaMeta | null {
     if (!sourceCode) {
       throw new Error('resolveZodSchema needs a tracker created with a `sourceCode`.');
     }
-    schemaResolver ??= createZodSchemaResolver(imports, sourceCode);
-    return schemaResolver(node);
+    const cached = schemaCache.get(node);
+    if (cached !== undefined) {
+      return cached;
+    }
+    // A node reached again while it resolves is a binding cycle, which is a TDZ error at runtime.
+    schemaCache.set(node, null);
+    let result: ZodSchemaMeta | null = null;
+    if (isTypeAssertion(node)) {
+      result = resolveZodSchema(node.expression);
+    } else if (node.type === AST_NODE_TYPES.Identifier) {
+      const init = getIdentifierValue(sourceCode, node);
+      result = init && resolveZodSchema(init);
+    } else if (node.type === AST_NODE_TYPES.CallExpression) {
+      const meta = parseZodCallExpression(node, imports, resolveZodSchema);
+      result =
+        meta && isZodSchemaFactoryCall(meta) && !chainsZodNonSchemaMethod(meta) ? meta : null;
+    }
+    schemaCache.set(node, result);
+    return result;
   }
 
   const collectZodChainConstraints = (
     methods: ReadonlyArray<ZodChainItem>,
   ): Array<ZodSchemaConstraint> =>
-    collectZodSchemaConstraints({
+    collectZodSchemaConstraints(
       methods,
-      detectZodSchemaRootNode: (argument) => detectZodSchemaRootNode(argument, imports),
+      (argument) => detectZodSchemaRootNode(argument, imports),
       isZodImportName,
-    });
+    );
 
   const collectConstraints = (node: TSESTree.CallExpression): Array<ZodSchemaConstraint> =>
     collectZodChainConstraints(collectZodChainMethods(node));
@@ -560,8 +583,6 @@ export function trackZodSchemaImports(
     },
 
     isZodNamespace: (name) => imports.namespaces.has(name),
-
-    isZodImportName,
 
     getNamedImportOriginal: (localName) => imports.named.get(localName),
 
