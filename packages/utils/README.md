@@ -97,7 +97,7 @@ Each plugin declares the subset it offers in its own rule schema.
 
 Rule shapes that recur across several rules, parameterized by the names they differ in. Unlike rule builders these are not tied to one rule name, and a single plugin may use one several times.
 
-- `buildDeprecatedSchemaPropertyCreate(options)` — flag a deprecated property access on a schema of a given `schemaType`, one factory or a list (`z.number().isInt`); also exports `DeprecatedSchemaPropertyOptions`
+- `buildDeprecatedSchemaPropertyCreate(options)` — flag a deprecated property access on a schema of one of the `schemaType` factories (`z.number().isInt`); also exports `DeprecatedSchemaPropertyOptions`
 - `buildDeprecatedSchemaMethodCreate(options)` — flag a deprecated method anywhere in a schema chain (`.isOptional()`); also exports `DeprecatedSchemaMethodOptions`
 - `buildCollapseEqualBoundsCreate(options)` — collapse an equal lower/upper bound pair into the exact-form check of the same domain (`z.string().min(3).max(3)` → `z.string().length(3)`); also exports `CollapseEqualBoundsOptions` and `CollapsibleBoundDomain`
 - `buildPreferDedicatedFactoryCreate(options)` — prefer a dedicated factory over a general one plus a chained modifier (`z.looseObject()` over `z.object().passthrough()`); also exports `PreferDedicatedFactoryOptions`
