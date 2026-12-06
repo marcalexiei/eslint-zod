@@ -1,5 +1,4 @@
 import {
-  ZOD_NON_SCHEMA_PRODUCING_METHODS,
   ZOD_TYPE_CHANGING_METHODS,
   hasCommentInRange,
   hasParenthesizedReceiver,
@@ -61,6 +60,7 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
     const {
       createSchemaVisitor,
       collectZodSchemaChain,
+      getZodSchemaChainEnd,
       isZodFactoryChainItem,
       restoresZodMetadata,
     } = zodImportScope.createTracker({ kind: 'value', sourceCode });
@@ -69,6 +69,7 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
       localSchemas: true,
       onSchema(node): void {
         const { methods, localStart, binding } = collectZodSchemaChain(node);
+        const schemaEnd = getZodSchemaChainEnd(methods);
 
         // Pair the two only on the same schema:
         // in `z.string().optional().array().default([])` they sit on either side of a type change.
@@ -85,10 +86,7 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
             optionalIndex = -1;
             defaultIndex = -1;
           }
-          if (
-            ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(method.name) &&
-            !isZodFactoryChainItem(method)
-          ) {
+          if (index === schemaEnd) {
             // What follows is called on a parse result or the like, not on a schema.
             break;
           }

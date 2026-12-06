@@ -21,8 +21,12 @@ import { isZodFactoryChainItem } from './is-zod-factory-chain-item.js';
 import type { RuleListener, SourceCode } from './rule-types.js';
 import type { ZodImportScope } from './zod-import-scope.js';
 import { restoresZodMetadata } from './zod-metadata.js';
-import { chainsZodNonSchemaMethod } from './zod-non-schema-producing-methods.js';
+import {
+  ZOD_NON_SCHEMA_PRODUCING_METHODS,
+  chainsZodNonSchemaMethod,
+} from './zod-non-schema-producing-methods.js';
 import { isZodSchemaFactoryCall } from './zod-schema-factory-names.js';
+import { ZOD_TYPE_CHANGING_METHODS } from './zod-type-changing-methods.js';
 
 /** One zod import: the export it names, its local identifier, and the declaration carrying it. */
 interface ZodImportBinding {
@@ -213,6 +217,16 @@ export interface ZodSchemaImportTracker {
 
   /** Whether a chain item is the schema factory rather than a method called on a schema. */
   isZodFactoryChainItem: (item: Pick<ZodChainItem, 'member'>) => boolean;
+
+  /**
+   * Where the schema ends in a chain: the index of the first method, factory excluded,
+   * that is not called on a schema (`.parse()` and its kin), or `chain.length`.
+   * With `typeChange`, a method giving another schema (`.array()`, `.pipe()`, …) ends it too.
+   */
+  getZodSchemaChainEnd: (
+    chain: ReadonlyArray<Pick<ZodChainItem, 'name' | 'member'>>,
+    options?: { typeChange?: boolean },
+  ) => number;
 
   /**
    * The factory call `collectZodChainMethods` starts at.
@@ -595,6 +609,16 @@ export function trackZodSchemaImports(
     findZodChainedMethod,
 
     isZodFactoryChainItem: (item) => isZodFactoryChainItem(item, isZodImportName),
+
+    getZodSchemaChainEnd(chain, { typeChange = false } = {}): number {
+      const end = chain.findIndex(
+        (item) =>
+          (ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(item.name) ||
+            (typeChange && ZOD_TYPE_CHANGING_METHODS.includes(item.name))) &&
+          !isZodFactoryChainItem(item, isZodImportName),
+      );
+      return end === -1 ? chain.length : end;
+    },
 
     getZodChainFactory: (node): ZodChainItem | null => {
       const head = collectZodChainMethods(node).at(0);

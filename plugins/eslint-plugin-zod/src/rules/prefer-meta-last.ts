@@ -1,9 +1,4 @@
-import {
-  ZOD_NON_SCHEMA_PRODUCING_METHODS,
-  hasCommentInRange,
-  hasParenthesizedReceiver,
-  zodImportScope,
-} from '@eslint-zod/utils';
+import { hasCommentInRange, hasParenthesizedReceiver, zodImportScope } from '@eslint-zod/utils';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
@@ -23,19 +18,16 @@ export const preferMetaLast = createZodPluginRule({
   },
   defaultOptions: [],
   create(context) {
-    const { createSchemaVisitor, collectZodChainMethods } = zodImportScope.createTracker({
-      kind: 'value',
-    });
+    const { createSchemaVisitor, collectZodChainMethods, getZodSchemaChainEnd } =
+      zodImportScope.createTracker({
+        kind: 'value',
+      });
 
     return createSchemaVisitor({
       onSchema(node): void {
         const fullChain = collectZodChainMethods(node);
 
-        // `.parse(x)` and its kin end the schema: what follows is not a schema method.
-        const end = fullChain.findIndex(
-          (c, index) => index > 0 && ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(c.name),
-        );
-        const chain = end === -1 ? fullChain : fullChain.slice(0, end);
+        const chain = fullChain.slice(0, getZodSchemaChainEnd(fullChain));
 
         // A `meta` called bare or on the namespace is a factory, not the `.meta()` method.
         const metaMembers = chain.map((c) =>
