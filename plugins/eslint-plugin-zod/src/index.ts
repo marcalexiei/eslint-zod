@@ -48,6 +48,7 @@ import { preferValidate } from './rules/prefer-validate.js';
 import { requireBrandTypeParameter } from './rules/require-brand-type-parameter.js';
 import { requireErrorMessage } from './rules/require-error-message.js';
 import { schemaErrorPropertyStyle } from './rules/schema-error-property-style.js';
+import { unionIntersectionStyle } from './rules/union-intersection-style.js';
 
 interface CompatibleConfig {
   name?: string;
@@ -115,6 +116,7 @@ const eslintPluginZod = {
     'require-brand-type-parameter': requireBrandTypeParameter,
     'require-error-message': requireErrorMessage,
     'schema-error-property-style': schemaErrorPropertyStyle,
+    'union-intersection-style': unionIntersectionStyle,
   } as unknown as Record<string, Rule.RuleModule>,
 } satisfies ESLint.Plugin as CompatiblePlugin;
 
@@ -189,6 +191,7 @@ const stylisticRules = {
   'zod/prefer-tuple-over-array-length': 'error',
   'zod/prefer-validate': 'error',
   'zod/schema-error-property-style': 'error',
+  'zod/union-intersection-style': 'error',
 } satisfies Linter.RulesRecord;
 
 // Rules no curated config carries.
