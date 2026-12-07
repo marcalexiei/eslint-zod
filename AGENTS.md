@@ -374,7 +374,6 @@ so a typecheck before packing does not change the tarball.
 
 ## Knip
 
-Two intentional suppressions in `knip.config.ts`:
+One intentional suppression in `knip.config.ts`:
 
-- `ignoreBinaries: [/^eslint@/]` — the CI matrix runs `eslint@${{ matrix.eslint }}` to test multiple ESLint versions; the template syntax confuses knip.
 - `ignoreDependencies: ['eslint']` per plugin — `eslint` is an optional peer referenced only for `satisfies` type checks in `src/index.ts`, not a real devDependency.
