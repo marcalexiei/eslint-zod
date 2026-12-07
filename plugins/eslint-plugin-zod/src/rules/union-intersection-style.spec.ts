@@ -234,6 +234,15 @@ ruleTester.run(`${unionIntersectionStyle.name} (function)`, unionIntersectionSty
       `,
     },
     {
+      name: 'a computed member — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z['string']().or(z.number());
+      `,
+      errors: [{ messageId: 'useFunction' }],
+      output: null,
+    },
+    {
       name: 'optional chaining — no fix',
       code: dedent`
         import * as z from 'zod';

@@ -1,4 +1,9 @@
-import { findVariable, hasCommentInRange, zodImportScope } from '@eslint-zod/utils';
+import {
+  ZOD_NON_SCHEMA_PRODUCING_METHODS,
+  findVariable,
+  hasCommentInRange,
+  zodImportScope,
+} from '@eslint-zod/utils';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
@@ -173,9 +178,23 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
 
     return createSchemaVisitor({
       localSchemas: true,
-      onSchema(node): void {
+      onSchema(node, meta): void {
         const { methods, localStart, binding } = collectZodSchemaChain(node);
         if (!binding && !resolveZodImport(getChainRoot(node))) {
+          return;
+        }
+        // a chain with a computed member has no nodes to fix, so it is reported without one
+        if (methods.length === 0) {
+          for (const method of meta.methods) {
+            if (ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(method)) {
+              return;
+            }
+            const factory = FACTORY_BY_METHOD.get(method);
+            if (factory) {
+              context.report({ node, messageId: 'useFunction', data: { factory, method } });
+              return;
+            }
+          }
           return;
         }
         // the calls behind a local binding are reported on the binding's own chain
