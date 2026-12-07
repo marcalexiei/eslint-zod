@@ -82,6 +82,7 @@ Find out more about [Oxlint's `jsPlugins`](https://oxc.rs/docs/guide/usage/linte
 | [require-brand-type-parameter](docs/rules/require-brand-type-parameter.md)                       | Require type parameter on `.brand()` functions                                                                                 | ✅ 🔒 |     | 💡  |
 | [require-error-message](docs/rules/require-error-message.md)                                     | Enforce that custom refinements include an error message                                                                       | ✅ 🔒 | 🔧  |     |
 | [schema-error-property-style](docs/rules/schema-error-property-style.md)                         | Enforce consistent style for error messages in Zod schema validation (using ESQuery patterns)                                  | 🎨    |     |     |
+| [union-intersection-style](docs/rules/union-intersection-style.md)                               | Enforce consistent Zod union and intersection style                                                                            | 🎨    | 🔧  |     |
 
 <!-- end auto-generated rules list -->
 
