@@ -1,9 +1,4 @@
-import {
-  ZOD_NON_SCHEMA_PRODUCING_METHODS,
-  findVariable,
-  hasCommentInRange,
-  zodImportScope,
-} from '@eslint-zod/utils';
+import { findVariable, hasCommentInRange, zodImportScope } from '@eslint-zod/utils';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
@@ -61,8 +56,8 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
       collectZodSchemaChain,
       getZodChainFactory,
       getZodImportBindings,
-      isZodFactoryChainItem,
       resolveZodImport,
+      resolveZodSchema,
     } = zodImportScope.createTracker({ kind: 'value', sourceCode });
 
     function getChainRoot(node: TSESTree.Node): TSESTree.Node {
@@ -76,15 +71,10 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
       return root;
     }
 
-    // most expressions need parentheses to take a method; a sequence needs them anywhere
-    function getOperandText(node: TSESTree.Node, inMethodPosition: boolean): string {
+    // a sequence keeps its parentheses as an argument or array element
+    function getOperandText(node: TSESTree.Node): string {
       const text = sourceCode.getText(node);
-      const needsParentheses = inMethodPosition
-        ? node.type !== AST_NODE_TYPES.Identifier &&
-          node.type !== AST_NODE_TYPES.MemberExpression &&
-          node.type !== AST_NODE_TYPES.CallExpression
-        : node.type === AST_NODE_TYPES.SequenceExpression;
-      return needsParentheses ? `(${text})` : text;
+      return node.type === AST_NODE_TYPES.SequenceExpression ? `(${text})` : text;
     }
 
     // the fix keeps only the operands' text, so a comment around them would be dropped
@@ -152,13 +142,18 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
                 factoryCall.optional ||
                 (factoryCall.callee.type === AST_NODE_TYPES.MemberExpression &&
                   factoryCall.callee.optional) ||
+                // a receiver needing parentheses is left alone, like array-style does
+                (receiver.type !== AST_NODE_TYPES.Identifier &&
+                  receiver.type !== AST_NODE_TYPES.CallExpression) ||
+                // zod/mini and core schemas are valid operands but have no `.or()` / `.and()`
+                !resolveZodSchema(receiver) ||
                 hasCommentOutsideOperands(factoryCall, receiver, argument)
               ) {
                 return null;
               }
               return fixer.replaceText(
                 factoryCall,
-                `${getOperandText(receiver, true)}.${METHOD_BY_FACTORY.get(schemaType)}(${getOperandText(argument, false)})`,
+                `${sourceCode.getText(receiver)}.${METHOD_BY_FACTORY.get(schemaType)}(${getOperandText(argument)})`,
               );
             },
           });
@@ -175,15 +170,9 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
         }
         // the calls behind a local binding are reported on the binding's own chain
         for (const item of methods.slice(localStart)) {
-          if (isZodFactoryChainItem(item)) {
-            continue;
-          }
-          // what follows is called on a parse result or the like, not on a schema
-          if (ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(item.name)) {
-            return;
-          }
           const factory = FACTORY_BY_METHOD.get(item.name);
-          if (!factory || !item.member) {
+          // the receiver must be a schema, not a parse result (`schema.parse(x).q.or(…)`)
+          if (!factory || !item.member || !resolveZodSchema(item.member.object)) {
             continue;
           }
           const { node: methodCall, member } = item;
@@ -208,8 +197,8 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
               if (!factoryText) {
                 return null;
               }
-              const receiverText = getOperandText(member.object, false);
-              const argumentText = getOperandText(argument, false);
+              const receiverText = getOperandText(member.object);
+              const argumentText = getOperandText(argument);
               return fixer.replaceText(
                 methodCall,
                 factory === 'union'

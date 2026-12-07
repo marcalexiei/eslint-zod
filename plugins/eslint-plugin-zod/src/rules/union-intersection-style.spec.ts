@@ -41,6 +41,13 @@ ruleTester.run(`${unionIntersectionStyle.name} (function)`, unionIntersectionSty
       code: 'import type { z } from "zod"; z.string().or(z.number());',
     },
     {
+      name: 'ignores a method reached through a property of a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ q: z.string() }).parse(input).q.or('a');
+      `,
+    },
+    {
       name: 'ignores a method called on a parse result',
       code: dedent`
         import * as z from 'zod';
@@ -325,17 +332,36 @@ ruleTester.run(`${unionIntersectionStyle.name} (method)`, unionIntersectionStyle
       `,
     },
     {
-      name: 'a receiver that needs parentheses',
+      name: 'a receiver that needs parentheses — no fix',
+      code: dedent`
+        import * as z from 'zod';
+        const a = z.object({});
+        z.intersection(a as z.ZodType, c);
+      `,
+      options: [{ style: 'method' }],
+      errors: [{ messageId: 'useMethod' }],
+      output: null,
+    },
+    {
+      name: 'a receiver that is not provably a zod schema — no fix',
       code: dedent`
         import * as z from 'zod';
         z.intersection(flag ? a : b, c);
       `,
       options: [{ style: 'method' }],
       errors: [{ messageId: 'useMethod' }],
-      output: dedent`
+      output: null,
+    },
+    {
+      name: 'a zod/mini receiver has no method spelling — no fix',
+      code: dedent`
         import * as z from 'zod';
-        (flag ? a : b).and(c);
+        import * as zm from 'zod/mini';
+        z.union([zm.string(), z.number()]);
       `,
+      options: [{ style: 'method' }],
+      errors: [{ messageId: 'useMethod' }],
+      output: null,
     },
     {
       name: 'explicit type arguments — no fix',
