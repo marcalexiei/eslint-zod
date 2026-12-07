@@ -90,13 +90,23 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
       );
     }
 
-    // how `factory` is reachable at `at`: `union` or `z.union`, `null` when no zod import in scope provides it
-    function getFactoryText(factory: string, at: TSESTree.Node): string | null {
+    // how `factory` is reachable at `at` from the receiver's import: `union` or `z.union`, `null` when none provides it
+    function getFactoryText(
+      factory: string,
+      at: TSESTree.Node,
+      receiver: TSESTree.Node,
+    ): string | null {
+      const source = resolveZodImport(getChainRoot(receiver))?.declaration.source.value ?? null;
       const scope = sourceCode.getScope(at);
       const accessible = getZodImportBindings().filter(
         (binding) =>
+          (source === null || binding.declaration.source.value === source) &&
           findVariable(scope, binding.local.name)?.defs[0]?.node === binding.local.parent,
       );
+      // with no known source, two zod versions in scope leave the factory ambiguous
+      if (new Set(accessible.map((binding) => binding.declaration.source.value)).size > 1) {
+        return null;
+      }
       const named = accessible.find((binding) => binding.name === factory);
       if (named) {
         return named.local.name;
@@ -193,7 +203,7 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
               ) {
                 return null;
               }
-              const factoryText = getFactoryText(factory, methodCall);
+              const factoryText = getFactoryText(factory, methodCall, member.object);
               if (!factoryText) {
                 return null;
               }

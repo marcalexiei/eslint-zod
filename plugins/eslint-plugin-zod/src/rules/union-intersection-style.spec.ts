@@ -220,6 +220,20 @@ ruleTester.run(`${unionIntersectionStyle.name} (function)`, unionIntersectionSty
       output: null,
     },
     {
+      name: "zod/v3 also in scope — the fix uses the receiver's own import",
+      code: dedent`
+        import * as z3 from 'zod/v3';
+        import * as z from 'zod';
+        z.string().or(z.number());
+      `,
+      errors: [{ messageId: 'useFunction' }],
+      output: dedent`
+        import * as z3 from 'zod/v3';
+        import * as z from 'zod';
+        z.union([z.string(), z.number()]);
+      `,
+    },
+    {
       name: 'optional chaining — no fix',
       code: dedent`
         import * as z from 'zod';
