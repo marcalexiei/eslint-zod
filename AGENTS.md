@@ -102,6 +102,7 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
   Detection only sees chains rooted at a zod import, so this is how a rule reaches a schema bound to a local variable.
   `null` unless every step is provably a schema: a non-zod import, a parse result, a helper call or a destructured binding is not one.
   `createSchemaVisitor({ localSchemas: true })` builds detection on it. `no-dynamic-schema-value` opts in, and so do four report-only rules: `no-schema-with-is-optional`, `no-schema-with-is-nullable` and the two `deprecated-schema-property` rules.
+  `union-intersection-style` opts in too: its fix only rewrites the local `.or()` / `.and()` call.
   Of the `problem` rules (proposal 29), `no-conflicting-checks`, `no-duplicate-schema-methods` and `no-optional-and-default-together` read the whole schema through `collectZodSchemaChain`,
   while `no-throw-in-refine` and `require-brand-type-parameter` only need the local chain.
   The other rules still miss `base.optional()`.
@@ -206,7 +207,7 @@ Everything else is local to `@eslint-zod/utils`:
   The factory comes from `createRuleCreator(getRuleURL)`, which sets the docs URL and merges the user's options over `defaultOptions`.
 - `json-schema.ts` vendors typescript-eslint's JSON Schema types for `meta.schema`.
   A looser type there is the one thing its `RuleTester` rejects in a rule module, so the specs stop type-checking if the copy drifts.
-- `findVariable` is a module-local scope walk, and a scope definition's kind is compared as a string literal (`definition.type === 'ImportBinding'`).
+- `findVariable` is a local scope walk, exported for fixers that must check an import is not shadowed where they write; a scope definition's kind is compared as a string literal (`definition.type === 'ImportBinding'`).
 
 Two rules for `rule-types.ts`:
 

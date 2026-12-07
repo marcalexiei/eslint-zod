@@ -10,12 +10,8 @@
 
 ## Rule Details
 
-This rule enforces a single, consistent style for defining Zod unions and intersections: either the function style (`z.union([a, b])`, `z.intersection(a, b)`) or the method style (`a.or(b)`, `a.and(b)`).
-
-## Why?
-
-- **Consistency**: the same schema reads the same way everywhere.
-- **Tooling**: the rule is automatically fixable, allowing batch or editor-driven fixes.
+This rule enforces one style for Zod unions and intersections:
+the function style (`z.union([a, b])`, `z.intersection(a, b)`) or the method style (`a.or(b)`, `a.and(b)`).
 
 ## Options
 
@@ -27,12 +23,7 @@ This rule enforces a single, consistent style for defining Zod unions and inters
 
 <!-- end auto-generated rule options list -->
 
-You can choose between:
-
-- **Function style**: `z.union([...])` and `z.intersection(...)`
-- **Method style**: `.or()` and `.and()`
-
-`function` is used as default because it is the style the Zod docs use, and the only one that can list more than two union members.
+`function` is the default: it is the style the Zod docs use, and the only one that can list more than two union members.
 
 ## Examples
 
@@ -63,7 +54,7 @@ z.string().or(z.number());
 
 Person.and(Employee);
 
-// these have no method spelling, so they are not reported
+// no method spelling, so not reported
 z.union([z.string(), z.number(), z.boolean()]);
 z.union([z.string(), z.number()], { error: 'Expected a string or a number' });
 z.union(options);
@@ -79,24 +70,17 @@ z.intersection(Person, Employee);
 
 ## Autofix Behavior
 
-The fix only moves the operands, so it builds the same schema:
+The fix only moves the operands, so a chain stays nested:
+`a.or(b).or(c)` becomes `z.union([z.union([a, b]), c])`, since flattening it would change the schema's `options`.
 
-```ts
-// Before
-z.string().or(z.number()).or(z.boolean());
-// After (`function`)
-z.union([z.union([z.string(), z.number()]), z.boolean()]);
-```
+The rule reports without fixing when the call has explicit type arguments, optional chaining, a spread or extra argument, or a comment outside the operands. Also:
 
-The nested union stays nested: flattening it to `z.union([z.string(), z.number(), z.boolean()])` would change the schema's `options`.
+- `function`: when no `z` namespace or named `union` / `intersection` import from the receiver's source is in scope, or the chain uses a computed member (`z['string']().or(b)`).
+- `method`: when the receiver is not provably a `zod` schema (`zod/mini` and `zod/v4/core` schemas have no `.or()` / `.and()`), or would need parentheses.
 
-With `style: "function"`, the fix writes against a `z` namespace or a named `union` / `intersection` import in scope. It reports without fixing when there is none, or when the call:
+Calls whose `z` is shadowed or imported only as a type are ignored.
 
-- takes extra or spread arguments: `a.or(...options)`
-- has explicit type arguments: `a.or<z.ZodNumber>(b)`
-- uses optional chaining: `a?.or(b)`
-- has a comment outside the operands: `a./* keep this */or(b)`
+## Further Reading
 
-With `style: "method"`, it reports without fixing when the call has explicit type arguments, uses optional chaining or has a comment outside the operands.
-
-Calls whose `z` is shadowed by a local binding or imported only as a type are ignored.
+- [Zod – Unions](https://zod.dev/api?id=unions)
+- [Zod – Intersections](https://zod.dev/api?id=intersections)
