@@ -9,23 +9,22 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
 
-const ZOD_UNION_INTERSECTION_STYLES = ['function', 'method'];
+const ZOD_UNION_INTERSECTION_STYLES = ['function', 'method'] as const;
 
 /** Each method and the factory that builds the same schema from the receiver and the argument. */
-const FACTORY_BY_METHOD = new Map([
+const FACTORY_BY_METHOD: ReadonlyMap<string, string> = new Map([
   ['or', 'union'],
   ['and', 'intersection'],
 ]);
-const METHOD_BY_FACTORY = new Map(
-  [...FACTORY_BY_METHOD].map(([method, factory]) => [factory, method]),
-);
+const METHOD_BY_FACTORY: ReadonlyMap<string, string> = new Map([
+  ['union', 'or'],
+  ['intersection', 'and'],
+]);
 
 interface Options {
   style: (typeof ZOD_UNION_INTERSECTION_STYLES)[number];
 }
 type MessageIds = 'useFunction' | 'useMethod';
-
-const defaultOptions: Options = { style: 'function' };
 
 export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>({
   name: 'union-intersection-style',
@@ -46,36 +45,35 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
           style: {
             description: 'Decides which style for zod union and intersection',
             type: 'string',
-            enum: ZOD_UNION_INTERSECTION_STYLES,
+            enum: [...ZOD_UNION_INTERSECTION_STYLES],
           },
         },
         additionalProperties: false,
       },
     ],
   },
-  defaultOptions: [defaultOptions],
+  defaultOptions: [{ style: 'function' }],
   create(context, [{ style }]) {
     const { sourceCode } = context;
 
-    const tracker = zodImportScope.createTracker({ kind: 'value', sourceCode });
     const {
       createSchemaVisitor,
       collectZodSchemaChain,
       getZodChainFactory,
+      getZodImportBindings,
       isZodFactoryChainItem,
       resolveZodImport,
-    } = tracker;
+    } = zodImportScope.createTracker({ kind: 'value', sourceCode });
 
-    // detection matches by name, so a chain whose `z` is shadowed still reaches here
-    function startsAtZodImport(node: TSESTree.CallExpression): boolean {
-      let root: TSESTree.Node = node;
+    function getChainRoot(node: TSESTree.Node): TSESTree.Node {
+      let root = node;
       while (
         root.type === AST_NODE_TYPES.CallExpression ||
         root.type === AST_NODE_TYPES.MemberExpression
       ) {
         root = root.type === AST_NODE_TYPES.CallExpression ? root.callee : root.object;
       }
-      return root.type === AST_NODE_TYPES.Identifier && resolveZodImport(root) !== null;
+      return root;
     }
 
     // most expressions need parentheses to take a method; a sequence needs them anywhere
@@ -89,15 +87,26 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
       return needsParentheses ? `(${text})` : text;
     }
 
+    // the fix keeps only the operands' text, so a comment around them would be dropped
+    function hasCommentOutsideOperands(
+      call: TSESTree.CallExpression,
+      first: TSESTree.Node,
+      second: TSESTree.Node,
+    ): boolean {
+      return (
+        hasCommentInRange(sourceCode, [call.range[0], first.range[0]]) ||
+        hasCommentInRange(sourceCode, [first.range[1], second.range[0]]) ||
+        hasCommentInRange(sourceCode, [second.range[1], call.range[1]])
+      );
+    }
+
     // how `factory` is reachable at `at`: `union` or `z.union`, `null` when no zod import in scope provides it
     function getFactoryText(factory: string, at: TSESTree.Node): string | null {
       const scope = sourceCode.getScope(at);
-      const accessible = tracker
-        .getZodImportBindings()
-        .filter(
-          (binding) =>
-            findVariable(scope, binding.local.name)?.defs[0]?.node === binding.local.parent,
-        );
+      const accessible = getZodImportBindings().filter(
+        (binding) =>
+          findVariable(scope, binding.local.name)?.defs[0]?.node === binding.local.parent,
+      );
       const named = accessible.find((binding) => binding.name === factory);
       if (named) {
         return named.local.name;
@@ -111,17 +120,17 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
         schemaType: [...METHOD_BY_FACTORY.keys()],
         onSchema(node, { schemaType }): void {
           const factoryCall = getZodChainFactory(node)?.node;
-          if (!factoryCall || !startsAtZodImport(node)) {
+          // detection matches by name, so a chain whose `z` is shadowed still reaches here
+          if (!factoryCall || !resolveZodImport(getChainRoot(node))) {
             return;
           }
-          const [firstArgument] = factoryCall.arguments;
+          const args = factoryCall.arguments;
           // `.or()` takes one option and no params, so only a two-member union has a method spelling
           const unionMembers =
-            factoryCall.arguments.length === 1 &&
-            firstArgument.type === AST_NODE_TYPES.ArrayExpression
-              ? firstArgument.elements
+            args.length === 1 && args[0].type === AST_NODE_TYPES.ArrayExpression
+              ? args[0].elements
               : [];
-          const operands = schemaType === 'union' ? unionMembers : factoryCall.arguments;
+          const operands = schemaType === 'union' ? unionMembers : args;
           const [receiver, argument] = operands;
           if (
             operands.length !== 2 ||
@@ -137,20 +146,13 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
             messageId: 'useMethod',
             data: { factory: schemaType, method: METHOD_BY_FACTORY.get(schemaType) },
             fix(fixer) {
-              // explicit type arguments or optional chaining have no method spelling
               if (
+                // explicit type arguments or optional chaining have no method spelling
                 factoryCall.typeArguments ||
                 factoryCall.optional ||
                 (factoryCall.callee.type === AST_NODE_TYPES.MemberExpression &&
-                  factoryCall.callee.optional)
-              ) {
-                return null;
-              }
-              // the fix keeps only the operands' text, so a comment around them would be dropped
-              if (
-                hasCommentInRange(sourceCode, [factoryCall.range[0], receiver.range[0]]) ||
-                hasCommentInRange(sourceCode, [receiver.range[1], argument.range[0]]) ||
-                hasCommentInRange(sourceCode, [argument.range[1], factoryCall.range[1]])
+                  factoryCall.callee.optional) ||
+                hasCommentOutsideOperands(factoryCall, receiver, argument)
               ) {
                 return null;
               }
@@ -168,7 +170,7 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
       localSchemas: true,
       onSchema(node): void {
         const { methods, localStart, binding } = collectZodSchemaChain(node);
-        if (!binding && !startsAtZodImport(node)) {
+        if (!binding && !resolveZodImport(getChainRoot(node))) {
           return;
         }
         // the calls behind a local binding are reported on the binding's own chain
@@ -197,15 +199,8 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
                 argument.type === AST_NODE_TYPES.SpreadElement ||
                 methodCall.typeArguments ||
                 methodCall.optional ||
-                member.optional
-              ) {
-                return null;
-              }
-              // the fix keeps only the receiver's and the argument's text
-              if (
-                hasCommentInRange(sourceCode, [methodCall.range[0], member.object.range[0]]) ||
-                hasCommentInRange(sourceCode, [member.object.range[1], argument.range[0]]) ||
-                hasCommentInRange(sourceCode, [argument.range[1], methodCall.range[1]])
+                member.optional ||
+                hasCommentOutsideOperands(methodCall, member.object, argument)
               ) {
                 return null;
               }
