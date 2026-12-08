@@ -18,7 +18,7 @@ export interface ZodSchemaMeta {
 
   /**
    * Full chain in call order, e.g. `["number", "int", "min"]`. Names only, and
-   * includes computed members (`z['uuid']()`); a property read through a variable key is `[]`.
+   * includes computed members (`z['uuid']()`); a property read through a variable or an index is `[]`.
    * Use `collectZodChainMethods` when the nodes are needed.
    */
   methods: Array<string>;
@@ -35,8 +35,15 @@ export interface ZodImports {
   named: Map<string, string>;
 }
 
-/** The name a property read through a non-static key (`shape[key]`) takes in `methods`. */
+/** The name a property read through a variable or an index (`shape[key]`) takes in `methods`. */
 const COMPUTED_PROPERTY = '[]';
+
+function isVariableOrIndexKey(key: TSESTree.Expression | TSESTree.PrivateIdentifier): boolean {
+  return (
+    key.type === AST_NODE_TYPES.Identifier ||
+    (key.type === AST_NODE_TYPES.Literal && typeof key.value === 'number')
+  );
+}
 
 /** Quick check: only process outermost call in a chain */
 function isOutermostCallExpression(node: TSESTree.CallExpression): boolean {
@@ -92,11 +99,13 @@ export function parseZodCallExpression(
     if (cur.type === AST_NODE_TYPES.MemberExpression) {
       const name = getStaticPropertyName(cur);
       // A call or factory through a variable key (`z[name]()`) is unknown,
-      // but a property read through one (`schema.shape[key]`) is only a step.
+      // but a property read through a variable or an index (`shape[key]`, `items[0]`) is only a step.
       if (
         !name &&
-        ((cur.parent.type === AST_NODE_TYPES.CallExpression && cur.parent.callee === cur) ||
-          cur.object.type === AST_NODE_TYPES.Identifier)
+        (!isVariableOrIndexKey(cur.property) ||
+          (cur.parent.type === AST_NODE_TYPES.CallExpression && cur.parent.callee === cur) ||
+          (cur.object.type === AST_NODE_TYPES.Identifier &&
+            imports.namespaces.has(cur.object.name)))
       ) {
         return null;
       }
