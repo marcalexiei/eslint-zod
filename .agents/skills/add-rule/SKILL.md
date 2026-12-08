@@ -81,7 +81,7 @@ Per plugin: `createZodPluginRule`/`zodImportScope` (zod), `createZodMiniPluginRu
 
 ## 4. Plugin index wiring
 
-In each plugin's `src/index.ts`: add the import (alphabetical), add to the `rules` object, and add to `recommendedConfig.rules` if it belongs there. `index.spec.ts` enforces: registered rules === files in `src/rules`, doc file per rule, recommended references only registered non-deprecated rules.
+In each plugin's `src/index.ts`: add the import (alphabetical), add the rule to the `indexRulesByName([...])` list, and add it to the config rule objects it belongs in (`recommendedRules`, `strictRules`, `stylisticRules` or `allOnlyRules`). `index.spec.ts` enforces: registered rules === files in `src/rules`, doc file per rule, recommended references only registered non-deprecated rules.
 
 ## 5. Docs
 
