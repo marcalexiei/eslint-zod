@@ -120,6 +120,13 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
         z.string().meta({ title: 'Name' }).apply((schema) => schema.parse('a'));
       `,
     },
+    {
+      name: 'meta on a value parsed from a schema property',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ a: z.string() }).shape.a.parse(x).meta({}).trim();
+      `,
+    },
   ],
 
   invalid: [
