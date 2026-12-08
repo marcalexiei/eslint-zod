@@ -36,6 +36,22 @@ describe('detectZodSchemaRootNode', () => {
     ['zodNativeEnum()', { schemaDecl: 'named', schemaType: 'nativeEnum', methods: [] }],
     ["z['string']()", { schemaDecl: 'namespace', schemaType: 'string', methods: ['string'] }],
     ['z[`string`]()', { schemaDecl: 'namespace', schemaType: 'string', methods: ['string'] }],
+    [
+      'z.object({}).shape[key].optional()',
+      {
+        schemaDecl: 'namespace',
+        schemaType: 'object',
+        methods: ['object', 'shape', '[]', 'optional'],
+      },
+    ],
+    [
+      'z.tuple([]).def.items[0].optional()',
+      {
+        schemaDecl: 'namespace',
+        schemaType: 'tuple',
+        methods: ['tuple', 'def', 'items', '[]', 'optional'],
+      },
+    ],
   ])('detects %s', (code, expected) => {
     expect(detect(code)).toStrictEqual(expected);
   });
@@ -50,6 +66,7 @@ describe('detectZodSchemaRootNode', () => {
     ['a key read from a variable', 'z[string]()'],
     ['a key read from a variable, further down the chain', 'z.string()[min](1)'],
     ['a non-static key', 'z[a + b]()'],
+    ['a factory read from a variable key', 'z[ns].string()'],
     ['a root that is not an identifier', '(a + b).string()'],
     ['a root bound locally', 'base.optional()'],
   ])('returns null for %s: %s', (_, code) => {
