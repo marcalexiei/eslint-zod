@@ -4,4 +4,4 @@
 'eslint-plugin-zod-core': patch
 ---
 
-fix: stop treating a call through a variable key (`z[string]()`) as a call to the export of that name.
+fix: skip a chain called through a variable key (`z[name]()`, `z.any()[name]()`) instead of reading the variable as a method name.
