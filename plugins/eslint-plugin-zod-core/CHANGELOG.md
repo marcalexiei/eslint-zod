@@ -1,5 +1,17 @@
 # eslint-plugin-zod-core
 
+## 2.2.1
+
+### Patch Changes
+
+- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix: stop treating a call through a variable key (`z[name]()`, `z.string()[name]()`) as a zod schema, instead of reading the variable as a method name.
+
+- [#653](https://github.com/marcalexiei/eslint-zod/pull/653) [`71cecdb`](https://github.com/marcalexiei/eslint-zod/commit/71cecdb681ba6b16a4188ef6ed998181c2e49428) - refactor: build the plugin object and its configs through `@eslint-zod/utils`.
+
+- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix: read a key or member written as a template literal without expressions (``[`message`]``) like its string spelling.
+- Updated dependencies [[`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`c1f763e`](https://github.com/marcalexiei/eslint-zod/commit/c1f763e98909164e2fb17fe59f9aa994da790b68), [`3dfbcc7`](https://github.com/marcalexiei/eslint-zod/commit/3dfbcc77d71f2bbc7d598922a2c1b7b0fccc3b38), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`a38c04c`](https://github.com/marcalexiei/eslint-zod/commit/a38c04c63b2771ec365b70259596646f27bd9641), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`9271a9c`](https://github.com/marcalexiei/eslint-zod/commit/9271a9c087e6e8281b8965a4ed08fee7e8cebcf0), [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19), [`71cecdb`](https://github.com/marcalexiei/eslint-zod/commit/71cecdb681ba6b16a4188ef6ed998181c2e49428), [`096b094`](https://github.com/marcalexiei/eslint-zod/commit/096b094dc57f56e7bf9e26998976f8d9b4d9ae95), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19)]:
+  - @eslint-zod/utils@8.0.0
+
 ## 2.2.0
 
 ### Minor Changes
