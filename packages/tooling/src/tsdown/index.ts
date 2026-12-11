@@ -10,7 +10,8 @@ export function definePluginTsdownConfig(overrides?: UserConfig): UserConfig {
   return defineConfig({
     entry: ['src/index.ts'],
     format: ['esm'],
-    dts: true,
+    // build mode emits the referenced packages first, or their imported types become `any`
+    dts: { tsc: { build: true } },
     clean: true,
     outDir: 'dist',
     unbundle: true,

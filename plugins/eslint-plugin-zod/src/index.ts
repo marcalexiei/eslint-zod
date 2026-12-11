@@ -1,3 +1,5 @@
+import { createPluginConfig, indexRulesByName } from '@eslint-zod/utils';
+import type { CompatibleConfig, CompatiblePlugin } from '@eslint-zod/utils';
 import type { ESLint, Linter, Rule } from 'eslint';
 
 import { PLUGIN_NAME, PLUGIN_VERSION } from './meta.js';
@@ -50,74 +52,61 @@ import { requireErrorMessage } from './rules/require-error-message.js';
 import { schemaErrorPropertyStyle } from './rules/schema-error-property-style.js';
 import { unionIntersectionStyle } from './rules/union-intersection-style.js';
 
-interface CompatibleConfig {
-  name?: string;
-  rules?: object;
-  plugins?: Record<string, CompatiblePlugin>;
-}
-
-interface CompatiblePlugin {
-  meta: {
-    name: string;
-    version: string;
-  };
-}
-
 const eslintPluginZod = {
   meta: {
     name: PLUGIN_NAME,
     version: PLUGIN_VERSION,
   },
-  rules: {
-    'array-style': arrayStyle,
-    'consistent-import-source': consistentImportSource,
-    'consistent-import': consistentImport,
-    'consistent-object-property-key-style': consistentObjectPropertyKeyStyle,
-    'consistent-object-schema-type': consistentObjectSchemaType,
-    'consistent-schema-var-name': consistentSchemaVarName,
-    'consistent-schema-output-type-style': consistentSchemaOutputTypeStyle,
-    'no-any-schema': noAnySchema,
-    'no-coerce-boolean': noCoerceBoolean,
-    'no-conflicting-checks': noConflictingChecks,
-    'no-duplicate-schema-methods': noDuplicateSchemaMethods,
-    'no-duplicate-union-members': noDuplicateUnionMembers,
-    'no-dynamic-schema-value': noDynamicSchemaValue,
-    'no-empty-custom-schema': noEmptyCustomSchema,
-    'no-function-scoped-schema': noFunctionScopedSchema,
-    'no-native-enum': noNativeEnum,
-    'no-number-schema-with-finite': noNumberSchemaWithFinite,
-    'no-number-schema-with-int': noNumberSchemaWithInt,
-    'no-number-schema-with-is-finite': noNumberSchemaWithIsFinite,
-    'no-number-schema-with-is-int': noNumberSchemaWithIsInt,
-    'no-number-schema-with-safe': noNumberSchemaWithSafe,
-    'no-number-schema-with-step': noNumberSchemaWithStep,
-    'no-optional-and-default-together': noOptionalAndDefaultTogether,
-    'no-promise-schema': noPromiseSchema,
-    'no-reshape-on-refined-object': noReshapeOnRefinedObject,
-    'no-schema-with-is-nullable': noSchemaWithIsNullable,
-    'no-schema-with-is-optional': noSchemaWithIsOptional,
-    'no-throw-in-refine': noThrowInRefine,
-    'no-transform-in-record-key': noTransformInRecordKey,
-    'no-unknown-schema': noUnknownSchema,
-    'no-unnecessary-readonly': noUnnecessaryReadonly,
-    'prefer-enum-over-literal-union': preferEnumOverLiteralUnion,
-    'prefer-loose-object': preferLooseObject,
-    'prefer-map-set-size-over-min-max': preferMapSetSizeOverMinMax,
-    'prefer-meta': preferMeta,
-    'prefer-meta-last': preferMetaLast,
-    'prefer-nullish': preferNullish,
-    'prefer-strict-object': preferStrictObject,
-    'prefer-string-length-over-min-max': preferStringLengthOverMinMax,
-    'prefer-top-level-string-formats': preferTopLevelStringFormats,
-    'prefer-string-schema-with-trim': preferStringSchemaWithTrim,
-    'prefer-trim-before-string-length-checks': preferTrimBeforeStringLengthChecks,
-    'prefer-tuple-over-array-length': preferTupleOverArrayLength,
-    'prefer-validate': preferValidate,
-    'require-brand-type-parameter': requireBrandTypeParameter,
-    'require-error-message': requireErrorMessage,
-    'schema-error-property-style': schemaErrorPropertyStyle,
-    'union-intersection-style': unionIntersectionStyle,
-  } as unknown as Record<string, Rule.RuleModule>,
+  rules: indexRulesByName([
+    arrayStyle,
+    consistentImportSource,
+    consistentImport,
+    consistentObjectPropertyKeyStyle,
+    consistentObjectSchemaType,
+    consistentSchemaVarName,
+    consistentSchemaOutputTypeStyle,
+    noAnySchema,
+    noCoerceBoolean,
+    noConflictingChecks,
+    noDuplicateSchemaMethods,
+    noDuplicateUnionMembers,
+    noDynamicSchemaValue,
+    noEmptyCustomSchema,
+    noFunctionScopedSchema,
+    noNativeEnum,
+    noNumberSchemaWithFinite,
+    noNumberSchemaWithInt,
+    noNumberSchemaWithIsFinite,
+    noNumberSchemaWithIsInt,
+    noNumberSchemaWithSafe,
+    noNumberSchemaWithStep,
+    noOptionalAndDefaultTogether,
+    noPromiseSchema,
+    noReshapeOnRefinedObject,
+    noSchemaWithIsNullable,
+    noSchemaWithIsOptional,
+    noThrowInRefine,
+    noTransformInRecordKey,
+    noUnknownSchema,
+    noUnnecessaryReadonly,
+    preferEnumOverLiteralUnion,
+    preferLooseObject,
+    preferMapSetSizeOverMinMax,
+    preferMeta,
+    preferMetaLast,
+    preferNullish,
+    preferStrictObject,
+    preferStringLengthOverMinMax,
+    preferTopLevelStringFormats,
+    preferStringSchemaWithTrim,
+    preferTrimBeforeStringLengthChecks,
+    preferTupleOverArrayLength,
+    preferValidate,
+    requireBrandTypeParameter,
+    requireErrorMessage,
+    schemaErrorPropertyStyle,
+    unionIntersectionStyle,
+  ]) as unknown as Record<string, Rule.RuleModule>,
 } satisfies ESLint.Plugin as CompatiblePlugin;
 
 // The configs register this same object, so users can register it under the same name.
@@ -127,14 +116,7 @@ const plugin = {
 } satisfies ESLint.Plugin;
 
 function createConfig(name: string, rules: Linter.RulesRecord): CompatibleConfig {
-  return {
-    name: `${PLUGIN_NAME}/${name}`,
-    files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
-    plugins: {
-      zod: plugin,
-    },
-    rules,
-  } satisfies Linter.Config as CompatibleConfig;
+  return createPluginConfig(plugin, { namespace: 'zod', name, rules }) satisfies Linter.Config;
 }
 
 const recommendedRules = {
