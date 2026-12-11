@@ -7,7 +7,6 @@ export type { ZodSchemaImportTracker } from './track-zod-schema-imports.js';
 export { zodCoreImportScope, zodImportScope, zodMiniImportScope } from './zod-import-scope.js';
 
 export type { ZodSchemaMeta } from './detect-zod-schema-root-node.js';
-export { getZodSchemaBaseType } from './get-zod-schema-base-type.js';
 export { getZodSchemaFactoryName } from './get-zod-schema-factory-name.js';
 
 export { buildZodChainRemoveMethodFix } from './build-zod-chain-remove-method-fix.js';

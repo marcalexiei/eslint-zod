@@ -55,7 +55,10 @@ export function buildConsistentObjectPropertyKeyStyleCreate(
       if (property.shorthand) {
         return `${replacement}: ${context.sourceCode.getText(property.value)}`;
       }
-      if (property.key.type === AST_NODE_TYPES.Literal) {
+      if (
+        property.key.type === AST_NODE_TYPES.Literal ||
+        property.key.type === AST_NODE_TYPES.TemplateLiteral
+      ) {
         const quote = context.sourceCode.getText(property.key).charAt(0);
         return `${quote}${replacement}${quote}`;
       }

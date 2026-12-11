@@ -12,8 +12,6 @@ import type { ZodCheckBound, ZodCheckDescriptor, ZodCheckDomain } from '../zod-c
 import { canonicalizeZodConstraintName, getZodCheckDescriptor } from '../zod-check-vocabulary.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
-import { ZOD_NON_SCHEMA_PRODUCING_METHODS } from '../zod-non-schema-producing-methods.js';
-import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
 
 /** Options contract implemented by each plugin's rule. */
 export interface NoConflictingChecksOptions {
@@ -219,6 +217,7 @@ export function buildNoConflictingChecksCreate(
       createSchemaVisitor,
       collectZodSchemaChain,
       collectZodChainConstraints,
+      getZodSchemaChainEnd,
       isZodFactoryChainItem,
     } = scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
 
@@ -609,14 +608,9 @@ export function buildNoConflictingChecksCreate(
         }
 
         // What follows constrains another schema, or is not called on a schema at all.
-        const schemaEnd = chain.findIndex(
-          (item, index) =>
-            index > 0 &&
-            (ZOD_TYPE_CHANGING_METHODS.includes(item.name) ||
-              ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(item.name)),
-        );
+        const schemaEnd = getZodSchemaChainEnd(chain, { typeChange: true });
         const constraints = collectZodChainConstraints(chain).filter(
-          (it) => schemaEnd === -1 || it.chainIndex < schemaEnd,
+          (it) => it.chainIndex < schemaEnd,
         );
         // A `.check(...)` with an argument that is not a zod call (a callback, `trimIt`) may mutate too.
         const opaqueChainIndexes = getOpaqueCheckChainIndexes(chain, constraints);

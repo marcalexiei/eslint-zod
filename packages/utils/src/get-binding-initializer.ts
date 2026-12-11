@@ -38,16 +38,23 @@ export function getBindingInitializer(variable: ScopeVariable | null): TSESTree.
   return initializer;
 }
 
-/** `node` without the `as`, `satisfies` and `!` around it, none of which changes the value. */
+/** Whether `node` is an `as`, `satisfies` or `!`, none of which changes the value. */
+export function isTypeAssertion(
+  node: TSESTree.Node,
+): node is TSESTree.TSAsExpression | TSESTree.TSSatisfiesExpression | TSESTree.TSNonNullExpression {
+  return (
+    node.type === AST_NODE_TYPES.TSAsExpression ||
+    node.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+    node.type === AST_NODE_TYPES.TSNonNullExpression
+  );
+}
+
+/** `node` without the type assertions around it, per {@link isTypeAssertion}. */
 export function skipTypeAssertions(node: TSESTree.Expression): TSESTree.Expression;
 export function skipTypeAssertions(node: TSESTree.Node): TSESTree.Node;
 export function skipTypeAssertions(node: TSESTree.Node): TSESTree.Node {
   let current = node;
-  while (
-    current.type === AST_NODE_TYPES.TSAsExpression ||
-    current.type === AST_NODE_TYPES.TSSatisfiesExpression ||
-    current.type === AST_NODE_TYPES.TSNonNullExpression
-  ) {
+  while (isTypeAssertion(current)) {
     current = current.expression;
   }
   return current;

@@ -116,6 +116,24 @@ describe('getZodChainFactory', () => {
   });
 });
 
+describe('getZodSchemaChainEnd', () => {
+  it.each([
+    ["import * as z from 'zod'; z.string().min(1);", 2, 2],
+    ["import * as z from 'zod'; z.string().min(1).parse(x).trim();", 2, 2],
+    ["import * as z from 'zod'; z.string().min(1).array().min(1);", 4, 2],
+    // the factory is never the end, whatever its name
+    ["import { parse } from 'zod'; parse(schema, x);", 1, 1],
+    ["import * as z from 'zod'; z.array(z.string()).min(1);", 2, 2],
+    // after a property access, the first method is not the factory
+    ["import * as z from 'zod'; z.object({}).shape.a.parse(x);", 0, 0],
+  ])('%s ends at %i, or %i at a type change', (code, end, typeChangeEnd) => {
+    const { tracker, call } = chainOf(code);
+    const chain = tracker.collectZodChainMethods(call);
+    expect(tracker.getZodSchemaChainEnd(chain)).toBe(end);
+    expect(tracker.getZodSchemaChainEnd(chain, { typeChange: true })).toBe(typeChangeEnd);
+  });
+});
+
 describe('findZodChainedMethod', () => {
   function find(code: string, methodName: string | Array<string>): unknown {
     const { tracker, call } = chainOf(code);

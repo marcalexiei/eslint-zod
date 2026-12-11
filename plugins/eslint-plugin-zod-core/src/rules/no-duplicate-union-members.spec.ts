@@ -21,6 +21,14 @@ ruleTester.run(noDuplicateUnionMembers.name, noDuplicateUnionMembers, {
       `,
     },
     {
+      name: 'a factory picked by a variable, whatever its name',
+      code: dedent`
+        import * as core from 'zod/v4/core';
+        declare const _union: '_tuple';
+        core[_union](core.$ZodUnion, [A, A]);
+      `,
+    },
+    {
       name: 'the schema class is not a member',
       code: dedent`
         import * as core from 'zod/v4/core';

@@ -798,6 +798,19 @@ ruleTester.run(preferValidate.name, preferValidate, {
       `,
     ),
     suggest(
+      'template literal properties',
+      dedent`
+        import * as z from 'zod';
+        const schema = z.string();
+        schema[\`safeParse\`](data)[\`success\`];
+      `,
+      dedent`
+        import * as z from 'zod';
+        const schema = z.string();
+        schema['validate'](data);
+      `,
+    ),
+    suggest(
       'parenthesized schema and parse result',
       dedent`
         import * as z from 'zod';

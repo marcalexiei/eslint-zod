@@ -2,7 +2,7 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { findVariable } from '../find-variable.js';
-import { getBindingInitializer } from '../get-binding-initializer.js';
+import { getBindingInitializer, isTypeAssertion } from '../get-binding-initializer.js';
 import { getZodChainedMethodNames } from '../get-zod-chained-method-names.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
@@ -55,6 +55,9 @@ export function buildNoDynamicSchemaValueCreate(
      * the visitor checks its own arguments when it reaches it.
      */
     function isStaticExpression(node: TSESTree.Node): boolean {
+      if (isTypeAssertion(node)) {
+        return isStaticExpression(node.expression);
+      }
       switch (node.type) {
         case AST_NODE_TYPES.Literal:
         case AST_NODE_TYPES.ArrowFunctionExpression:
@@ -80,9 +83,6 @@ export function buildNoDynamicSchemaValueCreate(
           return isStaticExpression(node.argument);
 
         case AST_NODE_TYPES.ChainExpression:
-        case AST_NODE_TYPES.TSAsExpression:
-        case AST_NODE_TYPES.TSSatisfiesExpression:
-        case AST_NODE_TYPES.TSNonNullExpression:
           return isStaticExpression(node.expression);
 
         case AST_NODE_TYPES.ConditionalExpression:

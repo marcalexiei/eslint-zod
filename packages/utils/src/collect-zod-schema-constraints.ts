@@ -74,31 +74,20 @@ export function isZodCheckMethodName(name: string): boolean {
  *
  * Internal:
  * rules use the bound `collectZodSchemaConstraints(node)` from `scope.createTracker({ kind: 'value' })`,
- * which supplies the chain and the detector.
+ * which supplies the chain, the detector bound to the file's imports,
+ * and `isZodImportName` to tell the factory from a local schema.
  */
-export function collectZodSchemaConstraints(opts: {
-  /** Chain items from `collectZodChainMethods`; an item without `member` counts as a factory. */
-  methods: ReadonlyArray<
-    Pick<ZodChainItem, 'name' | 'node'> & Partial<Pick<ZodChainItem, 'member'>>
-  >;
-
-  /** Detector bound to the file's imports (see `detectZodSchemaRootNode`). */
-  detectZodSchemaRootNode: (node: TSESTree.Node) => ZodSchemaMeta | null;
-
-  /** Whether a local name is bound to a zod import, to tell the factory from a local schema. */
-  isZodImportName: (name: string) => boolean;
-}): Array<ZodSchemaConstraint> {
-  const { methods, detectZodSchemaRootNode, isZodImportName } = opts;
-
+export function collectZodSchemaConstraints(
+  methods: ReadonlyArray<ZodChainItem>,
+  detectZodSchemaRootNode: (node: TSESTree.Node) => ZodSchemaMeta | null,
+  isZodImportName: (name: string) => boolean,
+): Array<ZodSchemaConstraint> {
   const constraints: Array<ZodSchemaConstraint> = [];
 
   for (const [chainIndex, method] of methods.entries()) {
     // Index 0 is the schema factory (or wrapper), not a constraint —
     // unless the chain resumes after a property access (`z.object({…}).shape.a.trim()`).
-    if (
-      chainIndex === 0 &&
-      isZodFactoryChainItem({ member: method.member ?? null }, isZodImportName)
-    ) {
+    if (chainIndex === 0 && isZodFactoryChainItem(method, isZodImportName)) {
       continue;
     }
 
