@@ -1,5 +1,5 @@
 import { zodImportScope } from '@eslint-zod/utils';
-import { buildNoUnknownSchemaCreate } from '@eslint-zod/utils/rule-builders/no-unknown-schema';
+import { buildForbiddenSchemaFactoryCreate } from '@eslint-zod/utils/rule-patterns/forbidden-schema-factory';
 
 import { createZodPluginRule } from '../meta.js';
 
@@ -16,5 +16,9 @@ export const noUnknownSchema = createZodPluginRule({
     schema: [],
   },
   defaultOptions: [],
-  create: buildNoUnknownSchemaCreate(zodImportScope),
+  create: buildForbiddenSchemaFactoryCreate({
+    scope: zodImportScope,
+    factoryName: 'unknown',
+    messageId: 'noZUnknown',
+  }),
 });

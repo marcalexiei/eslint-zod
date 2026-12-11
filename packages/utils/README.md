@@ -76,11 +76,9 @@ Each rule shared between `eslint-plugin-zod` and `eslint-plugin-zod-mini` (some 
 - `buildNoEmptyCustomSchemaCreate(scope)`
 - `buildNoFunctionScopedSchemaCreate(scope)`
 - `buildNoNativeEnumCreate(scope)`
-- `buildNoPromiseSchemaCreate(scope)`
 - `buildNoReshapeOnRefinedObjectCreate(scope)`
 - `buildNoThrowInRefineCreate(scope)`
 - `buildNoTransformInRecordKeyCreate(scope)`
-- `buildNoUnknownSchemaCreate(scope)`
 - `buildNoUnnecessaryReadonlyCreate(scope)`
 - `buildPreferEnumOverLiteralUnionCreate(scope)`
 - `buildPreferMetaCreate(scope, api)` — `api` is a `ZodDescribeApiStyle`: `schema-method` finds `.describe()` in the chain, `standalone` filters on the `describe` factory
@@ -100,6 +98,7 @@ Rule shapes that recur across several rules, parameterized by the names they dif
 
 - `buildDeprecatedSchemaPropertyCreate(options)` — flag a deprecated property access on a schema of one of the `schemaType` factories (`z.number().isInt`); also exports `DeprecatedSchemaPropertyOptions`
 - `buildDeprecatedSchemaMethodCreate(options)` — flag a deprecated method anywhere in a schema chain (`.isOptional()`); also exports `DeprecatedSchemaMethodOptions`
+- `buildForbiddenSchemaFactoryCreate(options)` — flag every schema built by one factory (`z.unknown()`, `z.promise()`), report-only; also exports `ForbiddenSchemaFactoryOptions`
 - `buildCollapseEqualBoundsCreate(options)` — collapse an equal lower/upper bound pair into the exact-form check of the same domain (`z.string().min(3).max(3)` → `z.string().length(3)`); also exports `CollapseEqualBoundsOptions` and `CollapsibleBoundDomain`
 - `buildPreferDedicatedFactoryCreate(options)` — prefer a dedicated factory over a general one plus a chained modifier (`z.looseObject()` over `z.object().passthrough()`); also exports `PreferDedicatedFactoryOptions`
 - `buildPreferTopLevelFactoryCreate(options)` — prefer a top-level factory over a deprecated method chained on a general one (`z.uuid()` over `z.string().uuid()`), or remove the method on a `redundant` factory that already implies it (`z.int32().int()`); also exports `PreferTopLevelFactoryOptions` and `TopLevelFactoryReplacement`

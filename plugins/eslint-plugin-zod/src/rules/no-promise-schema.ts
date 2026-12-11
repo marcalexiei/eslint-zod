@@ -1,5 +1,5 @@
 import { zodImportScope } from '@eslint-zod/utils';
-import { buildNoPromiseSchemaCreate } from '@eslint-zod/utils/rule-builders/no-promise-schema';
+import { buildForbiddenSchemaFactoryCreate } from '@eslint-zod/utils/rule-patterns/forbidden-schema-factory';
 
 import { createZodPluginRule } from '../meta.js';
 
@@ -17,5 +17,9 @@ export const noPromiseSchema = createZodPluginRule({
     schema: [],
   },
   defaultOptions: [],
-  create: buildNoPromiseSchemaCreate(zodImportScope),
+  create: buildForbiddenSchemaFactoryCreate({
+    scope: zodImportScope,
+    factoryName: 'promise',
+    messageId: 'noPromiseSchema',
+  }),
 });
