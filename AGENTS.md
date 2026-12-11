@@ -252,6 +252,7 @@ Methods that ARE chained in `zod/mini`: `check()` and its alias `with()`, `brand
 Rules that look for chained methods (via `tracker.collectZodChainMethods`) work correctly in both plugins because `detectZodSchemaRootNode` identifies the outermost call — including calls in argument position (e.g. `z.refine(fn)` inside `.check(z.refine(fn))` is the root of its own expression).
 
 The exception is `prefer-meta` in `eslint-plugin-zod-mini`: since `z.describe()` is not a chain method, it filters the visitor on the `describe` factory (`createSchemaVisitor({ schemaType: 'describe' })`) instead of searching the chain for a method.
+The builder takes that difference as its `api` argument (`ZodDescribeApiStyle`), as `prefer-validate` does.
 
 ## Shared rules between plugins
 

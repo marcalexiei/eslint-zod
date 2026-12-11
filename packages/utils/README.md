@@ -83,6 +83,7 @@ Each rule shared between `eslint-plugin-zod` and `eslint-plugin-zod-mini` (some 
 - `buildNoUnknownSchemaCreate(scope)`
 - `buildNoUnnecessaryReadonlyCreate(scope)`
 - `buildPreferEnumOverLiteralUnionCreate(scope)`
+- `buildPreferMetaCreate(scope, api)` — `api` is a `ZodDescribeApiStyle`: `schema-method` finds `.describe()` in the chain, `standalone` filters on the `describe` factory
 - `buildPreferNullishCreate(scope)`
 - `buildPreferTupleOverArrayLengthCreate(scope)`
 - `buildPreferValidateCreate(scope, api)` — success-only parsing suggestions; `api` is a `ZodValidateApiStyle` (`schema-method` or `standalone`)
