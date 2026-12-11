@@ -1,5 +1,40 @@
 # eslint-plugin-zod
 
+## 5.5.0
+
+### Minor Changes
+
+- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - feat: check a chain continuing from a local schema variable in more `problem` rules, such as `no-conflicting-checks` and `no-duplicate-schema-methods`.
+  This analysis is complex, so please [report any wrong result](https://github.com/marcalexiei/eslint-zod/issues/new?template=bug.yml).
+
+- [#655](https://github.com/marcalexiei/eslint-zod/pull/655) [`c1f763e`](https://github.com/marcalexiei/eslint-zod/commit/c1f763e98909164e2fb17fe59f9aa994da790b68) - feat: add the `union-intersection-style` rule, which enforces either `z.union()` / `z.intersection()` or `.or()` / `.and()`.
+
+### Patch Changes
+
+- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - fix(no-duplicate-schema-methods): stop reporting `.partial()` and `.required()` repeated after keys were added.
+
+- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix: stop treating a call through a variable key (`z[name]()`, `z.string()[name]()`) as a zod schema, instead of reading the variable as a method name.
+
+- [#643](https://github.com/marcalexiei/eslint-zod/pull/643) [`a38c04c`](https://github.com/marcalexiei/eslint-zod/commit/a38c04c63b2771ec365b70259596646f27bd9641) - fix(prefer-meta-last): withhold the fix when moving `.meta()` past `.describe()` or `.register()` would change which metadata wins.
+
+- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - fix: stop reporting methods called on a parse result, and follow a schema variable that shares its name with its type.
+
+- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix(prefer-meta-last): stop reporting calls chained after a parse on a schema property (`z.object({…}).shape.a.parse(x).meta({}).trim()`).
+
+- [#643](https://github.com/marcalexiei/eslint-zod/pull/643) [`a38c04c`](https://github.com/marcalexiei/eslint-zod/commit/a38c04c63b2771ec365b70259596646f27bd9641) - fix(no-duplicate-schema-methods): stop reporting string methods repeated on a property of a parsed value.
+
+- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix(no-duplicate-schema-methods): compare an argument behind a non-null assertion (`keys!`) like one behind `as` or `satisfies`.
+
+- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - fix(no-optional-and-default-together): stop pairing `.optional()` and `.default()` across `.nonoptional()`, and stop removing an `.optional()` that follows `.default()` with another method in between.
+
+- [#653](https://github.com/marcalexiei/eslint-zod/pull/653) [`71cecdb`](https://github.com/marcalexiei/eslint-zod/commit/71cecdb681ba6b16a4188ef6ed998181c2e49428) - refactor: build the plugin object and its configs through `@eslint-zod/utils`.
+
+- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix: read a key or member written as a template literal without expressions (``[`message`]``) like its string spelling.
+
+- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - fix(no-conflicting-checks): stop reporting a string's minimum and maximum length across a mutating check, which zod now accepts.
+- Updated dependencies [[`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`c1f763e`](https://github.com/marcalexiei/eslint-zod/commit/c1f763e98909164e2fb17fe59f9aa994da790b68), [`3dfbcc7`](https://github.com/marcalexiei/eslint-zod/commit/3dfbcc77d71f2bbc7d598922a2c1b7b0fccc3b38), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`a38c04c`](https://github.com/marcalexiei/eslint-zod/commit/a38c04c63b2771ec365b70259596646f27bd9641), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`9271a9c`](https://github.com/marcalexiei/eslint-zod/commit/9271a9c087e6e8281b8965a4ed08fee7e8cebcf0), [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19), [`71cecdb`](https://github.com/marcalexiei/eslint-zod/commit/71cecdb681ba6b16a4188ef6ed998181c2e49428), [`096b094`](https://github.com/marcalexiei/eslint-zod/commit/096b094dc57f56e7bf9e26998976f8d9b4d9ae95), [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145), [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19)]:
+  - @eslint-zod/utils@8.0.0
+
 ## 5.4.0
 
 ### Minor Changes
