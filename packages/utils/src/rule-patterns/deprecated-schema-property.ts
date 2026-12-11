@@ -9,7 +9,7 @@ export interface DeprecatedSchemaPropertyOptions<TMessageIds extends string> {
   scope: ZodImportScope;
 
   /** Schema factories the property is accessed on (e.g. `number`); `coerce.<name>()` counts as `<name>`. */
-  schemaType: string | ReadonlyArray<string>;
+  schemaType: ReadonlyArray<string>;
 
   /** The deprecated property, accessed without calling it (e.g. `isInt`). */
   propertyName: string;
@@ -26,8 +26,6 @@ export function buildDeprecatedSchemaPropertyCreate<TMessageIds extends string>(
   options: DeprecatedSchemaPropertyOptions<TMessageIds>,
 ): (context: Readonly<RuleContext<TMessageIds>>) => RuleListener {
   const { scope, schemaType, propertyName, messageId } = options;
-  const schemaTypes: ReadonlyArray<string> =
-    typeof schemaType === 'string' ? [schemaType] : schemaType;
 
   return function create(context) {
     const { importDeclarationListener, resolveZodSchema } = scope.createTracker({
@@ -49,7 +47,7 @@ export function buildDeprecatedSchemaPropertyCreate<TMessageIds extends string>(
         // Also a schema bound to a `const` (`amount.isInt`), the usual form.
         const resolved = resolveZodSchema(node.object);
         const factory = resolved && getZodSchemaFactoryName(resolved);
-        if (!factory || !schemaTypes.includes(factory)) {
+        if (!factory || !schemaType.includes(factory)) {
           return;
         }
 

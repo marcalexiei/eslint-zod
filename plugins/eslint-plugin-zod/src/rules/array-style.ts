@@ -43,7 +43,7 @@ export const arrayStyle = createZodPluginRule<[Options], MessageIds>({
   create(context, [{ style }]) {
     const { sourceCode } = context;
 
-    const { createSchemaVisitor, collectZodChainMethods, resolveZodImport } =
+    const { createSchemaVisitor, collectZodChainMethods, isZodFactoryChainItem, resolveZodImport } =
       zodImportScope.createTracker({ kind: 'value', sourceCode });
 
     return createSchemaVisitor({
@@ -114,9 +114,7 @@ export const arrayStyle = createZodPluginRule<[Options], MessageIds>({
         const arrayMethod = methods.find(
           (it) =>
             it.name === 'array' &&
-            // a bare `array()` or `z.array()` is the factory, not the method
-            it.member !== null &&
-            it.member.object.type !== AST_NODE_TYPES.Identifier &&
+            !isZodFactoryChainItem(it) &&
             // if there is a param the array has already a schema inside
             it.node.arguments.length === 0,
         );

@@ -1,5 +1,4 @@
 import { hasCommentInRange, hasParenthesizedReceiver, zodImportScope } from '@eslint-zod/utils';
-import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
 
@@ -18,10 +17,12 @@ export const preferMetaLast = createZodPluginRule({
   },
   defaultOptions: [],
   create(context) {
-    const { createSchemaVisitor, collectZodChainMethods, getZodSchemaChainEnd } =
-      zodImportScope.createTracker({
-        kind: 'value',
-      });
+    const {
+      createSchemaVisitor,
+      collectZodChainMethods,
+      getZodSchemaChainEnd,
+      isZodFactoryChainItem,
+    } = zodImportScope.createTracker({ kind: 'value' });
 
     return createSchemaVisitor({
       onSchema(node): void {
@@ -29,11 +30,8 @@ export const preferMetaLast = createZodPluginRule({
 
         const chain = fullChain.slice(0, getZodSchemaChainEnd(fullChain));
 
-        // A `meta` called bare or on the namespace is a factory, not the `.meta()` method.
         const metaMembers = chain.map((c) =>
-          c.name === 'meta' && c.member?.object.type !== AST_NODE_TYPES.Identifier
-            ? c.member
-            : null,
+          c.name === 'meta' && !isZodFactoryChainItem(c) ? c.member : null,
         );
 
         // Trailing `.meta()` calls are fine; the ones before the last other method are not.

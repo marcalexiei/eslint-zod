@@ -1,28 +1,28 @@
-import type { ZodExportName } from '@eslint-zod/zod-api';
+import type { ZodExportName, ZodMethodName } from '@eslint-zod/zod-api';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
+import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
+import { ZOD_RECORD_FACTORY_NAMES } from '../zod-record-factory-names.js';
 
 type MessageIds = 'noTransformInRecordKey';
 
-const RECORD_FACTORY_NAMES: ReadonlyArray<ZodExportName> = [
-  'record',
-  'partialRecord',
-  'looseRecord',
+const TRANSFORM_NAMES: ReadonlyArray<string> = [
+  ...ZOD_MUTATING_CHECK_NAMES,
+  'transform' satisfies ZodMethodName & ZodExportName,
 ];
 
 /**
  * Builds the `create` function for the `no-transform-in-record-key` rule.
  *
- * Takes the names that count as a transform for the plugin's API style and matches them against a `z.record()` key schema —
+ * Looks for a transform or a mutating check in a `z.record()` key schema —
  * both its factory (`z.record(z.transform(fn), …)`) and its constraints,
  * which cover chained methods in `zod` and `.check(...)` arguments in `zod/mini`.
  */
 export function buildNoTransformInRecordKeyCreate(
   scope: ZodImportScope,
-  transformNames: ReadonlyArray<string>,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
     const {
@@ -36,12 +36,12 @@ export function buildNoTransformInRecordKeyCreate(
     function findTransform(schema: TSESTree.CallExpression): TSESTree.Node | undefined {
       // The factory itself can be the transform; the constraint list starts after it.
       const factory = detectZodSchemaRootNode(schema);
-      if (factory && transformNames.includes(factory.schemaType)) {
+      if (factory && TRANSFORM_NAMES.includes(factory.schemaType)) {
         return schema;
       }
 
       const constraint = collectZodSchemaConstraints(schema).find((it) =>
-        transformNames.includes(it.name),
+        TRANSFORM_NAMES.includes(it.name),
       );
       if (constraint) {
         return constraint.node;
@@ -62,7 +62,7 @@ export function buildNoTransformInRecordKeyCreate(
     }
 
     return createSchemaVisitor({
-      schemaType: RECORD_FACTORY_NAMES,
+      schemaType: ZOD_RECORD_FACTORY_NAMES,
       onSchema(node): void {
         // `node` is the outermost call, which is not the `record()` one once something is chained on it.
         const head = collectZodChainMethods(node).at(0);

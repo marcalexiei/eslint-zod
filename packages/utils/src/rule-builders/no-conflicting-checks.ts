@@ -4,6 +4,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { areSameArguments } from '../are-same-arguments.js';
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
+import type { OptionsWithDefaults } from '../create-rule-creator.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import type { ZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import { getOpaqueCheckChainIndexes, mayRewriteZodValue } from '../has-opaque-zod-check.js';
@@ -204,15 +205,9 @@ export function buildNoConflictingChecksCreate(
   scope: ZodImportScope,
 ): (
   context: Readonly<RuleContext<NoConflictingChecksMessageIds, [NoConflictingChecksOptions]>>,
+  options: Readonly<OptionsWithDefaults<[NoConflictingChecksOptions]>>,
 ) => RuleListener {
-  return function create(context) {
-    const options = {
-      checkImpossibleCases: true,
-      checkConfusingCases: true,
-      checkInapplicableChecks: true,
-      ...context.options.at(0),
-    };
-
+  return function create(context, [options]) {
     const {
       createSchemaVisitor,
       collectZodSchemaChain,

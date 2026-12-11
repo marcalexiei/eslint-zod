@@ -15,8 +15,8 @@ export { readsZodSchemaKind } from './reads-zod-schema-kind.js';
 export { hasParenthesizedReceiver } from './has-parenthesized-receiver.js';
 export { findVariable } from './find-variable.js';
 
-export { ZOD_MUTATING_CHECK_NAMES } from './zod-mutating-check-names.js';
 export { ZOD_NON_SCHEMA_PRODUCING_METHODS } from './zod-non-schema-producing-methods.js';
+export { ZOD_RECORD_FACTORY_NAMES } from './zod-record-factory-names.js';
 export { ZOD_STRING_FORMAT_METHODS } from './zod-string-format-methods.js';
 export type { ZodStringFormatMethodName } from './zod-string-format-methods.js';
 export { ZOD_TYPE_CHANGING_METHODS } from './zod-type-changing-methods.js';

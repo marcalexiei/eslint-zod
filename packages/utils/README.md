@@ -43,8 +43,8 @@ Only what the plugins import; every other helper is internal to this package.
 - `readsZodSchemaKind(sourceCode, call)` — whether later code may read the kind of schema `call` builds (a property read, `instanceof`, `.unwrap()`, `.removeDefault()`, `.removeCatch()`, `.apply()`), so a fixer must not remove a wrapper or swap the schema there. Once the schema is passed, stored or returned, any such read in the file counts; other files are not seen
 - `hasParenthesizedReceiver(member)` — whether a member expression's object is wrapped in parentheses (`(z.string()).min(1)`)
 - `findVariable(scope, name)` — the variable `name` resolves to from `scope` outward, `null` when nothing declares it; a fixer checks with it that the import it writes against is not shadowed at the fix
-- `ZOD_MUTATING_CHECK_NAMES` — Zod check names that mutate the validated value
 - `ZOD_NON_SCHEMA_PRODUCING_METHODS` — Zod method names that do not return a schema
+- `ZOD_RECORD_FACTORY_NAMES` — the record factories (`record`, `partialRecord`, `looseRecord`), whose first argument is the key schema
 - `ZOD_STRING_FORMAT_METHODS` — deprecated `z.string().<format>()` methods and the top-level factory replacing each; type `ZodStringFormatMethodName`
 - `ZOD_TYPE_CHANGING_METHODS` — chained methods after which the schema may have another type (`array`, `or`, `pipe`, `apply`, …)
 
@@ -79,7 +79,7 @@ Each rule shared between `eslint-plugin-zod` and `eslint-plugin-zod-mini` (some 
 - `buildNoPromiseSchemaCreate(scope)`
 - `buildNoReshapeOnRefinedObjectCreate(scope)`
 - `buildNoThrowInRefineCreate(scope)`
-- `buildNoTransformInRecordKeyCreate(scope, transformNames)` — `transformNames` are matched against the key schema's factory and its constraints, so one list covers both API styles
+- `buildNoTransformInRecordKeyCreate(scope)`
 - `buildNoUnknownSchemaCreate(scope)`
 - `buildNoUnnecessaryReadonlyCreate(scope)`
 - `buildPreferEnumOverLiteralUnionCreate(scope)`
@@ -97,7 +97,7 @@ Each plugin declares the subset it offers in its own rule schema.
 
 Rule shapes that recur across several rules, parameterized by the names they differ in. Unlike rule builders these are not tied to one rule name, and a single plugin may use one several times.
 
-- `buildDeprecatedSchemaPropertyCreate(options)` — flag a deprecated property access on a schema of a given `schemaType`, one factory or a list (`z.number().isInt`); also exports `DeprecatedSchemaPropertyOptions`
+- `buildDeprecatedSchemaPropertyCreate(options)` — flag a deprecated property access on a schema of one of the `schemaType` factories (`z.number().isInt`); also exports `DeprecatedSchemaPropertyOptions`
 - `buildDeprecatedSchemaMethodCreate(options)` — flag a deprecated method anywhere in a schema chain (`.isOptional()`); also exports `DeprecatedSchemaMethodOptions`
 - `buildCollapseEqualBoundsCreate(options)` — collapse an equal lower/upper bound pair into the exact-form check of the same domain (`z.string().min(3).max(3)` → `z.string().length(3)`); also exports `CollapseEqualBoundsOptions` and `CollapsibleBoundDomain`
 - `buildPreferDedicatedFactoryCreate(options)` — prefer a dedicated factory over a general one plus a chained modifier (`z.looseObject()` over `z.object().passthrough()`); also exports `PreferDedicatedFactoryOptions`
