@@ -2,137 +2,139 @@
 
 ## 8.0.0
 
-### Major Changes
+### 💥 Breaking changes
 
-- [#652](https://github.com/marcalexiei/eslint-zod/pull/652) [`3dfbcc7`](https://github.com/marcalexiei/eslint-zod/commit/3dfbcc77d71f2bbc7d598922a2c1b7b0fccc3b38) - refactor: replace the `no-unknown-schema` and `no-promise-schema` rule builders with the `forbidden-schema-factory` rule pattern.
+- Replace the `no-unknown-schema` and `no-promise-schema` rule builders with the `forbidden-schema-factory` rule pattern. ([#652](https://github.com/marcalexiei/eslint-zod/pull/652) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - refactor: remove `getZodSchemaBaseType` and the tracker's `isZodImportName` from the public API, and add the tracker's `getZodSchemaChainEnd`.
+- Remove `getZodSchemaBaseType` and the tracker's `isZodImportName` from the public API, and add the tracker's `getZodSchemaChainEnd`. ([#648](https://github.com/marcalexiei/eslint-zod/pull/648) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#649](https://github.com/marcalexiei/eslint-zod/pull/649) [`9271a9c`](https://github.com/marcalexiei/eslint-zod/commit/9271a9c087e6e8281b8965a4ed08fee7e8cebcf0) - refactor: export `ZOD_RECORD_FACTORY_NAMES` in place of `ZOD_MUTATING_CHECK_NAMES`, and simplify the options of several rule builders and patterns.
+- Export `ZOD_RECORD_FACTORY_NAMES` in place of `ZOD_MUTATING_CHECK_NAMES`, and simplify the options of several rule builders and patterns. ([#649](https://github.com/marcalexiei/eslint-zod/pull/649) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Minor Changes
+### ✨ Features
 
-- [#655](https://github.com/marcalexiei/eslint-zod/pull/655) [`c1f763e`](https://github.com/marcalexiei/eslint-zod/commit/c1f763e98909164e2fb17fe59f9aa994da790b68) - feat: export `findVariable`.
+- Export `findVariable`. ([#655](https://github.com/marcalexiei/eslint-zod/pull/655) by [@abrahamguo](https://github.com/abrahamguo))
 
-- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - feat: check a chain continuing from a local schema variable in more `problem` rules, such as `no-conflicting-checks` and `no-duplicate-schema-methods`.
+- Check a chain continuing from a local schema variable in more `problem` rules, such as `no-conflicting-checks` and `no-duplicate-schema-methods`. ([#635](https://github.com/marcalexiei/eslint-zod/pull/635) by [@marcalexiei](https://github.com/marcalexiei))
   This analysis is complex, so please [report any wrong result](https://github.com/marcalexiei/eslint-zod/issues/new?template=bug.yml).
 
-- [#653](https://github.com/marcalexiei/eslint-zod/pull/653) [`71cecdb`](https://github.com/marcalexiei/eslint-zod/commit/71cecdb681ba6b16a4188ef6ed998181c2e49428) - feat: add `createPluginConfig`, `indexRulesByName` and the `CompatibleConfig` and `CompatiblePlugin` types for the plugins' index.
+- Add `createPluginConfig`, `indexRulesByName` and the `CompatibleConfig` and `CompatiblePlugin` types for the plugins' index. ([#653](https://github.com/marcalexiei/eslint-zod/pull/653) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#651](https://github.com/marcalexiei/eslint-zod/pull/651) [`096b094`](https://github.com/marcalexiei/eslint-zod/commit/096b094dc57f56e7bf9e26998976f8d9b4d9ae95) - feat: add the `prefer-meta` rule builder.
+- Add the `prefer-meta` rule builder. ([#651](https://github.com/marcalexiei/eslint-zod/pull/651) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - fix(no-duplicate-schema-methods): stop reporting `.partial()` and `.required()` repeated after keys were added.
+- **no-duplicate-schema-methods:** Stop reporting `.partial()` and `.required()` repeated after keys were added. ([#635](https://github.com/marcalexiei/eslint-zod/pull/635) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix: stop treating a call through a variable key (`z[name]()`, `z.string()[name]()`) as a zod schema, instead of reading the variable as a method name.
+- Stop treating a call through a variable key (`z[name]()`, `z.string()[name]()`) as a zod schema, instead of reading the variable as a method name. ([#648](https://github.com/marcalexiei/eslint-zod/pull/648) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - fix: stop reporting methods called on a parse result, and follow a schema variable that shares its name with its type.
+- Stop reporting methods called on a parse result, and follow a schema variable that shares its name with its type. ([#635](https://github.com/marcalexiei/eslint-zod/pull/635) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix(prefer-meta-last): stop reporting calls chained after a parse on a schema property (`z.object({…}).shape.a.parse(x).meta({}).trim()`).
+- **prefer-meta-last:** Stop reporting calls chained after a parse on a schema property (`z.object({…}).shape.a.parse(x).meta({}).trim()`). ([#648](https://github.com/marcalexiei/eslint-zod/pull/648) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#643](https://github.com/marcalexiei/eslint-zod/pull/643) [`a38c04c`](https://github.com/marcalexiei/eslint-zod/commit/a38c04c63b2771ec365b70259596646f27bd9641) - fix(no-duplicate-schema-methods): stop reporting string methods repeated on a property of a parsed value.
+- **no-duplicate-schema-methods:** Stop reporting string methods repeated on a property of a parsed value. ([#643](https://github.com/marcalexiei/eslint-zod/pull/643) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix(no-duplicate-schema-methods): compare an argument behind a non-null assertion (`keys!`) like one behind `as` or `satisfies`.
+- **no-duplicate-schema-methods:** Compare an argument behind a non-null assertion (`keys!`) like one behind `as` or `satisfies`. ([#648](https://github.com/marcalexiei/eslint-zod/pull/648) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#648](https://github.com/marcalexiei/eslint-zod/pull/648) [`699e4c5`](https://github.com/marcalexiei/eslint-zod/commit/699e4c547d48719e65e240e06acb0325fbc93145) - fix: read a key or member written as a template literal without expressions (``[`message`]``) like its string spelling.
+- Read a key or member written as a template literal without expressions (``[`message`]``) like its string spelling. ([#648](https://github.com/marcalexiei/eslint-zod/pull/648) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#635](https://github.com/marcalexiei/eslint-zod/pull/635) [`a66d6fb`](https://github.com/marcalexiei/eslint-zod/commit/a66d6fb0cbcd631d96fb2b855a63e5d053164d19) - fix(no-conflicting-checks): stop reporting a string's minimum and maximum length across a mutating check, which zod now accepts.
+- **no-conflicting-checks:** Stop reporting a string's minimum and maximum length across a mutating check, which zod now accepts. ([#635](https://github.com/marcalexiei/eslint-zod/pull/635) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 7.1.0
 
-### Minor Changes
+### ✨ Features
 
-- [#618](https://github.com/marcalexiei/eslint-zod/pull/618) [`e153c5f`](https://github.com/marcalexiei/eslint-zod/commit/e153c5fe7041723dd0ccc1ce96be6fcfc37b98d5) - feat: add `no-duplicate-union-members` to `eslint-plugin-zod-core`, reporting a member repeated in `_union()`, `_discriminatedUnion()`, `_enum()` or `_literal([...])`.
+- Add `no-duplicate-union-members` to `eslint-plugin-zod-core`, reporting a member repeated in `_union()`, `_discriminatedUnion()`, `_enum()` or `_literal([...])`. ([#618](https://github.com/marcalexiei/eslint-zod/pull/618) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#628](https://github.com/marcalexiei/eslint-zod/pull/628) [`55b3332`](https://github.com/marcalexiei/eslint-zod/commit/55b333256666efa5b549fb9661bec95cd588cf4f) - fix(no-unnecessary-readonly): offer a suggestion instead of an autofix, since removing `readonly` drops `readOnly` from generated JSON Schema.
-
-- [#623](https://github.com/marcalexiei/eslint-zod/pull/623) [`ce7e0d0`](https://github.com/marcalexiei/eslint-zod/commit/ce7e0d0a45406f9e7e82bdf9b714e5af260a9055) - feat(no-duplicate-schema-methods): report a repeated `trim`, `toLowerCase`, `toUpperCase`, `normalize` or `describe` check argument in zod/mini.
+- **no-duplicate-schema-methods:** Report a repeated `trim`, `toLowerCase`, `toUpperCase`, `normalize` or `describe` check argument in zod/mini. ([#623](https://github.com/marcalexiei/eslint-zod/pull/623) by [@marcalexiei](https://github.com/marcalexiei))
   The message now reads `` `<name>()` is applied more than once in this schema chain``.
 
-- [#617](https://github.com/marcalexiei/eslint-zod/pull/617) [`ad06b6a`](https://github.com/marcalexiei/eslint-zod/commit/ad06b6ae22ff271ecc009336f813cdc860b26c0e) - feat: add `no-duplicate-union-members` rule, reporting a member repeated in `z.union()`, `z.discriminatedUnion()`, `z.enum()` or `z.literal([...])`.
+- Add `no-duplicate-union-members` rule, reporting a member repeated in `z.union()`, `z.discriminatedUnion()`, `z.enum()` or `z.literal([...])`. ([#617](https://github.com/marcalexiei/eslint-zod/pull/617) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#626](https://github.com/marcalexiei/eslint-zod/pull/626) [`3217cbe`](https://github.com/marcalexiei/eslint-zod/commit/3217cbe29e8527380e430827bf294e7b97021649) - fix: stop carrying checks past a method that returns another schema.
+- **no-unnecessary-readonly:** Offer a suggestion instead of an autofix, since removing `readonly` drops `readOnly` from generated JSON Schema. ([#628](https://github.com/marcalexiei/eslint-zod/pull/628) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#629](https://github.com/marcalexiei/eslint-zod/pull/629) [`91e9251`](https://github.com/marcalexiei/eslint-zod/commit/91e925144e0b56c25f3d5e713ecae16e2dee8e42) - fix(no-duplicate-schema-methods): stop reporting repeats that still affect the result, such as a validator after a rewrite or a second `brand()`.
+- Stop carrying checks past a method that returns another schema. ([#626](https://github.com/marcalexiei/eslint-zod/pull/626) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#629](https://github.com/marcalexiei/eslint-zod/pull/629) [`91e9251`](https://github.com/marcalexiei/eslint-zod/commit/91e925144e0b56c25f3d5e713ecae16e2dee8e42) - fix: stop reporting a repeat when a value rewrite or a variable passed to `meta()` may have undone the earlier call.
+- **no-duplicate-schema-methods:** Stop reporting repeats that still affect the result, such as a validator after a rewrite or a second `brand()`. ([#629](https://github.com/marcalexiei/eslint-zod/pull/629) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#628](https://github.com/marcalexiei/eslint-zod/pull/628) [`55b3332`](https://github.com/marcalexiei/eslint-zod/commit/55b333256666efa5b549fb9661bec95cd588cf4f) - fix(no-unnecessary-readonly): keep `readonly` on a date schema and around `default` or `catch`, where it still freezes the value.
+- Stop reporting a repeat when a value rewrite or a variable passed to `meta()` may have undone the earlier call. ([#629](https://github.com/marcalexiei/eslint-zod/pull/629) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#627](https://github.com/marcalexiei/eslint-zod/pull/627) [`5f5b0d2`](https://github.com/marcalexiei/eslint-zod/commit/5f5b0d22cefb295a8d031b04b46b6ead12bc2661) - fix: withhold autofixes when later code depends on the replaced schema or the fix would restore dropped metadata.
+- **no-unnecessary-readonly:** Keep `readonly` on a date schema and around `default` or `catch`, where it still freezes the value. ([#628](https://github.com/marcalexiei/eslint-zod/pull/628) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#629](https://github.com/marcalexiei/eslint-zod/pull/629) [`91e9251`](https://github.com/marcalexiei/eslint-zod/commit/91e925144e0b56c25f3d5e713ecae16e2dee8e42) - fix(no-duplicate-schema-methods): report wrappers repeated across their opposite, and skip repeats a later `.unwrap()` needs.
+- Withhold autofixes when later code depends on the replaced schema or the fix would restore dropped metadata. ([#627](https://github.com/marcalexiei/eslint-zod/pull/627) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#626](https://github.com/marcalexiei/eslint-zod/pull/626) [`3217cbe`](https://github.com/marcalexiei/eslint-zod/commit/3217cbe29e8527380e430827bf294e7b97021649) - fix(no-conflicting-checks): compare the checks before a type-changing method, reporting that they conflict rather than that the schema can never match.
+- **no-duplicate-schema-methods:** Report wrappers repeated across their opposite, and skip repeats a later `.unwrap()` needs. ([#629](https://github.com/marcalexiei/eslint-zod/pull/629) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#629](https://github.com/marcalexiei/eslint-zod/pull/629) [`91e9251`](https://github.com/marcalexiei/eslint-zod/commit/91e925144e0b56c25f3d5e713ecae16e2dee8e42) - fix: stop treating methods called on a parsed value as schema checks in `no-duplicate-schema-methods` and `no-conflicting-checks`.
+- **no-conflicting-checks:** Compare the checks before a type-changing method, reporting that they conflict rather than that the schema can never match. ([#626](https://github.com/marcalexiei/eslint-zod/pull/626) by [@marcalexiei](https://github.com/marcalexiei))
+
+- Stop treating methods called on a parsed value as schema checks in `no-duplicate-schema-methods` and `no-conflicting-checks`. ([#629](https://github.com/marcalexiei/eslint-zod/pull/629) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 7.0.0
 
-### Major Changes
+### 💥 Breaking changes
 
-- [#608](https://github.com/marcalexiei/eslint-zod/pull/608) [`0d5746b`](https://github.com/marcalexiei/eslint-zod/commit/0d5746bafad4d02bd609133ca55b86a04986211d) - refactor: the root entry exports only what the plugins import, and `findParentSchemaMatchingCondition` is removed.
+- The root entry exports only what the plugins import, and `findParentSchemaMatchingCondition` is removed. ([#608](https://github.com/marcalexiei/eslint-zod/pull/608) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Minor Changes
+### ✨ Features
 
-- [#601](https://github.com/marcalexiei/eslint-zod/pull/601) [`aaf8604`](https://github.com/marcalexiei/eslint-zod/commit/aaf86041af5b408a944327815bed39f969c4e16f) - feat: follow `let` and `var` bindings that are never reassigned, as `const` bindings already are
+- Follow `let` and `var` bindings that are never reassigned, as `const` bindings already are ([#601](https://github.com/marcalexiei/eslint-zod/pull/601) by [@marcalexiei](https://github.com/marcalexiei))
 
   Rules that read a schema or value through a variable now report the same code whichever keyword declares it.
 
-- [#612](https://github.com/marcalexiei/eslint-zod/pull/612) [`ed45068`](https://github.com/marcalexiei/eslint-zod/commit/ed4506886938de50c4721674c8f1bfd444bc9e74) - feat: add `consistent-object-property-key-style` rule
+- Add `consistent-object-property-key-style` rule ([#612](https://github.com/marcalexiei/eslint-zod/pull/612) by [@xct007](https://github.com/xct007))
 
   Off by default: the rule is in `all` only.
 
-- [#607](https://github.com/marcalexiei/eslint-zod/pull/607) [`a0c51b3`](https://github.com/marcalexiei/eslint-zod/commit/a0c51b33d9fb65fd1ae32a63d6a75becfcbc3ae3) - feat: report the deprecated number methods and properties on `z.coerce.number()`, and add `getZodSchemaFactoryName`
+- Report the deprecated number methods and properties on `z.coerce.number()`, and add `getZodSchemaFactoryName` ([#607](https://github.com/marcalexiei/eslint-zod/pull/607) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#606](https://github.com/marcalexiei/eslint-zod/pull/606) [`64e4552`](https://github.com/marcalexiei/eslint-zod/commit/64e4552ebd627048b7eec0b5215eadd932529e50) - feat: report the deprecated number methods and properties on `z.int()`, `z.float32()` and the other number sub-types, as on `z.number()`
+- Report the deprecated number methods and properties on `z.int()`, `z.float32()` and the other number sub-types, as on `z.number()` ([#606](https://github.com/marcalexiei/eslint-zod/pull/606) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#600](https://github.com/marcalexiei/eslint-zod/pull/600) [`0846e47`](https://github.com/marcalexiei/eslint-zod/commit/0846e47d2d3cb595fcbc6d39df8894e8add9490e) - feat: add `no-reshape-on-refined-object` rule
+- Add `no-reshape-on-refined-object` rule ([#600](https://github.com/marcalexiei/eslint-zod/pull/600) by [@marcalexiei](https://github.com/marcalexiei))
 
   It reports reshaping calls that zod throws on once an object schema has a refinement.
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#614](https://github.com/marcalexiei/eslint-zod/pull/614) [`9a6ff84`](https://github.com/marcalexiei/eslint-zod/commit/9a6ff84289b9846085c4895b96a6a8ad6fdc1056) - fix: follow a schema variable whose initializer carries `as`, `satisfies` or `!` in `prefer-validate`
+- Follow a schema variable whose initializer carries `as`, `satisfies` or `!` in `prefer-validate` ([#614](https://github.com/marcalexiei/eslint-zod/pull/614) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 6.4.0
 
-### Minor Changes
+### ✨ Features
 
-- [#583](https://github.com/marcalexiei/eslint-zod/pull/583) [`2f4f585`](https://github.com/marcalexiei/eslint-zod/commit/2f4f585fc7c49b1e32ef68ab04c10dca6c250226) - feat(utils): add `tracker.resolveZodSchema(node)` and a `localSchemas` option to `createSchemaVisitor`, so rules can follow `const` bindings to a schema.
+- **utils:** Add `tracker.resolveZodSchema(node)` and a `localSchemas` option to `createSchemaVisitor`, so rules can follow `const` bindings to a schema. ([#583](https://github.com/marcalexiei/eslint-zod/pull/583) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#584](https://github.com/marcalexiei/eslint-zod/pull/584) [`9a6810b`](https://github.com/marcalexiei/eslint-zod/commit/9a6810b9ef5686f0082d208687cd917a97383284) - fix(no-dynamic-schema-value): accept a schema built from a local `const` and a member access on a static value, and report parse results.
+- **no-dynamic-schema-value:** Accept a schema built from a local `const` and a member access on a static value, and report parse results. ([#584](https://github.com/marcalexiei/eslint-zod/pull/584) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#585](https://github.com/marcalexiei/eslint-zod/pull/585) [`ae6d0ac`](https://github.com/marcalexiei/eslint-zod/commit/ae6d0acb0e59817fa367e632f93f1ee2c064b785) - fix: report `isOptional`, `isNullable`, `isInt` and `isFinite` on a schema bound to a `const`.
+- Report `isOptional`, `isNullable`, `isInt` and `isFinite` on a schema bound to a `const`. ([#585](https://github.com/marcalexiei/eslint-zod/pull/585) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 6.3.0
 
-### Minor Changes
+### ✨ Features
 
-- [#574](https://github.com/marcalexiei/eslint-zod/pull/574) [`13234f6`](https://github.com/marcalexiei/eslint-zod/commit/13234f62c7aad1ccaafffe83b7cd92ea6ffb18db) - feat: make an unreachable `buildNoDuplicateSchemaMethodsCreate` exclusion a type error
+- Make an unreachable `buildNoDuplicateSchemaMethodsCreate` exclusion a type error ([#574](https://github.com/marcalexiei/eslint-zod/pull/574) by [@abrahamguo](https://github.com/abrahamguo))
 
   Also exports the `ZodTypeChangingMethod` and `NoDuplicateSchemaMethodsExclusions` types.
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#570](https://github.com/marcalexiei/eslint-zod/pull/570) [`d5f877f`](https://github.com/marcalexiei/eslint-zod/commit/d5f877fa11f06d90730480c0758158fcb5bb6b0f) - refactor: check zod name tables against zod's own declarations; no rule's behavior changes
+- Drop unreachable type-changing method entries; no rule's behavior changes ([#571](https://github.com/marcalexiei/eslint-zod/pull/571) by [@abrahamguo](https://github.com/abrahamguo))
 
-- [#571](https://github.com/marcalexiei/eslint-zod/pull/571) [`2908981`](https://github.com/marcalexiei/eslint-zod/commit/2908981415f34086cb84c2921c74012b7e2a789a) - fix: drop unreachable type-changing method entries; no rule's behavior changes
+### ♻️ Refactors
+
+- Check zod name tables against zod's own declarations; no rule's behavior changes ([#570](https://github.com/marcalexiei/eslint-zod/pull/570) by [@abrahamguo](https://github.com/abrahamguo))
 
 ## 6.2.0
 
-### Minor Changes
+### ✨ Features
 
-- [#566](https://github.com/marcalexiei/eslint-zod/pull/566) [`020a144`](https://github.com/marcalexiei/eslint-zod/commit/020a144e135ed51dae52edc3074963c518a1082f) - feat(consistent-import): add the `default` syntax (`import z from 'zod'`)
+- **consistent-import:** Add the `default` syntax (`import z from 'zod'`) ([#566](https://github.com/marcalexiei/eslint-zod/pull/566) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#566](https://github.com/marcalexiei/eslint-zod/pull/566) [`020a144`](https://github.com/marcalexiei/eslint-zod/commit/020a144e135ed51dae52edc3074963c518a1082f) - fix(consistent-import): the autofix no longer breaks code nor drops comments, and imports inside `declare module` blocks are checked on their own
+- **consistent-import:** The autofix no longer breaks code nor drops comments, and imports inside `declare module` blocks are checked on their own ([#566](https://github.com/marcalexiei/eslint-zod/pull/566) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 6.1.0
 
@@ -140,137 +142,137 @@
 It no longer depends on `@typescript-eslint/utils` ([#560](https://github.com/marcalexiei/eslint-zod/pull/560)), whose required `eslint` and `typescript` peers were installed along with it.
 Its only typescript-eslint dependency is now `@typescript-eslint/types`, which has none.
 
-### Minor Changes
+### ✨ Features
 
-- [#504](https://github.com/marcalexiei/eslint-zod/pull/504) [`d479242`](https://github.com/marcalexiei/eslint-zod/commit/d4792420d74fc0392190d07e70bd7343d14c5031) - feat: export the options types of the shared rule builders
+- Export the options types of the shared rule builders ([#504](https://github.com/marcalexiei/eslint-zod/pull/504) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#524](https://github.com/marcalexiei/eslint-zod/pull/524) [`9cbc143`](https://github.com/marcalexiei/eslint-zod/commit/9cbc14386727a2c72815033f5fa1470794592c0e) - feat: add `hasCommentInRange`
+- Add `hasCommentInRange` ([#524](https://github.com/marcalexiei/eslint-zod/pull/524) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#513](https://github.com/marcalexiei/eslint-zod/pull/513) [`9e5ad45`](https://github.com/marcalexiei/eslint-zod/commit/9e5ad4566698cd31c63285b53080949edfbb7484) - feat: add `hasParenthesizedReceiver`
+- Add `hasParenthesizedReceiver` ([#513](https://github.com/marcalexiei/eslint-zod/pull/513) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#507](https://github.com/marcalexiei/eslint-zod/pull/507) [`5752bec`](https://github.com/marcalexiei/eslint-zod/commit/5752bec65ee66a075ca354174122818338f579bf) - feat: add the `findZodChainedMethod` tracker method
+- Add the `findZodChainedMethod` tracker method ([#507](https://github.com/marcalexiei/eslint-zod/pull/507) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#506](https://github.com/marcalexiei/eslint-zod/pull/506) [`bc110d2`](https://github.com/marcalexiei/eslint-zod/commit/bc110d2d3379a76eef3324637adf3e91cf283581) - feat: add `member` to the items of `collectZodChainMethods`
+- Add `member` to the items of `collectZodChainMethods` ([#506](https://github.com/marcalexiei/eslint-zod/pull/506) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#560](https://github.com/marcalexiei/eslint-zod/pull/560) [`5f3da15`](https://github.com/marcalexiei/eslint-zod/commit/5f3da15bee748aee01a819c13960c61a8be1e9f3) - feat: add `createRuleCreator`, `createPluginMeta` and the `@eslint-zod/utils/rule-types` entry, replacing the `@typescript-eslint/utils` dependency
+- Add `createRuleCreator`, `createPluginMeta` and the `@eslint-zod/utils/rule-types` entry, replacing the `@typescript-eslint/utils` dependency ([#560](https://github.com/marcalexiei/eslint-zod/pull/560) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#531](https://github.com/marcalexiei/eslint-zod/pull/531) [`52e42d5`](https://github.com/marcalexiei/eslint-zod/commit/52e42d537c964cc75da11d8e9839400a9ad18b0c) - fix: detect a schema chain that ends in a property access
+- Detect a schema chain that ends in a property access ([#531](https://github.com/marcalexiei/eslint-zod/pull/531) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#505](https://github.com/marcalexiei/eslint-zod/pull/505) [`9f0c4f2`](https://github.com/marcalexiei/eslint-zod/commit/9f0c4f23a8573c3cde985322d09967290bd1a2d5) - fix: stop crashing on a factory call that shares a method's name
+- Stop crashing on a factory call that shares a method's name ([#505](https://github.com/marcalexiei/eslint-zod/pull/505) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#548](https://github.com/marcalexiei/eslint-zod/pull/548) [`1fd9cc4`](https://github.com/marcalexiei/eslint-zod/commit/1fd9cc430954a533b7d4e9344408e71ffb342db9) - fix: withhold more fixes that would drop a comment
+- Withhold more fixes that would drop a comment ([#548](https://github.com/marcalexiei/eslint-zod/pull/548) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#529](https://github.com/marcalexiei/eslint-zod/pull/529) [`8f5efaf`](https://github.com/marcalexiei/eslint-zod/commit/8f5efaf10851c956bf9cbd3d13f20f5dbbe5674b) - fix(no-conflicting-checks): stop comparing checks across a mutating check
+- **no-conflicting-checks:** Stop comparing checks across a mutating check ([#529](https://github.com/marcalexiei/eslint-zod/pull/529) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#512](https://github.com/marcalexiei/eslint-zod/pull/512) [`16c7cc6`](https://github.com/marcalexiei/eslint-zod/commit/16c7cc62ddadfae82cfb9e5a3885fdff269e9a1b) - fix(no-conflicting-checks): stop crashing on a zero bigint divisor
+- **no-conflicting-checks:** Stop crashing on a zero bigint divisor ([#512](https://github.com/marcalexiei/eslint-zod/pull/512) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#522](https://github.com/marcalexiei/eslint-zod/pull/522) [`1e998a1`](https://github.com/marcalexiei/eslint-zod/commit/1e998a1620a122f9bcacb8d9a01d86a1d0a403e4) - fix(require-error-message): handle shorthand, quoted and computed keys
+- **require-error-message:** Handle shorthand, quoted and computed keys ([#522](https://github.com/marcalexiei/eslint-zod/pull/522) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#503](https://github.com/marcalexiei/eslint-zod/pull/503) [`e283a27`](https://github.com/marcalexiei/eslint-zod/commit/e283a27474e0c754dfadf2b1fe503a4a811dee43) - fix(consistent-import): avoid false positive and invalid fix on every `import` in a plain JavaScript file
+- **consistent-import:** Avoid false positive and invalid fix on every `import` in a plain JavaScript file ([#503](https://github.com/marcalexiei/eslint-zod/pull/503) by [@andersk](https://github.com/andersk))
 
-- [#539](https://github.com/marcalexiei/eslint-zod/pull/539) [`6f4051c`](https://github.com/marcalexiei/eslint-zod/commit/6f4051c49b21bc81e8f68e288fdeab001472df0e) - fix: load without `eslint` installed
+- Load without `eslint` installed ([#539](https://github.com/marcalexiei/eslint-zod/pull/539) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#534](https://github.com/marcalexiei/eslint-zod/pull/534) [`3f2542d`](https://github.com/marcalexiei/eslint-zod/commit/3f2542d4f8cf99b68f8ede1c96c82a1f497be9cb) - fix: recognise zod factories imported under an alias
+- Recognise zod factories imported under an alias ([#534](https://github.com/marcalexiei/eslint-zod/pull/534) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#514](https://github.com/marcalexiei/eslint-zod/pull/514) [`551b0f4`](https://github.com/marcalexiei/eslint-zod/commit/551b0f486f55b2ac1a3faac0176daa1cd329b601) - fix(prefer-enum-over-literal-union): only accept bare `z.literal()` members
+- **prefer-enum-over-literal-union:** Only accept bare `z.literal()` members ([#514](https://github.com/marcalexiei/eslint-zod/pull/514) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#552](https://github.com/marcalexiei/eslint-zod/pull/552) [`e4017fd`](https://github.com/marcalexiei/eslint-zod/commit/e4017fd6da3d54333d50fa04385f384d1829d9f6) - fix: stop two fixes moving a length check ahead of a check that rewrites the value
+- Stop two fixes moving a length check ahead of a check that rewrites the value ([#552](https://github.com/marcalexiei/eslint-zod/pull/552) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#530](https://github.com/marcalexiei/eslint-zod/pull/530) [`9fe66d9`](https://github.com/marcalexiei/eslint-zod/commit/9fe66d9a31b78b51edea2afa468f3d3e75cf6115) - fix(no-dynamic-schema-value): ignore the input of a chained parse call
+- **no-dynamic-schema-value:** Ignore the input of a chained parse call ([#530](https://github.com/marcalexiei/eslint-zod/pull/530) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#541](https://github.com/marcalexiei/eslint-zod/pull/541) [`4667778`](https://github.com/marcalexiei/eslint-zod/commit/4667778005cf1d3ea928a5344a1754841055a480) - fix(consistent-object-schema-type): rename the factory in the suggestion
+- **consistent-object-schema-type:** Rename the factory in the suggestion ([#541](https://github.com/marcalexiei/eslint-zod/pull/541) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#515](https://github.com/marcalexiei/eslint-zod/pull/515) [`e9b2bad`](https://github.com/marcalexiei/eslint-zod/commit/e9b2bad05274bcea4583c69f13d21ed0836f1061) - fix: recognise `.slugify()`, `.with()` and the `minimum` / `maximum` checks
+- Recognise `.slugify()`, `.with()` and the `minimum` / `maximum` checks ([#515](https://github.com/marcalexiei/eslint-zod/pull/515) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#550](https://github.com/marcalexiei/eslint-zod/pull/550) [`a6ccfa1`](https://github.com/marcalexiei/eslint-zod/commit/a6ccfa111abcc411fa2facd48d4bcb04396646e5) - fix: treat `toJSONSchema()`, `isOptional()`, `isNullable()` and `apply()` as ending a schema chain
+- Treat `toJSONSchema()`, `isOptional()`, `isNullable()` and `apply()` as ending a schema chain ([#550](https://github.com/marcalexiei/eslint-zod/pull/550) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#518](https://github.com/marcalexiei/eslint-zod/pull/518) [`1d9095b`](https://github.com/marcalexiei/eslint-zod/commit/1d9095ba8f8e55c3f833a4dcd0f6947913b6c6f9) - fix(prefer-tuple-over-array-length): guard the fix against unsafe rewrites
+- **prefer-tuple-over-array-length:** Guard the fix against unsafe rewrites ([#518](https://github.com/marcalexiei/eslint-zod/pull/518) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#516](https://github.com/marcalexiei/eslint-zod/pull/516) [`67ce5a3`](https://github.com/marcalexiei/eslint-zod/commit/67ce5a3c0ee1daf9a02901e65d41b71e438adfa6) - fix: stop the top-level factory fix dropping arguments or reordering
+- Stop the top-level factory fix dropping arguments or reordering ([#516](https://github.com/marcalexiei/eslint-zod/pull/516) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#553](https://github.com/marcalexiei/eslint-zod/pull/553) [`ff227b1`](https://github.com/marcalexiei/eslint-zod/commit/ff227b105a0174903d3e394476799527b6984c7c) - fix(no-conflicting-checks): stop comparing across a callback check or past a mutated literal
+- **no-conflicting-checks:** Stop comparing across a callback check or past a mutated literal ([#553](https://github.com/marcalexiei/eslint-zod/pull/553) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#528](https://github.com/marcalexiei/eslint-zod/pull/528) [`b9c6460`](https://github.com/marcalexiei/eslint-zod/commit/b9c6460cf55fa1b8ad5dd0192d4fbc924a70004e) - fix(schema-error-property-style): check the `refine()` / `custom()` call itself
+- **schema-error-property-style:** Check the `refine()` / `custom()` call itself ([#528](https://github.com/marcalexiei/eslint-zod/pull/528) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#532](https://github.com/marcalexiei/eslint-zod/pull/532) [`69844b9`](https://github.com/marcalexiei/eslint-zod/commit/69844b9951c4c96a3f24e37474f0bd9759e479e6) - fix(no-throw-in-refine): check every `.refine()` and more statement kinds
+- **no-throw-in-refine:** Check every `.refine()` and more statement kinds ([#532](https://github.com/marcalexiei/eslint-zod/pull/532) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#559](https://github.com/marcalexiei/eslint-zod/pull/559) [`0adfa55`](https://github.com/marcalexiei/eslint-zod/commit/0adfa55e87a33f75668f30d06770cadd561eebd3) - fix(consistent-import): drop the `named` syntax from `eslint-plugin-zod-core`, whose fix imported a `z` that `zod/v4/core` does not export
+- **consistent-import:** Drop the `named` syntax from `eslint-plugin-zod-core`, whose fix imported a `z` that `zod/v4/core` does not export ([#559](https://github.com/marcalexiei/eslint-zod/pull/559) by [@abrahamguo](https://github.com/abrahamguo))
 
-- [#533](https://github.com/marcalexiei/eslint-zod/pull/533) [`20381b0`](https://github.com/marcalexiei/eslint-zod/commit/20381b078c52c2e2e12aca4f5f6d937f0a10892b) - fix(no-conflicting-checks): analyse negative bounds and `z.iso.*()` factories
+- **no-conflicting-checks:** Analyse negative bounds and `z.iso.*()` factories ([#533](https://github.com/marcalexiei/eslint-zod/pull/533) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#517](https://github.com/marcalexiei/eslint-zod/pull/517) [`316715e`](https://github.com/marcalexiei/eslint-zod/commit/316715ed8948249eb2252df7eb5cc5342de96c21) - fix: stop collapsing bounds across a type-changing method or an opaque check
+- Stop collapsing bounds across a type-changing method or an opaque check ([#517](https://github.com/marcalexiei/eslint-zod/pull/517) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#551](https://github.com/marcalexiei/eslint-zod/pull/551) [`59b045e`](https://github.com/marcalexiei/eslint-zod/commit/59b045ec458817f6f6f1789fc1ed9f6bf0e766ad) - fix: withhold the top-level factory fix for a second deprecated format or after a `.check()`
+- Withhold the top-level factory fix for a second deprecated format or after a `.check()` ([#551](https://github.com/marcalexiei/eslint-zod/pull/551) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#510](https://github.com/marcalexiei/eslint-zod/pull/510) [`97169bc`](https://github.com/marcalexiei/eslint-zod/commit/97169bc0c5b8d4f0121fdad13cb9ba11da75ff83) - fix: `resolveZodImport` ignores a re-declared import binding
+- `resolveZodImport` ignores a re-declared import binding ([#510](https://github.com/marcalexiei/eslint-zod/pull/510) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#542](https://github.com/marcalexiei/eslint-zod/pull/542) [`bbdfcf6`](https://github.com/marcalexiei/eslint-zod/commit/bbdfcf6c6f80aac6b353d3a2c6b6763cd9ea0446) - fix(no-any-schema): only suggest renaming the `any` factory itself
+- **no-any-schema:** Only suggest renaming the `any` factory itself ([#542](https://github.com/marcalexiei/eslint-zod/pull/542) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#525](https://github.com/marcalexiei/eslint-zod/pull/525) [`a13491d`](https://github.com/marcalexiei/eslint-zod/commit/a13491d8b901b6a048b6e0f2de27df4cff7edf1b) - fix(require-brand-type-parameter): accept a brand named by a value argument
+- **require-brand-type-parameter:** Accept a brand named by a value argument ([#525](https://github.com/marcalexiei/eslint-zod/pull/525) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#535](https://github.com/marcalexiei/eslint-zod/pull/535) [`b81695b`](https://github.com/marcalexiei/eslint-zod/commit/b81695bda77af47eb723085d00739c7d045c8665) - fix: cover record variants, transform factory keys and `.nonempty()`
+- Cover record variants, transform factory keys and `.nonempty()` ([#535](https://github.com/marcalexiei/eslint-zod/pull/535) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#544](https://github.com/marcalexiei/eslint-zod/pull/544) [`5d0b05c`](https://github.com/marcalexiei/eslint-zod/commit/5d0b05cf27f40eabc73564ed636f9229e81086fb) - fix: stop unwrapping an argument that needs parentheses or has a comment
+- Stop unwrapping an argument that needs parentheses or has a comment ([#544](https://github.com/marcalexiei/eslint-zod/pull/544) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#547](https://github.com/marcalexiei/eslint-zod/pull/547) [`32006a3`](https://github.com/marcalexiei/eslint-zod/commit/32006a3843e533a2a1481f863fd47d84f438fcb0) - fix: stop judging a chain resumed after a property access by the factory before it
+- Stop judging a chain resumed after a property access by the factory before it ([#547](https://github.com/marcalexiei/eslint-zod/pull/547) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#527](https://github.com/marcalexiei/eslint-zod/pull/527) [`0798a2b`](https://github.com/marcalexiei/eslint-zod/commit/0798a2bcc12b7b564558224dd7908b156c2984f4) - fix(no-transform-in-record-key): read the key of the `record()` call itself
+- **no-transform-in-record-key:** Read the key of the `record()` call itself ([#527](https://github.com/marcalexiei/eslint-zod/pull/527) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#520](https://github.com/marcalexiei/eslint-zod/pull/520) [`d353312`](https://github.com/marcalexiei/eslint-zod/commit/d3533124db19064d8718f9efd2b8dfec10248288) - fix: stop hoisting an object modifier over a method that overrides it
+- Stop hoisting an object modifier over a method that overrides it ([#520](https://github.com/marcalexiei/eslint-zod/pull/520) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#538](https://github.com/marcalexiei/eslint-zod/pull/538) [`8ee7aa6`](https://github.com/marcalexiei/eslint-zod/commit/8ee7aa6921952a5ba691feb4ff4321fda71d9091) - fix: keep `tsc -b` output out of the published packages
+- Keep `tsc -b` output out of the published packages ([#538](https://github.com/marcalexiei/eslint-zod/pull/538) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 6.0.1
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#493](https://github.com/marcalexiei/eslint-zod/pull/493) [`43ad93e`](https://github.com/marcalexiei/eslint-zod/commit/43ad93e42d642e9f133d1bb1c81b833693f4516a) - fix(consistent-schema-var-name): keep the suggested name camelCase when `before` ends in a letter, so `user` becomes `zUser` rather than `zuser`.
+- **consistent-schema-var-name:** Keep the suggested name camelCase when `before` ends in a letter, so `user` becomes `zUser` rather than `zuser`. ([#493](https://github.com/marcalexiei/eslint-zod/pull/493) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#492](https://github.com/marcalexiei/eslint-zod/pull/492) [`1a9ab36`](https://github.com/marcalexiei/eslint-zod/commit/1a9ab36f4885a064ac74ee1fc8f132a33c06d251) - fix(consistent-schema-var-name): ignore a parse result whose chain continues after a property access, such as `.parse(input).tags.map(fn)`.
+- **consistent-schema-var-name:** Ignore a parse result whose chain continues after a property access, such as `.parse(input).tags.map(fn)`. ([#492](https://github.com/marcalexiei/eslint-zod/pull/492) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 6.0.0
 
-### Major Changes
+### 💥 Breaking changes
 
-- [#475](https://github.com/marcalexiei/eslint-zod/pull/475) [`c227d7a`](https://github.com/marcalexiei/eslint-zod/commit/c227d7a8e82d9e8357ee20d3a0e7fc5188ca4919) - feat!: publish ESM only and require Node `^20.19 || ^22.12 || >=24`; CommonJS configs still load the package through `require()`, under `.default`.
+- Publish ESM only and require Node `^20.19 || ^22.12 || >=24`; CommonJS configs still load the package through `require()`, under `.default`. ([#475](https://github.com/marcalexiei/eslint-zod/pull/475) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 5.3.0
 
-### Minor Changes
+### ✨ Features
 
-- [#471](https://github.com/marcalexiei/eslint-zod/pull/471) [`acb0e63`](https://github.com/marcalexiei/eslint-zod/commit/acb0e63282d938d8bbdae4d1ace132aaaed71afa) - feat: export `ZOD_TYPE_CHANGING_METHODS`, the chained methods that rebuild a schema around another type
+- Export `ZOD_TYPE_CHANGING_METHODS`, the chained methods that rebuild a schema around another type ([#471](https://github.com/marcalexiei/eslint-zod/pull/471) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 5.2.0
 
-### Minor Changes
+### 🐛 Fixes
 
-- [#467](https://github.com/marcalexiei/eslint-zod/pull/467) [`56c6ee4`](https://github.com/marcalexiei/eslint-zod/commit/56c6ee40461d10f67dbbed70fc2fab3aff253cc0) - fix: stop `consistent-schema-var-name` and `no-dynamic-schema-value` reporting top-level helpers such as `z.toJSONSchema()` and `z.prettifyError()`
+- Stop `consistent-schema-var-name` and `no-dynamic-schema-value` reporting top-level helpers such as `z.toJSONSchema()` and `z.prettifyError()` ([#467](https://github.com/marcalexiei/eslint-zod/pull/467) by [@marcalexiei](https://github.com/marcalexiei))
 
-- [#466](https://github.com/marcalexiei/eslint-zod/pull/466) [`a034823`](https://github.com/marcalexiei/eslint-zod/commit/a034823741eb5a5422e67c726574c276fa925da6) - fix(no-function-scoped-schema): stop reporting top-level helpers that consume a schema, such as `z.toJSONSchema()` and `z.prettifyError()`
+- **no-function-scoped-schema:** Stop reporting top-level helpers that consume a schema, such as `z.toJSONSchema()` and `z.prettifyError()` ([#466](https://github.com/marcalexiei/eslint-zod/pull/466) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 5.1.0
 
-### Minor Changes
+### ✨ Features
 
-- [#463](https://github.com/marcalexiei/eslint-zod/pull/463) [`e10c9a7`](https://github.com/marcalexiei/eslint-zod/commit/e10c9a76a50e07334d851205a8ce7e2032a7ec33) - feat(no-conflicting-checks): report content and pattern checks another one already implies
+- **no-conflicting-checks:** Report content and pattern checks another one already implies ([#463](https://github.com/marcalexiei/eslint-zod/pull/463) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 5.0.1
 
-### Patch Changes
+### ♻️ Refactors
 
-- [#443](https://github.com/marcalexiei/eslint-zod/pull/443) [`703ed5e`](https://github.com/marcalexiei/eslint-zod/commit/703ed5e0442ef017080b3987b00253eafc7d8685) - refactor: share the numeric sub-type name lists between the base-type and immutability tables
+- Share the numeric sub-type name lists between the base-type and immutability tables ([#443](https://github.com/marcalexiei/eslint-zod/pull/443) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 5.0.0
 
-### Major Changes
+### 💥 Breaking changes
 
-- [#439](https://github.com/marcalexiei/eslint-zod/pull/439) [`62608ad`](https://github.com/marcalexiei/eslint-zod/commit/62608ad20e6ac8084702af171c4cab34ab1672f4) - feat!: `createTracker` takes a required `kind` and records only value, type, or both kinds of import
+- `createTracker` takes a required `kind` and records only value, type, or both kinds of import ([#439](https://github.com/marcalexiei/eslint-zod/pull/439) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Minor Changes
+### ✨ Features
 
-- [#433](https://github.com/marcalexiei/eslint-zod/pull/433) [`3124361`](https://github.com/marcalexiei/eslint-zod/commit/3124361d363d4f1ac95985c5b4f1840311a22d66) - feat: add `no-dynamic-schema-value` rule
+- Add `no-dynamic-schema-value` rule ([#433](https://github.com/marcalexiei/eslint-zod/pull/433) by [@noahbald](https://github.com/noahbald))
 
   Flags a non-static argument anywhere in schema expression:
 
@@ -283,9 +285,9 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
 
   Opt-in, not part of `recommended` config.
 
-- [#435](https://github.com/marcalexiei/eslint-zod/pull/435) [`12eca40`](https://github.com/marcalexiei/eslint-zod/commit/12eca408edbf6794aa6aca32886e7b7361b201be) - feat: add `prefer-validate` with suggestions for success-only synchronous and asynchronous parsing
+- Add `prefer-validate` with suggestions for success-only synchronous and asynchronous parsing ([#435](https://github.com/marcalexiei/eslint-zod/pull/435) by [@ulrichstark](https://github.com/ulrichstark))
 
-- [#433](https://github.com/marcalexiei/eslint-zod/pull/433) [`3124361`](https://github.com/marcalexiei/eslint-zod/commit/3124361d363d4f1ac95985c5b4f1840311a22d66) - feat: add `no-function-scoped-schema` rule
+- Add `no-function-scoped-schema` rule ([#433](https://github.com/marcalexiei/eslint-zod/pull/433) by [@noahbald](https://github.com/noahbald))
 
   Flags a schema built inside a function body instead of once at module scope.
   When using `import 'zod/compile'` a per-call schema is rebuilt and recompiled on every call.
@@ -294,51 +296,51 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
 
 ## 4.0.0
 
-### Major Changes
+### 💥 Breaking changes
 
-- [#421](https://github.com/marcalexiei/eslint-zod/pull/421) [`940c4fd`](https://github.com/marcalexiei/eslint-zod/commit/940c4fdd5316daf654bdcd9d07bea0da86f398d8) - refactor: `buildNoTransformInRecordKeyCreate` now takes the transform names instead of a `findTransformNode` strategy, and the report points at the offending method or check rather than the whole key schema.
+- `buildNoTransformInRecordKeyCreate` now takes the transform names instead of a `findTransformNode` strategy, and the report points at the offending method or check rather than the whole key schema. ([#421](https://github.com/marcalexiei/eslint-zod/pull/421) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 3.3.0
 
-### Minor Changes
+### ✨ Features
 
-- [#417](https://github.com/marcalexiei/eslint-zod/pull/417) [`f9c7171`](https://github.com/marcalexiei/eslint-zod/commit/f9c7171b0ff1d727ac64b621b181cc369f738c02) - feat: recognize `z.creditCard()`, the string format added in zod 4.5
+- Recognize `z.creditCard()`, the string format added in zod 4.5 ([#417](https://github.com/marcalexiei/eslint-zod/pull/417) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#417](https://github.com/marcalexiei/eslint-zod/pull/417) [`f9c7171`](https://github.com/marcalexiei/eslint-zod/commit/f9c7171b0ff1d727ac64b621b181cc369f738c02) - fix(consistent-schema-var-name): stop reporting `z.validate()` and `z.validateAsync()` results, which are booleans rather than schemas
+- **consistent-schema-var-name:** Stop reporting `z.validate()` and `z.validateAsync()` results, which are booleans rather than schemas ([#417](https://github.com/marcalexiei/eslint-zod/pull/417) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 3.2.0
 
-### Minor Changes
+### ✨ Features
 
-- [#413](https://github.com/marcalexiei/eslint-zod/pull/413) [`3084477`](https://github.com/marcalexiei/eslint-zod/commit/30844770e85f0e2c03e851363a2c34576fd18728) - feat: add the `prefer-top-level-factory` rule pattern
+- Add the `prefer-top-level-factory` rule pattern ([#413](https://github.com/marcalexiei/eslint-zod/pull/413) by [@marcalexiei](https://github.com/marcalexiei))
 
   `buildPreferTopLevelFactoryCreate(options)` rewrites a deprecated method chained on a factory into the top-level factory that replaces it (`z.string().uuid()` → `z.uuid()`), keeping the methods in between.
 
 ## 3.1.0
 
-### Minor Changes
+### ✨ Features
 
-- [#407](https://github.com/marcalexiei/eslint-zod/pull/407) [`6929124`](https://github.com/marcalexiei/eslint-zod/commit/6929124167701b011f021a51d6e6d0cac3601c06) - feat: add the `collapse-equal-bounds` rule pattern
+- Add the `collapse-equal-bounds` rule pattern ([#407](https://github.com/marcalexiei/eslint-zod/pull/407) by [@marcalexiei](https://github.com/marcalexiei))
 
   `buildCollapseEqualBoundsCreate(options)` collapses an equal lower/upper bound pair into the exact check of the same domain (`length`, `size`).
 
-- [#403](https://github.com/marcalexiei/eslint-zod/pull/403) [`5dae17b`](https://github.com/marcalexiei/eslint-zod/commit/5dae17b12d64a49f12c9ebc9b1b7ec3f9fef1370) - feat: add `no-native-enum` and `no-promise-schema` rule builders
+- Add `no-native-enum` and `no-promise-schema` rule builders ([#403](https://github.com/marcalexiei/eslint-zod/pull/403) by [@marcalexiei](https://github.com/marcalexiei))
 
   `buildNoNativeEnumCreate(scope)` and `buildNoPromiseSchemaCreate(scope)`, one per `rule-builders/` subpath.
 
-### Patch Changes
+### 🧹 Chores
 
-- [#404](https://github.com/marcalexiei/eslint-zod/pull/404) [`cb7b394`](https://github.com/marcalexiei/eslint-zod/commit/cb7b3948e769dc78ea99669e44f0e3a463bc5c18) - chore: migrate to `changesets` v3
+- Migrate to `changesets` v3 ([#404](https://github.com/marcalexiei/eslint-zod/pull/404) by [@marcalexiei](https://github.com/marcalexiei))
 
   Changelog entries no longer carry a `Thanks @…!` attribution; the pull request and commit links are unchanged.
 
 ## 3.0.0
 
-### Major Changes
+### 💥 Breaking changes
 
-- [#379](https://github.com/marcalexiei/eslint-zod/pull/379) [`dfa974b`](https://github.com/marcalexiei/eslint-zod/commit/dfa974b3bde278fee13f5e0fc2b2f8f7fffc4e50) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat!: replace `createZodSchemaImportTrack(scope)` with `scope.createTracker()`
+- Replace `createZodSchemaImportTrack(scope)` with `scope.createTracker()` ([#379](https://github.com/marcalexiei/eslint-zod/pull/379) by [@marcalexiei](https://github.com/marcalexiei))
 
   Migration: `const { trackZodSchemaImports } = createZodSchemaImportTrack(scope)`
 
@@ -346,14 +348,14 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
 
   The `ZOD_*` vocabulary tables are now `ReadonlyArray<string>` rather than `Array<string>`, and `ZodImportScope` accepts a `ReadonlyArray<string>` of sources.
 
-- [#400](https://github.com/marcalexiei/eslint-zod/pull/400) [`fb49a63`](https://github.com/marcalexiei/eslint-zod/commit/fb49a639c3bee68268861b6c44ea9626c0cac6c6) Thanks [@marcalexiei](https://github.com/marcalexiei)! - fix!: `collectZodChainMethods` returns `[]` instead of a partial chain
+- `collectZodChainMethods` returns `[]` instead of a partial chain ([#400](https://github.com/marcalexiei/eslint-zod/pull/400) by [@marcalexiei](https://github.com/marcalexiei))
 
   When the walk hits a call it cannot name (`z['string']()`), the whole chain is
   dropped rather than truncated, so `chain[0]` is always the factory and `chain[i]`
   always matches `collectZodSchemaConstraints`' `chainIndex`. Rules that index the
   chain must handle the empty case — detection stays permissive.
 
-- [#379](https://github.com/marcalexiei/eslint-zod/pull/379) [`dfa974b`](https://github.com/marcalexiei/eslint-zod/commit/dfa974b3bde278fee13f5e0fc2b2f8f7fffc4e50) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat!: schema detection is reachable only through a tracker
+- Schema detection is reachable only through a tracker ([#379](https://github.com/marcalexiei/eslint-zod/pull/379) by [@marcalexiei](https://github.com/marcalexiei))
 
   `detectZodSchemaRootNode` and `isZodNumberSchemaCallExpression` are no longer
   root exports — their 2nd and 3rd parameters were the tracker's private import
@@ -365,14 +367,14 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
   - `ZodImportScope`, `ZodSchemaMeta`, `ZodSchemaImportTracker` and `ZodChainItem`
     are now exported — all were already referenced by the public API
 
-### Minor Changes
+### ✨ Features
 
-- [#379](https://github.com/marcalexiei/eslint-zod/pull/379) [`dfa974b`](https://github.com/marcalexiei/eslint-zod/commit/dfa974b3bde278fee13f5e0fc2b2f8f7fffc4e50) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `canonicalizeZodConstraintName` and `getZodCheckDescriptor`
+- Add `canonicalizeZodConstraintName` and `getZodCheckDescriptor` ([#379](https://github.com/marcalexiei/eslint-zod/pull/379) by [@marcalexiei](https://github.com/marcalexiei))
 
   One source of truth for what a Zod check is called and what it means, so rules no longer keep private spelling tables.
   Also adds `ZOD_STRING_FORMAT_METHODS`.
 
-- [#379](https://github.com/marcalexiei/eslint-zod/pull/379) [`dfa974b`](https://github.com/marcalexiei/eslint-zod/commit/dfa974b3bde278fee13f5e0fc2b2f8f7fffc4e50) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add rule patterns — `@eslint-zod/utils/rule-patterns/*`
+- Add rule patterns — `@eslint-zod/utils/rule-patterns/*` ([#379](https://github.com/marcalexiei/eslint-zod/pull/379) by [@marcalexiei](https://github.com/marcalexiei))
 
   Recurring rule shapes parameterized by the names they differ in:
 
@@ -380,7 +382,7 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
   - `buildDeprecatedSchemaMethodCreate`
   - `buildPreferDedicatedFactoryCreate`
 
-- [#400](https://github.com/marcalexiei/eslint-zod/pull/400) [`fb49a63`](https://github.com/marcalexiei/eslint-zod/commit/fb49a639c3bee68268861b6c44ea9626c0cac6c6) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `getZodChainedMethodNames(meta)`
+- Add `getZodChainedMethodNames(meta)` ([#400](https://github.com/marcalexiei/eslint-zod/pull/400) by [@marcalexiei](https://github.com/marcalexiei))
 
   The methods chained onto a schema, factory removed — `meta.methods` includes it
   for a namespace schema but not for a named import, so `methods.includes('safe')`
@@ -391,46 +393,46 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
   `optional.foo(nullable(1))`; and makes `ZOD_IMMUTABLE_SCHEMA_TYPES` spread
   `ZOD_STRING_FORMAT_NAMES`, which had drifted (`mac` was missing).
 
-- [#382](https://github.com/marcalexiei/eslint-zod/pull/382) [`4d8edae`](https://github.com/marcalexiei/eslint-zod/commit/4d8edae60e525cd1816f87600d1f825b3146fa35) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `tracker.createSchemaVisitor({ schemaType, onSchema })`
+- Add `tracker.createSchemaVisitor({ schemaType, onSchema })` ([#382](https://github.com/marcalexiei/eslint-zod/pull/382) by [@marcalexiei](https://github.com/marcalexiei))
 
   Builds the `{ ImportDeclaration, CallExpression }` visitor a schema rule returns, with detection and the `schemaType` filter applied.
   Replaces the hand-wired preamble, where omitting `ImportDeclaration` silently disabled detection for the whole file.
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#379](https://github.com/marcalexiei/eslint-zod/pull/379) [`dfa974b`](https://github.com/marcalexiei/eslint-zod/commit/dfa974b3bde278fee13f5e0fc2b2f8f7fffc4e50) Thanks [@marcalexiei](https://github.com/marcalexiei)! - fix: declare `types` conditions in the exports map
+- Declare `types` conditions in the exports map ([#379](https://github.com/marcalexiei/eslint-zod/pull/379) by [@marcalexiei](https://github.com/marcalexiei))
 
   - collapses the per-builder subpath entries into a `rule-builders/*` wildcard
   - adds `"sideEffects": false`.
 
-- [#376](https://github.com/marcalexiei/eslint-zod/pull/376) [`b1f666a`](https://github.com/marcalexiei/eslint-zod/commit/b1f666a0c86b7cfb335d60307aa0b9aa697bb1dd) Thanks [@marcalexiei](https://github.com/marcalexiei)! - fix: `buildNoAnySchemaCreate` crash on an empty schema chain
+- `buildNoAnySchemaCreate` crash on an empty schema chain ([#376](https://github.com/marcalexiei/eslint-zod/pull/376) by [@marcalexiei](https://github.com/marcalexiei))
 
   The builder destructured the first chain item unconditionally, throwing when a computed factory call produced no walkable chain.
 
-- [#376](https://github.com/marcalexiei/eslint-zod/pull/376) [`b1f666a`](https://github.com/marcalexiei/eslint-zod/commit/b1f666a0c86b7cfb335d60307aa0b9aa697bb1dd) Thanks [@marcalexiei](https://github.com/marcalexiei)! - fix: `buildConsistentImportCreate` generating the same namespace alias for every group
+- `buildConsistentImportCreate` generating the same namespace alias for every group ([#376](https://github.com/marcalexiei/eslint-zod/pull/376) by [@marcalexiei](https://github.com/marcalexiei))
 
   The alias counter was only incremented inside the branch that required it to be non-zero, so it never advanced past `z`.
 
 ## 2.5.0
 
-### Minor Changes
+### ✨ Features
 
-- [#374](https://github.com/marcalexiei/eslint-zod/pull/374) [`6bbcdf0`](https://github.com/marcalexiei/eslint-zod/commit/6bbcdf06cb37a151e36af25146297c24897846d0) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `prefer-nullish` rule builder
+- Add `prefer-nullish` rule builder ([#374](https://github.com/marcalexiei/eslint-zod/pull/374) by [@marcalexiei](https://github.com/marcalexiei))
 
   New `@eslint-zod/utils/rule-builders/prefer-nullish` export: `buildPreferNullishCreate(scope)` detects the redundant optional + nullable combination across both API styles — adjacent chained methods (`zod`) and directly nested wrapper calls (`zod/mini`) — and autofixes it to `nullish`.
 
 ## 2.4.0
 
-### Minor Changes
+### ✨ Features
 
-- [#369](https://github.com/marcalexiei/eslint-zod/pull/369) [`0913e38`](https://github.com/marcalexiei/eslint-zod/commit/0913e3886976ed138f6a060cead6297be14e8e8d) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `collectZodSchemaConstraints` tracker helper and `buildZodConstraintsRemoveFix` fixer
+- Add `collectZodSchemaConstraints` tracker helper and `buildZodConstraintsRemoveFix` fixer ([#369](https://github.com/marcalexiei/eslint-zod/pull/369) by [@marcalexiei](https://github.com/marcalexiei))
 
   `collectZodSchemaConstraints(node)` flattens a schema chain into a normalized `ZodSchemaConstraint` list covering both API styles,
   chained methods (`zod`) and `.check(...)` arguments (`zod/mini`) — so shared rule builders navigate a schema's checks through one surface.
 
   `buildZodConstraintsRemoveFix` builds the fixes that remove constraints of either origin, deleting a `.check(...)` call only when every one of its arguments is targeted.
 
-- [#370](https://github.com/marcalexiei/eslint-zod/pull/370) [`5547b24`](https://github.com/marcalexiei/eslint-zod/commit/5547b24ef00a084a8aa943b6c57fd7d0cacbf8d3) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `no-unnecessary-readonly` rule builder
+- Add `no-unnecessary-readonly` rule builder ([#370](https://github.com/marcalexiei/eslint-zod/pull/370) by [@marcalexiei](https://github.com/marcalexiei))
 
   New `@eslint-zod/utils/rule-builders/no-unnecessary-readonly` export:
 
@@ -439,7 +441,7 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
   The package root also gains `buildZodWrapperUnwrapFix` (replace a single-argument wrapper call with its argument) and `ZOD_IMMUTABLE_SCHEMA_TYPES`
   (schema factories whose output is already immutable).
 
-- [#373](https://github.com/marcalexiei/eslint-zod/pull/373) [`dc8e969`](https://github.com/marcalexiei/eslint-zod/commit/dc8e9696f37cf00404bd78b5d38c6268009b9c1b) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `no-conflicting-checks` rule builder and `getZodSchemaBaseType`
+- Add `no-conflicting-checks` rule builder and `getZodSchemaBaseType` ([#373](https://github.com/marcalexiei/eslint-zod/pull/373) by [@marcalexiei](https://github.com/marcalexiei))
 
   New `@eslint-zod/utils/rule-builders/no-conflicting-checks` export:
 
@@ -447,7 +449,7 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
 
   The package root gains `getZodSchemaBaseType` (schema factory name → base type category) and `ZOD_STRING_FORMAT_NAMES` (the top-level string-format factory names).
 
-- [#364](https://github.com/marcalexiei/eslint-zod/pull/364) [`250e526`](https://github.com/marcalexiei/eslint-zod/commit/250e526df7c0870b9f7a98177fc0d9e8e0b78278) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `prefer-tuple-over-array-length` rule builder
+- Add `prefer-tuple-over-array-length` rule builder ([#364](https://github.com/marcalexiei/eslint-zod/pull/364) by [@marcalexiei](https://github.com/marcalexiei))
 
   New `@eslint-zod/utils/rule-builders/prefer-tuple-over-array-length` export.
 
@@ -455,50 +457,50 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
 
 ## 2.3.0
 
-### Minor Changes
+### ✨ Features
 
-- [#342](https://github.com/marcalexiei/eslint-zod/pull/342) [`de44e4c`](https://github.com/marcalexiei/eslint-zod/commit/de44e4cefcc64d8aae394081d777a90d3f4f283d) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `no-coerce-boolean` rule builder
+- Add `no-coerce-boolean` rule builder ([#342](https://github.com/marcalexiei/eslint-zod/pull/342) by [@marcalexiei](https://github.com/marcalexiei))
 
   New `@eslint-zod/utils/rule-builders/no-coerce-boolean` export exposing `buildNoCoerceBooleanCreate(scope)`, which flags `z.coerce.boolean()` and suggests `z.stringbool()`.
 
 ## 2.2.0
 
-### Minor Changes
+### ✨ Features
 
-- [#339](https://github.com/marcalexiei/eslint-zod/pull/339) [`d183319`](https://github.com/marcalexiei/eslint-zod/commit/d1833192088a28d9db1595d6bc90d02c29cb1ba5) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `no-duplicate-schema-methods` rule builder
+- Add `no-duplicate-schema-methods` rule builder ([#339](https://github.com/marcalexiei/eslint-zod/pull/339) by [@marcalexiei](https://github.com/marcalexiei))
 
   Exposes `buildNoDuplicateSchemaMethodsCreate(scope, excludedMethods)` from `@eslint-zod/utils/rule-builders/no-duplicate-schema-methods`.
   The builder reports a method called more than once in a single schema chain, skipping any method name passed in `excludedMethods`.
 
 ## 2.1.2
 
-### Patch Changes
+### 🧹 Chores
 
-- [#327](https://github.com/marcalexiei/eslint-zod/pull/327) [`a10f137`](https://github.com/marcalexiei/eslint-zod/commit/a10f137ffcd03f6e04f6c88e53124836e0375cb6) Thanks [@marcalexiei](https://github.com/marcalexiei)! - chore: use GitHub env for OIDC publishing
+- Use GitHub env for OIDC publishing ([#327](https://github.com/marcalexiei/eslint-zod/pull/327) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 2.1.1
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#325](https://github.com/marcalexiei/eslint-zod/pull/325) [`6faef20`](https://github.com/marcalexiei/eslint-zod/commit/6faef206f23c703bc2a06d8378f04fe660268a07) Thanks [@toto6038](https://github.com/toto6038)! - fix(consistent-schema-var-name): refine prefix/suffix handling
+- **consistent-schema-var-name:** Refine prefix/suffix handling ([#325](https://github.com/marcalexiei/eslint-zod/pull/325) by [@toto6038](https://github.com/toto6038))
 
   accept a bare token matching either affix case-insensitively when only one side is configured, and use the configured affix casing in rename suggestions
 
 ## 2.1.0
 
-### Minor Changes
+### ✨ Features
 
-- [#318](https://github.com/marcalexiei/eslint-zod/pull/318) [`b084557`](https://github.com/marcalexiei/eslint-zod/commit/b08455769d81682e32feae0cc3306e62d5b3c549) Thanks [@nimaebra](https://github.com/nimaebra)! - feat: add `no-throw-in-refine` rule builder
+- Add `no-throw-in-refine` rule builder ([#318](https://github.com/marcalexiei/eslint-zod/pull/318) by [@nimaebra](https://github.com/nimaebra))
 
-- [#323](https://github.com/marcalexiei/eslint-zod/pull/323) [`0544a19`](https://github.com/marcalexiei/eslint-zod/commit/0544a197af5859b8a48615e49ff09bf6bcaaf884) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat(rule-builders): add `no-transform-in-record-key`
+- **rule-builders:** Add `no-transform-in-record-key` ([#323](https://github.com/marcalexiei/eslint-zod/pull/323) by [@marcalexiei](https://github.com/marcalexiei))
 
   The shared list of mutating Zod check names is also now exposed as `ZOD_MUTATING_CHECK_NAMES`.
 
 ## 2.0.0
 
-### Major Changes
+### 💥 Breaking changes
 
-- [#315](https://github.com/marcalexiei/eslint-zod/pull/315) [`a89b181`](https://github.com/marcalexiei/eslint-zod/commit/a89b1815b75ec735abf96dd1f5ebdada1487ee35) Thanks [@nimaebra](https://github.com/nimaebra)! - refactor(utils): introduce per-file rule builder exports
+- **utils:** Introduce per-file rule builder exports ([#315](https://github.com/marcalexiei/eslint-zod/pull/315) by [@nimaebra](https://github.com/nimaebra))
 
   Eleven additional shared rule `create` factories have been extracted from the plugins into `@eslint-zod/utils`, joining the existing `buildPreferEnumOverLiteralUnionCreate`. All rule builders are now exported as individual sub-path exports — one per rule — instead of from the package root.
 
@@ -523,40 +525,38 @@ Its only typescript-eslint dependency is now `@typescript-eslint/types`, which h
 
 ## 1.3.0
 
-### Minor Changes
+### ✨ Features
 
-- [#314](https://github.com/marcalexiei/eslint-zod/pull/314) [`b073f04`](https://github.com/marcalexiei/eslint-zod/commit/b073f0404c06a808aa6f0712020728d97b39a26f) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: add `buildPreferEnumOverLiteralUnionCreate` shared rule factory
+- Add `buildPreferEnumOverLiteralUnionCreate` shared rule factory ([#314](https://github.com/marcalexiei/eslint-zod/pull/314) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 1.2.0
 
-### Minor Changes
+### ✨ Features
 
-- [#293](https://github.com/marcalexiei/eslint-zod/pull/293) [`74117f9`](https://github.com/marcalexiei/eslint-zod/commit/74117f9ad94697911f42f77b958e59b4d2239017) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: adds `zodCoreImportScope`
+- Adds `zodCoreImportScope` ([#293](https://github.com/marcalexiei/eslint-zod/pull/293) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 1.1.0
 
-### Minor Changes
+### ✨ Features
 
-- [#297](https://github.com/marcalexiei/eslint-zod/pull/297) [`66dcfca`](https://github.com/marcalexiei/eslint-zod/commit/66dcfca1aceb8c5dc2d85e4e06147561495491e6) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: remove `detectZodSchemaRootNode` from export
+- Remove `detectZodSchemaRootNode` from export ([#297](https://github.com/marcalexiei/eslint-zod/pull/297) by [@marcalexiei](https://github.com/marcalexiei))
 
   This is technically a breaking change, but since this package is only used by the plugin within this repository, I'm releasing it as a minor version.
 
   If you were relying on the previous behavior, feel free to open an issue and I’ll cut a follow-up release to restore compatibility.
 
-- [#297](https://github.com/marcalexiei/eslint-zod/pull/297) [`66dcfca`](https://github.com/marcalexiei/eslint-zod/commit/66dcfca1aceb8c5dc2d85e4e06147561495491e6) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: `detectZodSchemaRootNode#schemaType` should be the zod public name not the local one
+- `detectZodSchemaRootNode#schemaType` should be the zod public name not the local one ([#297](https://github.com/marcalexiei/eslint-zod/pull/297) by [@marcalexiei](https://github.com/marcalexiei))
 
-### Patch Changes
-
-- [#295](https://github.com/marcalexiei/eslint-zod/pull/295) [`38429ee`](https://github.com/marcalexiei/eslint-zod/commit/38429ee89494bc1605d3248b10e46c8a6ec0a58c) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat(ZodImportScope): simplify types using sources directly
+- **ZodImportScope:** Simplify types using sources directly ([#295](https://github.com/marcalexiei/eslint-zod/pull/295) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 1.0.1
 
-### Patch Changes
+### 🐛 Fixes
 
-- [#286](https://github.com/marcalexiei/eslint-zod/pull/286) [`9cfe2bb`](https://github.com/marcalexiei/eslint-zod/commit/9cfe2bb16ba1a70f12bf81a6bd1ed47e97200889) Thanks [@marcalexiei](https://github.com/marcalexiei)! - fix: `dist` folder is missing in published package
+- `dist` folder is missing in published package ([#286](https://github.com/marcalexiei/eslint-zod/pull/286) by [@marcalexiei](https://github.com/marcalexiei))
 
 ## 1.0.0
 
-### Major Changes
+### 💥 Breaking changes
 
-- [#277](https://github.com/marcalexiei/eslint-zod/pull/277) [`349991f`](https://github.com/marcalexiei/eslint-zod/commit/349991fc60a7909af4830d0aa117d2878f306557) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: initial release
+- Initial release ([#277](https://github.com/marcalexiei/eslint-zod/pull/277) by [@marcalexiei](https://github.com/marcalexiei))
