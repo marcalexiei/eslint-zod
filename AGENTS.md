@@ -332,7 +332,7 @@ This repo uses [Changesets](https://github.com/changesets/changesets) for versio
 
 **One changeset per change, listing every package it touches.** A changeset takes several packages in its front matter, so one user-facing change is one file — a shared rule lands as a single changeset naming `eslint-plugin-zod`, `eslint-plugin-zod-mini` and `@eslint-zod/utils`, not three. Split into separate files only when the same PR carries genuinely unrelated changes, or when one package needs a different bump type from another.
 
-**Summary style:** a conventional-commits title (`feat:`, `fix:`, `refactor:`) plus **at most one short sentence** of context — these become changelog entries, not documentation, so the rule doc carries the detail. One summary is shared by every package in the file, so write it in terms that hold for all of them: name the behavior, not the internal that implements it.
+**Summary style:** a conventional-commits title (`feat:`, `fix:`, `refactor:`, as `pnpm lint:changesets` checks) plus **at most one short sentence** of context — these become changelog entries, not documentation, so the rule doc carries the detail. One summary is shared by every package in the file, so write it in terms that hold for all of them: name the behavior, not the internal that implements it.
 
 ## Adding a new rule
 

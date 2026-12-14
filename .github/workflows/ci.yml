@@ -116,6 +116,9 @@ jobs:
       - name: Format check
         run: pnpm run format:check
 
+      - name: Lint (changesets)
+        run: pnpm run lint:changesets
+
       - name: Lint
         run: pnpm run lint
 
