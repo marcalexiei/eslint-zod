@@ -66,6 +66,8 @@ jobs:
           commit-message: 'chore: release'
           pr-title: 'chore: release'
           pr-base-branch: main
+          # `changeset version`, then sorting the new CHANGELOG entries into sections.
+          version-script: pnpm run release:version
           publish-script: 'pnpm release'
 
   # Its own job, so a comment that fails is a red job to re-run rather than an error swallowed
