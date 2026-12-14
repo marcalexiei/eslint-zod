@@ -1143,7 +1143,7 @@ With oxlint, nothing from ESLint has to be installed.
 
 ### Minor Changes
 
-- [#110](https://github.com/marcalexiei/eslint-zod/pull/110) [`d54bade`](https://github.com/marcalexiei/eslint-zod/commit/d54bade9949834e53c11c50aef31961c2af2d3bf) Thanks [@marcalexiei](https://github.com/marcalexiei)! - This release adds support for Zod named exports.
+- [#110](https://github.com/marcalexiei/eslint-zod/pull/110) [`d54bade`](https://github.com/marcalexiei/eslint-zod/commit/d54bade9949834e53c11c50aef31961c2af2d3bf) Thanks [@marcalexiei](https://github.com/marcalexiei)! - feat: this release adds support for Zod named exports.
   All rules should now work with default, namespace, and named import styles,
   this required a major rewrite.
 
