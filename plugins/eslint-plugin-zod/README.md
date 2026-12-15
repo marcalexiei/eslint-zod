@@ -205,19 +205,15 @@ The same configs work in Oxlint through their `rules` key.
 
 ### `importSources`
 
-By default the rules only read schemas imported from `zod`, `zod/v4` and `zod/v3`.
-`importSources` adds modules that provide Zod under another path, such as a module of your project that re-exports it,
-or a library such as [`@hono/zod-openapi`](https://github.com/honojs/middleware/tree/main/packages/zod-openapi).
+By default the rules only read imports from `zod`, `zod/v4` and `zod/v3`; `importSources` adds more,
+such as a project module re-exporting Zod or [`@hono/zod-openapi`](https://github.com/honojs/middleware/tree/main/packages/zod-openapi):
 
-Each entry is one of:
+- a module name, for a module that re-exports all of `zod`;
+- `{ source, export }`, for a module that exports the Zod namespace under one name (`'default'` for its default export):
+  only that import is read.
 
-- a module name, for a module that re-exports all of `zod`: its imports are read like those of `zod`;
-- `{ source, export }`, for a module that exports the Zod namespace under one name:
-  only `import { <export> }` from it is read, or its default import with `export: 'default'`,
-  and its other exports are left alone.
-
-Entries are compared with the import path as written, so use a path alias rather than a relative path.
-An entry naming a built-in source, or one already listed, is an error.
+Entries match the import path as written, so use a path alias rather than a relative path.
+A built-in or repeated entry is an error.
 
 ```ts
 // eslint.config.js
@@ -230,8 +226,7 @@ export default defineConfig(eslint.configs.recommended, eslintPluginZod.configs.
 });
 ```
 
-In Oxlint, set the same value under the config's top-level `settings` key.
-Oxlint does not accept `settings` inside `overrides`, so the sources apply to every file.
+In Oxlint, set it under the top-level `settings`, which `overrides` cannot hold, so it applies to every file.
 
 `consistent-import` leaves configured sources alone, since its fixes could break them.
 `consistent-import-source` never reports one; list it in the rule's `sources` option to require it.

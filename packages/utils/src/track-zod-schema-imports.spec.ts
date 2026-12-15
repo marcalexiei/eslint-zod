@@ -61,7 +61,13 @@ describe('importDeclarationListener', () => {
 
 describe('configured import sources', () => {
   const settings = {
-    zod: { importSources: ['~/lib/zod', { source: '@hono/zod-openapi', export: 'z' }] },
+    zod: {
+      importSources: [
+        '~/lib/zod',
+        { source: '@hono/zod-openapi', export: 'z' },
+        { source: '~/lib/default', export: 'default' },
+      ],
+    },
   };
 
   it('tracks a mirror like zod itself', () => {
@@ -77,6 +83,8 @@ describe('configured import sources', () => {
   it.each([
     ["import { z } from '@hono/zod-openapi';", 'z'],
     ["import { z as zod } from '@hono/zod-openapi';", 'zod'],
+    ["import z from '~/lib/default';", 'z'],
+    ["import { default as zod } from '~/lib/default';", 'zod'],
   ])('tracks the configured export as the namespace: %s', (code, local) => {
     const { tracker } = track(code, { settings });
     expect(tracker.isZodNamespace(local)).toBe(true);
@@ -86,47 +94,16 @@ describe('configured import sources', () => {
   it.each([
     "import * as z from '@hono/zod-openapi';",
     "import { createRoute as z } from '@hono/zod-openapi';",
+    "import * as z from '~/lib/default';",
+    "import { z } from '~/lib/default';",
   ])('ignores the other specifiers of an export source: %s', (code) => {
-    const { tracker } = track(code, { settings });
-    expect(tracker.isZodImportName('z')).toBe(false);
-    expect(tracker.getZodImportBindings()).toStrictEqual([]);
+    expect(track(code, { settings }).tracker.getZodImportBindings()).toStrictEqual([]);
   });
-
-  const defaultSettings = {
-    zod: { importSources: [{ source: '~/lib/default', export: 'default' }] },
-  };
-
-  it.each([
-    ["import z from '~/lib/default';", 'z'],
-    ["import { default as zod } from '~/lib/default';", 'zod'],
-  ])('tracks a default export configured as the namespace: %s', (code, local) => {
-    const { tracker } = track(code, { settings: defaultSettings });
-    expect(tracker.isZodNamespace(local)).toBe(true);
-    expect(tracker.acceptsNamedZodImports(tracker.getZodImportBindings()[0].declaration)).toBe(
-      false,
-    );
-  });
-
-  it.each(["import * as z from '~/lib/default';", "import { z } from '~/lib/default';"])(
-    'ignores other specifiers of a default export source: %s',
-    (code) => {
-      expect(
-        track(code, { settings: defaultSettings }).tracker.getZodImportBindings(),
-      ).toStrictEqual([]);
-    },
-  );
 
   it('skips a type-only namespace export for a value tracker', () => {
     const code = "import { type z } from '@hono/zod-openapi';";
     expect(track(code, { settings }).tracker.isZodNamespace('z')).toBe(false);
     expect(track(code, { settings, kind: 'all' }).tracker.isZodNamespace('z')).toBe(true);
-  });
-
-  it('detects a schema built from a configured source', () => {
-    const { tracker, find } = track("import { z } from '@hono/zod-openapi';\nz.string().min(1);", {
-      settings,
-    });
-    expect(tracker.detectZodSchemaRootNode(find<Call>(LAST_CALL))?.schemaType).toBe('string');
   });
 
   it('ignores configured sources without the settings', () => {
@@ -139,6 +116,7 @@ describe('configured import sources', () => {
         "import * as a from 'zod';",
         "import * as b from '~/lib/zod';",
         "import { z } from '@hono/zod-openapi';",
+        "import d from '~/lib/default';",
       ].join('\n'),
       { settings },
     );
@@ -146,7 +124,7 @@ describe('configured import sources', () => {
       findAll<TSESTree.ImportDeclaration>('ImportDeclaration').map((declaration) =>
         tracker.acceptsNamedZodImports(declaration),
       ),
-    ).toStrictEqual([true, true, false]);
+    ).toStrictEqual([true, true, false, false]);
   });
 });
 

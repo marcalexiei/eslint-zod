@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bindsWholeModule,
   getImportSyntax,
+  getImportedName,
   getUsageReplacement,
   getUsageText,
 } from './import-syntax-helpers.js';
@@ -65,6 +66,21 @@ describe('getImportSyntax', () => {
     ["{ 'z' as z }", null],
   ])('reads %s as %s', (clause, expected) => {
     expect(getImportSyntax(specifier(clause))).toBe(expected);
+  });
+});
+
+describe('getImportedName', () => {
+  it.each([
+    ["import z from 'm';", 'default'],
+    ["import { default as z } from 'm';", 'default'],
+    ["import { z } from 'm';", 'z'],
+    ["import { z as zod } from 'm';", 'z'],
+    ["import { 'z' as zod } from 'm';", 'z'],
+    ["import * as z from 'm';", null],
+  ])('%s gives %s', (code, name) => {
+    const { find } = parseCode(code);
+    const declaration = find<TSESTree.ImportDeclaration>('ImportDeclaration');
+    expect(getImportedName(declaration.specifiers[0])).toBe(name);
   });
 });
 

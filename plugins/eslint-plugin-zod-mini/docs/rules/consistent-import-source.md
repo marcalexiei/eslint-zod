@@ -15,10 +15,9 @@ This rule enforces consistent import sources for Zod Mini across your project.
 The rule only applies to imports within the `zod/mini` scope: `'zod/mini'` and `'zod/v4-mini'`.
 Imports from `zod`, `zod/v4`, or `zod/v3` are out of scope and are never flagged — use [`zod/consistent-import-source`](../../eslint-plugin-zod/docs/rules/consistent-import-source.md) for those.
 
-Sources added through the [`importSources` setting](../../README.md#importsources) are never reported.
-List one in `sources` to require it: imports from the built-in sources are then reported.
-A source configured with an `export` is only suggested for an import of that export.
-A source in `sources` that is neither built in nor configured is a configuration error.
+Sources added through the [`importSources` setting](../../README.md#importsources) are never reported; list one in `sources` to require it.
+One configured with an `export` is suggested only for an import of that export.
+A `sources` entry that is neither built in nor configured is a configuration error.
 
 ---
 

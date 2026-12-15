@@ -11,28 +11,29 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
 
+interface Call {
+  name: string;
+  node: TSESTree.CallExpression;
+}
+
 /**
- * Whether `.meta()` calls can move past other metadata writers without changing the result.
- * Keys they share would change hands, `.describe()` drops an earlier `id`,
- * and zod-to-openapi reads `title` as the description and `id` as the component name.
+ * Whether `.meta()` calls can move past other metadata writers:
+ * a clone drops an earlier `id`, and shared keys change hands.
  */
-function canMovePast(
-  metas: ReadonlyArray<{ node: TSESTree.CallExpression }>,
-  writers: ReadonlyArray<{ name: string; node: TSESTree.CallExpression }>,
-): boolean {
-  const moved = metas.map(({ node }) => getZodMetadataKeys({ name: 'meta', node }));
+function canMovePast(metas: ReadonlyArray<Call>, writers: ReadonlyArray<Call>): boolean {
+  const moved = metas.map((meta) => getZodMetadataKeys(meta));
+  if (moved.some((keys) => keys?.has('id'))) {
+    return false;
+  }
   return writers.every((writer) => {
     const keys = getZodMetadataKeys(writer);
-    return (
-      keys !== null &&
-      moved.every(
-        (meta) =>
-          meta !== null &&
-          !meta.has('id') &&
-          !(writer.name === 'openapi' && meta.has('title') && keys.has('description')) &&
-          [...keys].every((key) => !meta.has(key)),
-      )
-    );
+    if (keys === null) {
+      return false;
+    }
+    // zod-to-openapi reads a `.meta()` `title` as the description.
+    const taken =
+      writer.name === 'openapi' && keys.has('description') ? new Set([...keys, 'title']) : keys;
+    return moved.every((meta) => meta !== null && ![...taken].some((key) => meta.has(key)));
   });
 }
 
@@ -77,7 +78,7 @@ export const preferMetaLast = createZodPluginRule({
         const lastOtherIndex = metaMembers.lastIndexOf(null);
         const misplaced = chain.flatMap((c, index) => {
           const member = metaMembers[index];
-          return member && index < lastOtherIndex ? [{ node: c.node, member }] : [];
+          return member && index < lastOtherIndex ? [{ ...c, member }] : [];
         });
         if (misplaced.length === 0) {
           return;

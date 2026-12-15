@@ -1,26 +1,12 @@
-import type { TSESTree } from '@typescript-eslint/types';
-
 import type { OptionsWithDefaults } from '../create-rule-creator.js';
-import { getImportedName } from '../get-imported-name.js';
+import { getImportedName } from '../import-syntax-helpers.js';
 import type { ReportSuggestionArray, RuleContext, RuleFix, RuleListener } from '../rule-types.js';
-import type { ZodImportScope, ZodImportSourceExport } from '../zod-import-scope.js';
+import type { ZodImportScope } from '../zod-import-scope.js';
 
 type MessageIds = 'sourceNotAllowed' | 'replaceSource';
 
 export interface ConsistentImportSourceOptions {
   sources: Array<string>;
-}
-
-// A source that only exports zod's namespace can take nothing but that export.
-function canSwitchSource(
-  node: TSESTree.ImportDeclaration,
-  sourceExport: ZodImportSourceExport,
-): boolean {
-  return (
-    sourceExport === null ||
-    (node.specifiers.length > 0 &&
-      node.specifiers.every((it) => getImportedName(it) === sourceExport))
-  );
 }
 
 /**
@@ -35,8 +21,8 @@ export function buildConsistentImportSourceCreate(
   options: Readonly<OptionsWithDefaults<[ConsistentImportSourceOptions]>>,
 ) => RuleListener {
   return function create(context, [{ sources }]) {
-    const configured = scope.getConfiguredSources(context.settings);
-    const unknown = sources.find((it) => !scope.sources.includes(it) && !configured.has(it));
+    const known = scope.getSources(context.settings);
+    const unknown = sources.find((it) => !known.has(it));
     if (unknown !== undefined) {
       throw new Error(
         `eslint-plugin-${scope.settingsKey}: "${unknown}" is not a Zod import source.` +
@@ -59,16 +45,22 @@ export function buildConsistentImportSourceCreate(
             sources: sources.map((s) => `"${s}"`).join(', '),
           },
           suggest: sources
-            .filter((it) => canSwitchSource(node, configured.get(it) ?? null))
+            // A source that only exports zod's namespace can take nothing but that export.
+            .filter((it) => {
+              const sourceExport = known.get(it);
+              return (
+                sourceExport === null ||
+                (node.specifiers.length > 0 &&
+                  node.specifiers.every((spec) => getImportedName(spec) === sourceExport))
+              );
+            })
             .map<ReportSuggestionArray<MessageIds>[number]>((it) => ({
               messageId: 'replaceSource',
               data: { valid: it, invalid: sourceValue },
               fix(fixer): RuleFix {
                 return fixer.replaceText(
                   node.source,
-                  // Replacing using the raw value
-                  // to keep quote style consistent with the user code
-                  // A function, so a `$` in a configured source is not read as a replacement pattern.
+                  // The raw value keeps the user's quotes; a function keeps a `$` literal.
                   node.source.raw.replace(sourceValue, () => it),
                 );
               },

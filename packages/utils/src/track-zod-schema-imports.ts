@@ -7,9 +7,9 @@ import { detectZodSchemaRootNode, isZodSchemaOfType } from './detect-zod-schema-
 import type { ZodImports, ZodSchemaMeta } from './detect-zod-schema-root-node.js';
 import { findVariable } from './find-variable.js';
 import { getIdentifierValue, skipTypeAssertions } from './get-binding-initializer.js';
-import { getImportedName } from './get-imported-name.js';
 import { getStaticPropertyName } from './get-static-property-name.js';
 import { getZodChainedMethodNames } from './get-zod-chained-method-names.js';
+import { getImportedName } from './import-syntax-helpers.js';
 import { isZodFactoryChainItem } from './is-zod-factory-chain-item.js';
 import { createZodSchemaResolver } from './resolve-zod-schema.js';
 import type { RuleListener, Settings, SourceCode } from './rule-types.js';
@@ -41,10 +41,7 @@ export interface ZodTrackerOptions {
    * A call-site rule wants `'value'`; see {@link ZodImportKind}.
    */
   kind: ZodImportKind;
-  /**
-   * The rule's `context.settings`, where users add import sources.
-   * Required, because omitting it silently ignores them.
-   */
+  /** The rule's `context.settings`, read for `importSources`. */
   settings: Readonly<Settings>;
   /** Enables the scope-aware `resolveZodImport` / `resolveZodExport` / `resolveZodSchema`. */
   sourceCode?: SourceCode;
@@ -311,7 +308,7 @@ export function trackZodSchemaImports(
   scope: ZodImportScope,
   { kind, settings, sourceCode }: ZodTrackerOptions,
 ): ZodSchemaImportTracker {
-  const configured = scope.getConfiguredSources(settings);
+  const sources = scope.getSources(settings);
   const imports: ZodImports = {
     namespaces: new Set<string>(),
     // localName → original export name
@@ -392,17 +389,12 @@ export function trackZodSchemaImports(
     return kind === 'all' || isTypeOnly === (kind === 'type');
   }
 
-  // The export a source provides zod's namespace under: `null` when it mirrors zod, `undefined` when out of scope.
-  function getSourceExport(source: string): string | null | undefined {
-    return scope.isAllowed(source) ? null : configured.get(source);
-  }
-
   function acceptsNamedZodImports(declaration: TSESTree.ImportDeclaration): boolean {
-    return getSourceExport(declaration.source.value) === null;
+    return sources.get(declaration.source.value) === null;
   }
 
   function importDeclarationListener(node: TSESTree.ImportDeclaration): void {
-    const sourceExport = getSourceExport(node.source.value);
+    const sourceExport = sources.get(node.source.value);
     if (sourceExport === undefined) {
       return;
     }

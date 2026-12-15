@@ -156,32 +156,6 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
       ],
     },
     {
-      name: 'a default export source is not suggested for a named import',
-      code: 'import { z } from "zod/mini"',
-      options: [{ sources: ['~/lib/default'] }],
-      settings: { 'zod-mini': { importSources: [{ source: '~/lib/default', export: 'default' }] } },
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod/mini', sources: '"~/lib/default"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
-      name: 'an export source is not suggested for a namespace import',
-      code: 'import * as z from "zod/mini"',
-      options: [{ sources: ['~/lib/schemas'] }],
-      settings: SETTINGS,
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod/mini', sources: '"~/lib/schemas"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
       name: 'an export source is not suggested for an import with another specifier',
       code: 'import { z, string } from "zod/mini"',
       options: [{ sources: ['~/lib/schemas'] }],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { zodCoreImportScope, zodImportScope, zodMiniImportScope } from './zod-import-scope.js';
+import { zodImportScope, zodMiniImportScope } from './zod-import-scope.js';
 
 describe('zodSources', () => {
   it('contains all expected sources', () => {
@@ -37,25 +37,21 @@ describe('zodMiniSources', () => {
   });
 });
 
-describe('settingsKey', () => {
-  it('is the plugin name after `eslint-plugin-`', () => {
-    expect(zodImportScope.settingsKey).toBe('zod');
-    expect(zodMiniImportScope.settingsKey).toBe('zod-mini');
-    expect(zodCoreImportScope.settingsKey).toBe('zod-core');
-  });
-});
-
-describe('getConfiguredSources', () => {
+describe('getSources', () => {
   it.each([{}, { zod: {} }, { zod: null }, { zod: { importSources: [] } }])(
-    'is empty without entries: %j',
+    'maps only the built-in sources without entries: %j',
     (settings) => {
-      expect(zodImportScope.getConfiguredSources(settings).size).toBe(0);
+      expect([...zodImportScope.getSources(settings)]).toStrictEqual([
+        ['zod', null],
+        ['zod/v4', null],
+        ['zod/v3', null],
+      ]);
     },
   );
 
   it('reads strings as mirrors and objects by their export', () => {
     const settings = {
-      zod: {
+      'zod-mini': {
         importSources: [
           '~/lib/zod',
           { source: '@hono/zod-openapi', export: 'z' },
@@ -63,7 +59,9 @@ describe('getConfiguredSources', () => {
         ],
       },
     };
-    expect([...zodImportScope.getConfiguredSources(settings)]).toStrictEqual([
+    expect([...zodMiniImportScope.getSources(settings)]).toStrictEqual([
+      ['zod/mini', null],
+      ['zod/v4-mini', null],
       ['~/lib/zod', null],
       ['@hono/zod-openapi', 'z'],
       ['#zod', null],
@@ -74,13 +72,13 @@ describe('getConfiguredSources', () => {
     ['zod', 'zod'],
     [{ source: 'zod/v4', export: 'z' }, 'zod/v4'],
   ])('throws on a built-in source: %j', (entry, source) => {
-    expect(() => zodImportScope.getConfiguredSources({ zod: { importSources: [entry] } })).toThrow(
+    expect(() => zodImportScope.getSources({ zod: { importSources: [entry] } })).toThrow(
       `eslint-plugin-zod: \`settings.zod.importSources[0]\` is "${source}", which is built in.`,
     );
   });
 
   it('throws when `importSources` is not an array', () => {
-    expect(() => zodImportScope.getConfiguredSources({ zod: { importSources: 'a' } })).toThrow(
+    expect(() => zodImportScope.getSources({ zod: { importSources: 'a' } })).toThrow(
       'eslint-plugin-zod: `settings.zod.importSources` must be an array.',
     );
   });
@@ -96,13 +94,13 @@ describe('getConfiguredSources', () => {
     [{ source: 'a', exports: 'z' }],
   ])('throws on a malformed entry: %j', (entry) => {
     expect(() =>
-      zodMiniImportScope.getConfiguredSources({ 'zod-mini': { importSources: ['ok', entry] } }),
+      zodMiniImportScope.getSources({ 'zod-mini': { importSources: ['ok', entry] } }),
     ).toThrow('eslint-plugin-zod-mini: `settings.zod-mini.importSources[1]` must be');
   });
 
   it('throws on a repeated source', () => {
     expect(() =>
-      zodImportScope.getConfiguredSources({
+      zodImportScope.getSources({
         zod: { importSources: ['a', { source: 'a', export: 'z' }] },
       }),
     ).toThrow('eslint-plugin-zod: `settings.zod.importSources[1]` repeats "a".');

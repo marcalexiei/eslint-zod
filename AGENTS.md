@@ -75,9 +75,8 @@ Each plugin is scoped to its own import sources via the `ZodImportScope` class i
 
 There is no 'all' scope — rules in `eslint-plugin-zod` never fire on `zod/mini` imports and vice versa. Each rule guards itself with `scope.isAllowed(sourceValue)` at the top of its visitor.
 
-Users add sources per plugin through `settings.<plugin>.importSources` (`zod`, `zod-mini`, `zod-core`), read by `scope.getConfiguredSources(context.settings)`.
-A string entry is a module mirroring zod; `{ source, export }` is a module whose one export is zod's namespace (`@hono/zod-openapi` exports `z`), so only that specifier is tracked;
-`export: 'default'` matches a default import, as `getImportedName` (`src/get-imported-name.ts`) reads it.
+Users add sources per plugin through `settings.<plugin>.importSources` (`zod`, `zod-mini`, `zod-core`), read by `scope.getSources(context.settings)`, which also maps the scope's own sources.
+A `{ source, export }` entry is a module whose one export is zod's namespace (`@hono/zod-openapi` exports `z`), so only that specifier is tracked.
 `createTracker` therefore requires `settings: context.settings`: omitting it would silently ignore them.
 `scope.isAllowed` still means the built-in sources only, which is all `consistent-import` acts on,
 and a fixer that adds a named import must check the tracker's `acceptsNamedZodImports(declaration)` first.
@@ -146,8 +145,7 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
   With a `sourceCode` it also reads the calls behind a local binding; `chainIndex` still indexes `node`'s own chain
 - `isZodMetadataWritingMethod(name)` — whether a method writes metadata: `.describe()`, `.meta()`, `.register()`, and `.openapi()`.
   `@hono/zod-openapi` and `zod-to-openapi` add `.openapi()` to Zod's prototype, so it is the one non-Zod name the rules know.
-  A fixer that moves `.meta()` past one of the others must check with `getZodMetadataKeys(call)` that they write different keys;
-  `prefer-meta-last` also withholds on `id`, and on a `title` that zod-to-openapi would read as an `.openapi()` description
+  A fixer that moves `.meta()` past one of the others must check with `getZodMetadataKeys(call)` that they write different keys
 - `hasParenthesizedReceiver(member)` — whether a member's object is parenthesized (`(z.string()).min(1)`). A fixer that cuts at `member.object.range[1]` must check it and withhold the fix, or it leaves the closing parenthesis behind; both helpers above already do
 - `buildZodConstraintsRemoveFix` — removes a set of `ZodSchemaConstraint`s from a chain, whatever their origin: chained constraints are removed as methods; check-argument constraints remove the whole containing `.check(...)`, but only when every argument of that call is targeted (never orphans an unrelated check). Returns `null` when removal is unsafe, so callers report without fixing.
 - `buildZodWrapperUnwrapFix` — replaces a single-argument wrapper call with its argument (e.g. `z.readonly(z.string())` → `z.string()`), preserving any chain on the wrapper; returns `null` when the call doesn't have exactly one non-spread argument, when that argument is not an identifier, member or call and the wrapper is not itself an argument (it could need parentheses), or when a comment would be dropped.
