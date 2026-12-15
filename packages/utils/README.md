@@ -35,7 +35,8 @@ Every export carries JSDoc with usage notes — refer to the linked source files
 Only what the plugins import; every other helper is internal to this package.
 
 - `createPluginMeta(packageJSONURL)` — a plugin's `name`, `version`, `getRuleURL` and `createRule`, read from its `package.json`; rule docs are expected at `docs/rules/<rule-name>.md` under `repository.directory`; type `RuleCreator`
-- `zodImportScope`, `zodMiniImportScope`, `zodCoreImportScope` — each plugin's import scope; `scope.createTracker({ kind, sourceCode? })` gives a rule its per-file tracker (type `ZodSchemaImportTracker`), whose members are documented in its source
+- `zodImportScope`, `zodMiniImportScope`, `zodCoreImportScope` — each plugin's import scope; `scope.createTracker({ kind, settings, sourceCode? })` gives a rule its per-file tracker (type `ZodSchemaImportTracker`), whose members are documented in its source.
+  `scope.getConfiguredSources(settings)` reads the sources users add under `settings[scope.settingsKey].importSources`
 - type `ZodSchemaMeta` — what schema detection returns
 - `getZodSchemaBaseType(schemaType)` — map a schema factory name to its base type category, `null` for factories rules should not reason about
 - `getZodSchemaFactoryName(meta)` — the factory a detected chain builds its schema with: `meta.schemaType`, except that `coerce.<name>()` gives `<name>`

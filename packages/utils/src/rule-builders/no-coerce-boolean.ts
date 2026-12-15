@@ -12,6 +12,7 @@ export function buildNoCoerceBooleanCreate(
   return function create(context) {
     const { createSchemaVisitor, getZodChainFactory } = scope.createTracker({
       kind: 'value',
+      settings: context.settings,
     });
 
     return createSchemaVisitor({

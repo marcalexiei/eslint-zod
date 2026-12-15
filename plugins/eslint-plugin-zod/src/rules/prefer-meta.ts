@@ -21,6 +21,7 @@ export const preferMeta = createZodPluginRule({
   create(context) {
     const { createSchemaVisitor, collectZodChainMethods } = zodImportScope.createTracker({
       kind: 'value',
+      settings: context.settings,
     });
 
     return createSchemaVisitor({

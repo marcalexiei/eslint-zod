@@ -75,6 +75,12 @@ Each plugin is scoped to its own import sources via the `ZodImportScope` class i
 
 There is no 'all' scope — rules in `eslint-plugin-zod` never fire on `zod/mini` imports and vice versa. Each rule guards itself with `scope.isAllowed(sourceValue)` at the top of its visitor.
 
+Users add sources per plugin through `settings.<plugin>.importSources` (`zod`, `zod-mini`, `zod-core`), read by `scope.getConfiguredSources(context.settings)`.
+A string entry is a module mirroring zod; `{ source, export }` is a module whose one export is zod's namespace (`@hono/zod-openapi` exports `z`), so only that specifier is tracked.
+`createTracker` therefore requires `settings: context.settings`: omitting it would silently ignore them.
+`scope.isAllowed` still means the built-in sources only, which is all `consistent-import` acts on,
+and a fixer that adds a named import must check the tracker's `acceptsNamedZodImports(declaration)` first.
+
 ### Shared utilities (`@eslint-zod/utils`)
 
 `@eslint-zod/utils` exposes four groups of export paths:

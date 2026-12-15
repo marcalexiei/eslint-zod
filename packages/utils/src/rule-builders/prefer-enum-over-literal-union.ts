@@ -11,7 +11,7 @@ export function buildPreferEnumOverLiteralUnionCreate(
 ): (context: Readonly<RuleContext<'useEnum'>>) => RuleListener {
   return function create(context) {
     const { createSchemaVisitor, detectZodSchemaRootNode, collectZodChainMethods } =
-      scope.createTracker({ kind: 'value' });
+      scope.createTracker({ kind: 'value', settings: context.settings });
 
     /** A bare `z.literal('…')`'s source text: a chained method or a params argument would be lost. */
     function literalText(element: TSESTree.ArrayExpression['elements'][number]): string | null {

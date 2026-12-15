@@ -34,7 +34,11 @@ export function buildNoDynamicSchemaValueCreate(
       collectZodChainMethods,
       isZodFactoryChainItem,
       resolveZodSchema,
-    } = scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
+    } = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+      sourceCode: context.sourceCode,
+    });
 
     /** Identifier definitions being resolved, so `const a = a` cannot recurse forever. */
     const resolving = new Set<TSESTree.Node>();

@@ -32,6 +32,7 @@ export function buildDeprecatedSchemaPropertyCreate<TMessageIds extends string>(
   return function create(context) {
     const { importDeclarationListener, resolveZodSchema } = scope.createTracker({
       kind: 'value',
+      settings: context.settings,
       sourceCode: context.sourceCode,
     });
 

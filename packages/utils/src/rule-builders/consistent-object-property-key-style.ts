@@ -43,6 +43,7 @@ export function buildConsistentObjectPropertyKeyStyleCreate(
   return function create(context, [{ style, allow }]) {
     const { createSchemaVisitor, getZodChainFactory } = scope.createTracker({
       kind: 'value',
+      settings: context.settings,
       sourceCode: context.sourceCode,
     });
     // Each style reports the keys written in the other one.

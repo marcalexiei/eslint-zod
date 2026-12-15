@@ -969,6 +969,46 @@ ruleTester.run(preferValidate.name, preferValidate, {
         z.validate(schema, data);
       `,
     ),
+    {
+      ...suggest(
+        'source configured with an export',
+        dedent`
+          import { z } from '~/lib/schemas';
+          const schema = z.string();
+          schema.safeParse(data).success;
+        `,
+        dedent`
+          import { z } from '~/lib/schemas';
+          const schema = z.string();
+          z.validate(schema, data);
+        `,
+      ),
+      settings: { 'zod-mini': { importSources: [{ source: '~/lib/schemas', export: 'z' }] } },
+    },
+    {
+      ...report(
+        'source configured with an export cannot take a named import',
+        dedent`
+          import { z } from '~/lib/schemas';
+          const schema = z.string();
+          function f(z) { return schema.safeParse(data).success; }
+        `,
+      ),
+      settings: { 'zod-mini': { importSources: [{ source: '~/lib/schemas', export: 'z' }] } },
+    },
+    suggest(
+      'shadowed namespace takes a named import',
+      dedent`
+        import { z } from 'zod/mini';
+        const schema = z.string();
+        function f(z) { return schema.safeParse(data).success; }
+      `,
+      dedent`
+        import { z, validate } from 'zod/mini';
+        const schema = z.string();
+        function f(z) { return validate(schema, data); }
+      `,
+    ),
     suggest(
       'shadowed validation import',
       dedent`

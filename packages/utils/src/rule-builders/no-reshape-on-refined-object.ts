@@ -197,7 +197,7 @@ export function buildNoReshapeOnRefinedObjectCreate(
       resolveZodExport,
       getNamedImportLocal,
       getZodImportBindings,
-    } = scope.createTracker({ kind: 'value', sourceCode });
+    } = scope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
 
     /** Functions being evaluated, so recursion stops. */
     const active = new Set<TSESTree.Node>();

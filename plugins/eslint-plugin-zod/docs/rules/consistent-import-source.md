@@ -16,6 +16,11 @@ It helps maintain uniformity in how Zod is imported, especially when dealing wit
 The rule only applies to imports within the `zod` scope: `'zod'`, `'zod/v4'`, and `'zod/v3'`.
 Imports from `zod/mini` or `zod/v4-mini` are out of scope and are never flagged — use [`zod-mini/consistent-import-source`](../../eslint-plugin-zod-mini/docs/rules/consistent-import-source.md) for those.
 
+Sources added through the [`importSources` setting](../../README.md#importsources) are never reported.
+List one in `sources` to require it: imports from the built-in sources are then reported.
+A source configured with an `export` is only suggested for an import of that export.
+A source in `sources` that is neither built in nor configured is a configuration error.
+
 ---
 
 This rule is part of the `stylistic` config only, since equivalent behavior can be enforced by other, more specialized rules.
@@ -41,9 +46,9 @@ Maintaining consistent import sources for Zod is important because:
 
 <!-- begin auto-generated rule options list -->
 
-| Name      | Description                             | Type     |
-| :-------- | :-------------------------------------- | :------- |
-| `sources` | An array of allowed Zod import sources. | String[] |
+| Name      | Description                                                                | Type     |
+| :-------- | :------------------------------------------------------------------------- | :------- |
+| `sources` | Allowed Zod import sources: built-in ones, or ones configured in settings. | String[] |
 
 <!-- end auto-generated rule options list -->
 
@@ -121,6 +126,23 @@ This will only allow imports from 'zod/v4'.
 ```
 
 This will allow imports from both `'zod'` and `'zod/v4'`.
+
+### Requiring a Configured Source
+
+```json
+{
+  "settings": {
+    "zod": {
+      "importSources": [{ "source": "@hono/zod-openapi", "export": "z" }]
+    }
+  },
+  "rules": {
+    "zod/consistent-import-source": ["error", { "sources": ["@hono/zod-openapi"] }]
+  }
+}
+```
+
+This reports every import from `'zod'`, `'zod/v4'` and `'zod/v3'`, so Zod is imported through `'@hono/zod-openapi'` only.
 
 ## When Not To Use It
 

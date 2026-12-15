@@ -21,7 +21,10 @@ export function buildSchemaErrorPropertyStyleCreate(
   options: Readonly<OptionsWithDefaults<[SchemaErrorPropertyStyleOptions]>>,
 ) => RuleListener {
   return function create(context, [{ selector, example }]) {
-    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+    });
 
     let parsedSelector: ReturnType<typeof esquery.parse>;
 

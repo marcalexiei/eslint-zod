@@ -144,7 +144,7 @@ export function buildCollapseEqualBoundsCreate<TMessageIds extends string>(
       collectZodSchemaConstraints,
       getNamedImportLocal,
       isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value' });
+    } = scope.createTracker({ kind: 'value', settings: context.settings });
 
     return createSchemaVisitor({
       onSchema(node, zodSchemaMeta): void {

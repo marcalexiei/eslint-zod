@@ -15,7 +15,10 @@ export function buildNoPromiseSchemaCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor } = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+    });
 
     return createSchemaVisitor({
       schemaType: 'promise',

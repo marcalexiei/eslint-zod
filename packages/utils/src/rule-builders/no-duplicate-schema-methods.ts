@@ -188,7 +188,7 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
       collectZodSchemaChain,
       collectZodChainConstraints,
       isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value', sourceCode });
+    } = scope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
 
     return createSchemaVisitor({
       localSchemas: true,

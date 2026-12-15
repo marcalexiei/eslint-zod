@@ -14,7 +14,11 @@ export function buildRequireBrandTypeParameterCreate(
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
     const { createSchemaVisitor, collectZodChainMethods, isZodFactoryChainItem } =
-      scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
+      scope.createTracker({
+        kind: 'value',
+        settings: context.settings,
+        sourceCode: context.sourceCode,
+      });
 
     return createSchemaVisitor({
       // The local chain only: a `brand()` behind the binding is reported on the binding.

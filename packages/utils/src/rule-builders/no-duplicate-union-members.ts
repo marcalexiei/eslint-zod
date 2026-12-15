@@ -73,6 +73,7 @@ export function buildNoDuplicateUnionMembersCreate(
     const { sourceCode } = context;
     const { createSchemaVisitor, getZodChainFactory, resolveZodExport } = scope.createTracker({
       kind: 'value',
+      settings: context.settings,
       sourceCode,
     });
 

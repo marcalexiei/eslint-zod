@@ -39,7 +39,10 @@ export function buildNoFunctionScopedSchemaCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, isZodSchemaOfType } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor, isZodSchemaOfType } = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+    });
     // Populated with every reported root,
     // so a schema nested inside another reported schema (`z.object({ a: z.string() })`) is reported once.
     const reportedSchemaCalls = new WeakSet<TSESTree.CallExpression>();

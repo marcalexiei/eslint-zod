@@ -5,7 +5,10 @@ export function buildNoEmptyCustomSchemaCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<'noEmptyCustomSchema'>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+    });
 
     return createSchemaVisitor({
       schemaType: 'custom',

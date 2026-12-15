@@ -63,7 +63,7 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
       getZodImportBindings,
       resolveZodImport,
       resolveZodSchema,
-    } = zodImportScope.createTracker({ kind: 'value', sourceCode });
+    } = zodImportScope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
 
     function getChainRoot(node: TSESTree.Node): TSESTree.Node {
       let root = node;

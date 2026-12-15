@@ -127,11 +127,15 @@ export interface SourceCode {
   text: string;
 }
 
+/** The config's shared `settings`, keyed by plugin. */
+export type Settings = Record<string, unknown>;
+
 export interface RuleContext<
   TMessageIds extends string,
   TOptions extends ReadonlyArray<unknown> = [],
 > {
   readonly options: TOptions;
+  readonly settings: Readonly<Settings>;
   readonly sourceCode: Readonly<SourceCode>;
   report: (descriptor: ReportDescriptor<TMessageIds>) => void;
 }

@@ -112,6 +112,20 @@ ruleTester.run(preferValidate.name, preferValidate, {
         const ok = core.validate(Schema, data);
       `,
     ),
+    {
+      ...suggest(
+        'source configured with an export',
+        dedent`
+          import { core } from '~/lib/schemas';
+          const ok = core.safeParse(Schema, data).success;
+        `,
+        dedent`
+          import { core } from '~/lib/schemas';
+          const ok = core.validate(Schema, data);
+        `,
+      ),
+      settings: { 'zod-core': { importSources: [{ source: '~/lib/schemas', export: 'core' }] } },
+    },
     suggest(
       'success-only destructuring with an alias',
       dedent`

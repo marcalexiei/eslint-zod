@@ -27,6 +27,7 @@ export function buildDeprecatedSchemaMethodCreate<TMessageIds extends string>(
   return function create(context) {
     const { createSchemaVisitor } = scope.createTracker({
       kind: 'value',
+      settings: context.settings,
       sourceCode: context.sourceCode,
     });
 

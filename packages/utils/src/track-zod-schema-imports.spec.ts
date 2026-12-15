@@ -25,7 +25,9 @@ describe('createTracker', () => {
   it('each createTracker() call returns an independent instance', () => {
     const { tracker } = track("import * as z from 'zod';");
     expect(tracker.isZodNamespace('z')).toBe(true);
-    expect(zodImportScope.createTracker({ kind: 'value' }).isZodNamespace('z')).toBe(false);
+    expect(zodImportScope.createTracker({ kind: 'value', settings: {} }).isZodNamespace('z')).toBe(
+      false,
+    );
   });
 });
 
@@ -54,6 +56,73 @@ describe('importDeclarationListener', () => {
     const mini = { scope: zodMiniImportScope };
     expect(track("import * as z from 'zod';", mini).tracker.isZodNamespace('z')).toBe(false);
     expect(track("import * as z from 'zod/mini';", mini).tracker.isZodNamespace('z')).toBe(true);
+  });
+});
+
+describe('configured import sources', () => {
+  const settings = {
+    zod: { importSources: ['~/lib/zod', { source: '@hono/zod-openapi', export: 'z' }] },
+  };
+
+  it('tracks a mirror like zod itself', () => {
+    const { tracker } = track(
+      "import * as z from '~/lib/zod';\nimport { string as s } from '~/lib/zod';",
+      { settings },
+    );
+    expect(tracker.isZodNamespace('z')).toBe(true);
+    expect(tracker.getNamedImportOriginal('s')).toBe('string');
+  });
+
+  it.each([
+    ["import { z } from '@hono/zod-openapi';", 'z'],
+    ["import { z as zod } from '@hono/zod-openapi';", 'zod'],
+  ])('tracks the configured export as the namespace: %s', (code, local) => {
+    const { tracker } = track(code, { settings });
+    expect(tracker.isZodNamespace(local)).toBe(true);
+    expect(tracker.getZodImportBindings().map((binding) => binding.name)).toStrictEqual(['*']);
+  });
+
+  it.each([
+    "import * as z from '@hono/zod-openapi';",
+    "import z from '@hono/zod-openapi';",
+    "import { string as z } from '@hono/zod-openapi';",
+  ])('ignores the other specifiers of an export source: %s', (code) => {
+    const { tracker } = track(code, { settings });
+    expect(tracker.isZodImportName('z')).toBe(false);
+    expect(tracker.getZodImportBindings()).toStrictEqual([]);
+  });
+
+  it('skips a type-only namespace export for a value tracker', () => {
+    const code = "import { type z } from '@hono/zod-openapi';";
+    expect(track(code, { settings }).tracker.isZodNamespace('z')).toBe(false);
+    expect(track(code, { settings, kind: 'all' }).tracker.isZodNamespace('z')).toBe(true);
+  });
+
+  it('detects a schema built from a configured source', () => {
+    const { tracker, find } = track("import { z } from '@hono/zod-openapi';\nz.string().min(1);", {
+      settings,
+    });
+    expect(tracker.detectZodSchemaRootNode(find<Call>(LAST_CALL))?.schemaType).toBe('string');
+  });
+
+  it('ignores configured sources without the settings', () => {
+    expect(track("import { z } from '@hono/zod-openapi';").tracker.isZodNamespace('z')).toBe(false);
+  });
+
+  it('tells which declarations accept a named zod export', () => {
+    const { tracker, findAll } = track(
+      [
+        "import * as a from 'zod';",
+        "import * as b from '~/lib/zod';",
+        "import { z } from '@hono/zod-openapi';",
+      ].join('\n'),
+      { settings },
+    );
+    expect(
+      findAll<TSESTree.ImportDeclaration>('ImportDeclaration').map((declaration) =>
+        tracker.acceptsNamedZodImports(declaration),
+      ),
+    ).toStrictEqual([true, true, false]);
   });
 });
 
@@ -170,7 +239,7 @@ describe('createSchemaVisitor', () => {
   ): Array<string> {
     const { findAll } = parseCode(code);
     const seen: Array<string> = [];
-    const visitor = scope.createTracker({ kind: 'value' }).createSchemaVisitor({
+    const visitor = scope.createTracker({ kind: 'value', settings: {} }).createSchemaVisitor({
       schemaType,
       onSchema: (_node, meta) => {
         seen.push(meta.schemaType);
@@ -188,7 +257,7 @@ describe('createSchemaVisitor', () => {
   const CODE = "import * as z from 'zod'; z.string(); z.boolean(); z.number(); lodash.map();";
 
   it('throws for localSchemas when the tracker was built without a sourceCode', () => {
-    const tracker = zodImportScope.createTracker({ kind: 'value' });
+    const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
     expect(() => tracker.createSchemaVisitor({ localSchemas: true, onSchema: () => {} })).toThrow(
       /sourceCode/,
     );
@@ -262,7 +331,7 @@ describe('createTracker kind', () => {
 describe('resolveZodImport', () => {
   it('throws when the tracker was built without a sourceCode', () => {
     const { find } = parseCode('z;');
-    const tracker = zodImportScope.createTracker({ kind: 'value' });
+    const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
     expect(() => tracker.resolveZodImport(find('Identifier'))).toThrow(/sourceCode/);
   });
 
@@ -297,7 +366,7 @@ describe('resolveZodSchema', () => {
 
   it('throws when the tracker was built without a sourceCode', () => {
     const { find } = parseCode('z.string();');
-    const tracker = zodImportScope.createTracker({ kind: 'value' });
+    const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
     expect(() => tracker.resolveZodSchema(find(LAST_CALL))).toThrow(/sourceCode/);
   });
 
@@ -369,7 +438,11 @@ describe('resolveZodSchema', () => {
         },
       },
     }) as SourceCode;
-    const tracker = zodImportScope.createTracker({ kind: 'value', sourceCode: counting });
+    const tracker = zodImportScope.createTracker({
+      kind: 'value',
+      settings: {},
+      sourceCode: counting,
+    });
     tracker.importDeclarationListener(find('ImportDeclaration'));
     const identifier = find('ExpressionStatement > Identifier');
 
@@ -393,7 +466,7 @@ describe('collectZodSchemaChain', () => {
 
   it('throws when the tracker was built without a sourceCode', () => {
     const { find } = parseCode('z.string();');
-    const tracker = zodImportScope.createTracker({ kind: 'value' });
+    const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
     expect(() => tracker.collectZodSchemaChain(find(LAST_CALL))).toThrow(/sourceCode/);
   });
 

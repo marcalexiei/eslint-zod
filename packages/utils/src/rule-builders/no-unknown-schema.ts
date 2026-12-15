@@ -5,7 +5,10 @@ export function buildNoUnknownSchemaCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<'noZUnknown'>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor } = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+    });
 
     return createSchemaVisitor({
       schemaType: 'unknown',

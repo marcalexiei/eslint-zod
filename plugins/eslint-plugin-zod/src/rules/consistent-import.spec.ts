@@ -54,6 +54,13 @@ ruleTester.run(`${consistentImport.name} namespace`, consistentImport, {
         import type * as z from "zod";
       `,
     },
+    {
+      name: 'configured sources are left alone',
+      code: 'import { z } from "@hono/zod-openapi"; import { string } from "~/lib/zod";',
+      settings: {
+        zod: { importSources: ['~/lib/zod', { source: '@hono/zod-openapi', export: 'z' }] },
+      },
+    },
   ],
 
   invalid: [

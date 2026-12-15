@@ -63,7 +63,7 @@ export const noOptionalAndDefaultTogether = createZodPluginRule<[Options], Messa
       collectZodSchemaChain,
       isZodFactoryChainItem,
       restoresZodMetadata,
-    } = zodImportScope.createTracker({ kind: 'value', sourceCode });
+    } = zodImportScope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
 
     return createSchemaVisitor({
       localSchemas: true,

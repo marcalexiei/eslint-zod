@@ -13,6 +13,7 @@ export function buildNoThrowInRefineCreate(
   return function create(context) {
     const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({
       kind: 'value',
+      settings: context.settings,
       sourceCode: context.sourceCode,
     });
 

@@ -11,7 +11,7 @@ import { getStaticPropertyName } from './get-static-property-name.js';
 import { getZodChainedMethodNames } from './get-zod-chained-method-names.js';
 import { isZodFactoryChainItem } from './is-zod-factory-chain-item.js';
 import { createZodSchemaResolver } from './resolve-zod-schema.js';
-import type { RuleListener, SourceCode } from './rule-types.js';
+import type { RuleListener, Settings, SourceCode } from './rule-types.js';
 import type { ZodImportScope } from './zod-import-scope.js';
 import { restoresZodMetadata } from './zod-metadata.js';
 
@@ -40,6 +40,11 @@ export interface ZodTrackerOptions {
    * A call-site rule wants `'value'`; see {@link ZodImportKind}.
    */
   kind: ZodImportKind;
+  /**
+   * The rule's `context.settings`, where users add import sources.
+   * Required, because omitting it silently ignores them.
+   */
+  settings: Readonly<Settings>;
   /** Enables the scope-aware `resolveZodImport` / `resolveZodExport` / `resolveZodSchema`. */
   sourceCode?: SourceCode;
 }
@@ -267,6 +272,12 @@ export interface ZodSchemaImportTracker {
   getZodImportBindings: () => ReadonlyArray<ZodImportBinding>;
 
   /**
+   * Whether a fixer may add a named zod export to `declaration`.
+   * `false` for a configured source that only provides zod's namespace (`import { z } from '@hono/zod-openapi'`).
+   */
+  acceptsNamedZodImports: (declaration: TSESTree.ImportDeclaration) => boolean;
+
+  /**
    * The zod import an identifier resolves to, honouring lexical scope.
    * A shadowed `z` resolves to `null`, where {@link isZodNamespace} matches any name in the file.
    * Needs a tracker built with a `sourceCode`.
@@ -297,8 +308,9 @@ export interface ZodSchemaImportTracker {
  */
 export function trackZodSchemaImports(
   scope: ZodImportScope,
-  { kind, sourceCode }: ZodTrackerOptions,
+  { kind, settings, sourceCode }: ZodTrackerOptions,
 ): ZodSchemaImportTracker {
+  const configured = scope.getConfiguredSources(settings);
   const imports: ZodImports = {
     namespaces: new Set<string>(),
     // localName → original export name
@@ -379,8 +391,18 @@ export function trackZodSchemaImports(
     return kind === 'all' || isTypeOnly === (kind === 'type');
   }
 
+  // The export a source provides zod's namespace under: `null` when it mirrors zod, `undefined` when out of scope.
+  function getSourceExport(source: string): string | null | undefined {
+    return scope.isAllowed(source) ? null : configured.get(source);
+  }
+
+  function acceptsNamedZodImports(declaration: TSESTree.ImportDeclaration): boolean {
+    return getSourceExport(declaration.source.value) === null;
+  }
+
   function importDeclarationListener(node: TSESTree.ImportDeclaration): void {
-    if (!scope.isAllowed(node.source.value)) {
+    const sourceExport = getSourceExport(node.source.value);
+    if (sourceExport === undefined) {
       return;
     }
     const typeDeclaration = node.importKind === 'type';
@@ -389,6 +411,19 @@ export function trackZodSchemaImports(
     }
 
     for (const spec of node.specifiers) {
+      if (sourceExport !== null) {
+        // Only the namespace export is zod; the module's other exports are its own.
+        if (
+          spec.type === AST_NODE_TYPES.ImportSpecifier &&
+          ('name' in spec.imported ? spec.imported.name : spec.imported.value) === sourceExport &&
+          records(typeDeclaration || spec.importKind === 'type')
+        ) {
+          imports.namespaces.add(spec.local.name);
+          bindings.push({ name: '*', local: spec.local, declaration: node });
+        }
+        continue;
+      }
+
       switch (spec.type) {
         case AST_NODE_TYPES.ImportDefaultSpecifier:
         case AST_NODE_TYPES.ImportNamespaceSpecifier:
@@ -602,6 +637,8 @@ export function trackZodSchemaImports(
     isZodSchemaOfType: (node, schemaType) => isZodSchemaOfType(node, schemaType, imports),
 
     getZodImportBindings: () => bindings,
+
+    acceptsNamedZodImports,
 
     resolveZodImport,
 
