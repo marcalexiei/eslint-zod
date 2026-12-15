@@ -8,6 +8,7 @@ import {
   getRegisteredRuleNames,
   getRuleDocReferences,
   getRuleFileNames,
+  getRuleNamesIgnoringSettings,
 } from '@eslint-zod/tooling/vitest/spec-helpers';
 import { Linter } from 'eslint';
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -40,6 +41,11 @@ describe('plugin export', async () => {
 
   it('every file inside `docs/rules` must match a registered rule', async () => {
     await expect(getDocFileNames(dirname)).resolves.toEqual(ruleFileNames);
+  });
+
+  // `consistent-import` acts on the built-in sources only.
+  it('every rule reads `settings.zod-mini`', () => {
+    expect(getRuleNamesIgnoringSettings(plugin, 'zod-mini')).toEqual(['consistent-import']);
   });
 });
 

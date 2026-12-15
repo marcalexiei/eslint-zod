@@ -77,8 +77,8 @@ describe('getSources', () => {
     );
   });
 
-  it('throws when `importSources` is not an array', () => {
-    expect(() => zodImportScope.getSources({ zod: { importSources: 'a' } })).toThrow(
+  it.each(['a', null])('throws when `importSources` is not an array: %j', (importSources) => {
+    expect(() => zodImportScope.getSources({ zod: { importSources } })).toThrow(
       'eslint-plugin-zod: `settings.zod.importSources` must be an array.',
     );
   });
@@ -95,7 +95,10 @@ describe('getSources', () => {
   ])('throws on a malformed entry: %j', (entry) => {
     expect(() =>
       zodMiniImportScope.getSources({ 'zod-mini': { importSources: ['ok', entry] } }),
-    ).toThrow('eslint-plugin-zod-mini: `settings.zod-mini.importSources[1]` must be');
+    ).toThrow(
+      'eslint-plugin-zod-mini: `settings.zod-mini.importSources[1]` must be a module name' +
+        ' or `{ source, export? }` with string values and no other key.',
+    );
   });
 
   it('throws on a repeated source', () => {

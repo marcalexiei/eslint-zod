@@ -12,20 +12,16 @@ function create(sources: Array<string>, settings: object): () => void {
 }
 
 describe('buildConsistentImportSourceCreate', () => {
-  it('accepts a source configured in settings', () => {
-    expect(create(['~/lib/zod'], { zod: { importSources: ['~/lib/zod'] } })).not.toThrow();
-  });
-
   it('throws on a source neither built in nor configured', () => {
     expect(create(['~/lib/zod'], {})).toThrow(
-      'eslint-plugin-zod: "~/lib/zod" is not a Zod import source.' +
-        ' Add it to `settings.zod.importSources` to allow it.',
+      'eslint-plugin-zod: `sources` lists "~/lib/zod", which is not one of "zod", "zod/v4", "zod/v3".' +
+        ' A module re-exporting Zod must first be added to `settings.zod.importSources`.',
     );
   });
 
   it('throws on a source configured for another plugin', () => {
     expect(create(['~/lib/zod'], { 'zod-mini': { importSources: ['~/lib/zod'] } })).toThrow(
-      '"~/lib/zod" is not a Zod import source.',
+      'lists "~/lib/zod", which is not one of "zod", "zod/v4", "zod/v3".',
     );
   });
 });

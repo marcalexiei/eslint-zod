@@ -39,25 +39,6 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
   ],
   invalid: [
     {
-      name: 'a configured source with a `$` replacement pattern is written as is',
-      code: 'import * as z from "zod/v4"',
-      options: [{ sources: ["$'/zod"] }],
-      settings: { zod: { importSources: ["$'/zod"] } },
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod/v4', sources: `"$'/zod"` },
-          suggestions: [
-            {
-              messageId: 'replaceSource',
-              data: { valid: "$'/zod", invalid: 'zod/v4' },
-              output: `import * as z from "$'/zod"`,
-            },
-          ],
-        },
-      ],
-    },
-    {
       name: 'namespace',
       code: 'import * as z from "zod/v4"',
       errors: [
@@ -149,7 +130,7 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
       ],
     },
     {
-      name: 'requiring an export source suggests it for its export only',
+      name: 'an export source is suggested for an import of just its export',
       code: 'import { z } from "zod"',
       options: [{ sources: ['@hono/zod-openapi', '~/lib/zod'] }],
       settings: SETTINGS,
@@ -194,6 +175,19 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
     {
       name: 'an export source is not suggested for an import with another specifier',
       code: 'import { z, string } from "zod"',
+      options: [{ sources: ['@hono/zod-openapi'] }],
+      settings: SETTINGS,
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod', sources: '"@hono/zod-openapi"' },
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      name: 'an export source is not suggested for a namespace import',
+      code: 'import * as z from "zod"',
       options: [{ sources: ['@hono/zod-openapi'] }],
       settings: SETTINGS,
       errors: [

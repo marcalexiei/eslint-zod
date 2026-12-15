@@ -258,7 +258,7 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
       output: null,
     },
     {
-      name: 'meta() with an id, or before a metadata call that may write one of its keys — reported without a fix',
+      name: 'meta() with an id or unreadable keys, or before a call that may write one of them — reported without a fix',
       code: dedent`
         import * as z from 'zod';
         z.string().meta({ example: 'M' }).openapi({ example: 'O' });
@@ -266,7 +266,7 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
         z.string().meta({ id: 'Name' }).describe('The name');
         z.string().meta({ id: 'Name' }).min(1);
         z.string().meta({ title: 'Role' }).openapi('Role');
-        z.string().meta(extra).openapi({ example: 'O' });
+        z.string().meta(extra).min(1);
       `,
       errors: Array.from({ length: 6 }, () => ({ messageId: 'metaNotLast' as const })),
       output: null,

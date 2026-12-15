@@ -50,7 +50,7 @@ export function isZodMetadataWritingMethod(name: string): boolean {
 
 /**
  * The keys a metadata call writes, read from its inline object arguments.
- * `null` when they cannot be read: `.register()`, no argument, a variable, or a name (`.openapi('User')`).
+ * `null` when they cannot be read: no argument, a registry, a variable, or a name (`.openapi('User')`).
  */
 export function getZodMetadataKeys(
   check: Pick<ZodSchemaConstraint, 'name' | 'node'>,
@@ -58,7 +58,7 @@ export function getZodMetadataKeys(
   if (check.name === 'describe') {
     return new Set(['description']);
   }
-  if (check.name === 'register' || check.node.arguments.length === 0) {
+  if (check.node.arguments.length === 0) {
     return null;
   }
   const keys = new Set<string>();

@@ -996,6 +996,22 @@ ruleTester.run(preferValidate.name, preferValidate, {
       ),
       settings: { 'zod-mini': { importSources: [{ source: '~/lib/schemas', export: 'z' }] } },
     },
+    {
+      ...suggest(
+        'mirror source takes a named import',
+        dedent`
+          import { z } from '~/lib/zod-mini';
+          const schema = z.string();
+          function f(z) { return schema.safeParse(data).success; }
+        `,
+        dedent`
+          import { z, validate } from '~/lib/zod-mini';
+          const schema = z.string();
+          function f(z) { return validate(schema, data); }
+        `,
+      ),
+      settings: { 'zod-mini': { importSources: ['~/lib/zod-mini'] } },
+    },
     suggest(
       'shadowed namespace takes a named import',
       dedent`

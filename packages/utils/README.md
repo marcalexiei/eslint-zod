@@ -55,7 +55,7 @@ Only what the plugins import; every other helper is internal to this package.
 
 The slice of the linter's rule API the helpers read. The types are structural, so ESLint's and typescript-eslint's own objects are assignable to them and no linter has to be installed: the package's only typescript-eslint dependency is `@typescript-eslint/types`, for the AST.
 
-- `RuleContext`, `RuleListener`, `RuleModule`, `RuleMeta` — the rule itself
+- `RuleContext`, `RuleListener`, `RuleModule`, `RuleMeta`, `Settings` — the rule itself and the config's shared settings
 - `JSONSchema4` — the type of `meta.schema`, vendored from typescript-eslint so its `RuleTester` accepts the rule modules
 - `RuleFix`, `RuleFixer`, `ReportDescriptor`, `ReportFixFunction`, `ReportSuggestionArray`, `SuggestionReportDescriptor` — reports and fixes
 - `SourceCode`, `TokenSearchOptions`, `Scope`, `ScopeVariable`, `ScopeDefinition`, `ScopeReference` — source and scope access

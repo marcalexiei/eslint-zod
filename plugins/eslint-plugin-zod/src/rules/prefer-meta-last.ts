@@ -17,12 +17,12 @@ interface Call {
 }
 
 /**
- * Whether `.meta()` calls can move past other metadata writers:
- * a clone drops an earlier `id`, and shared keys change hands.
+ * Whether `.meta()` calls can move past other metadata writers.
+ * A clone drops an earlier `id`, and shared keys change hands, so keys that cannot be read block the move.
  */
 function canMovePast(metas: ReadonlyArray<Call>, writers: ReadonlyArray<Call>): boolean {
   const moved = metas.map((meta) => getZodMetadataKeys(meta));
-  if (moved.some((keys) => keys?.has('id'))) {
+  if (moved.some((keys) => keys === null || keys.has('id'))) {
     return false;
   }
   return writers.every((writer) => {
@@ -33,7 +33,7 @@ function canMovePast(metas: ReadonlyArray<Call>, writers: ReadonlyArray<Call>): 
     // zod-to-openapi reads a `.meta()` `title` as the description.
     const taken =
       writer.name === 'openapi' && keys.has('description') ? new Set([...keys, 'title']) : keys;
-    return moved.every((meta) => meta !== null && ![...taken].some((key) => meta.has(key)));
+    return moved.every((meta) => ![...taken].some((key) => meta?.has(key)));
   });
 }
 

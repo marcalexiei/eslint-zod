@@ -73,9 +73,10 @@ Each plugin is scoped to its own import sources via the `ZodImportScope` class i
 - `zodMiniImportScope` (`eslint-plugin-zod-mini`) — `'zod/mini'`, `'zod/v4-mini'`
 - `zodCoreImportScope` (`eslint-plugin-zod-core`) — `'zod/v4/core'`
 
-There is no 'all' scope — rules in `eslint-plugin-zod` never fire on `zod/mini` imports and vice versa. Each rule guards itself with `scope.isAllowed(sourceValue)` at the top of its visitor.
+There is no 'all' scope — rules in `eslint-plugin-zod` never fire on `zod/mini` imports and vice versa. Rules see only the scope's imports through its tracker.
 
-Users add sources per plugin through `settings.<plugin>.importSources` (`zod`, `zod-mini`, `zod-core`), read by `scope.getSources(context.settings)`, which also maps the scope's own sources.
+Users add sources per plugin through `settings.<plugin>.importSources` (`zod`, `zod-mini`, `zod-core`).
+`scope.getSources(context.settings)` reads them, along with the scope's own sources.
 A `{ source, export }` entry is a module whose one export is zod's namespace (`@hono/zod-openapi` exports `z`), so only that specifier is tracked.
 `createTracker` therefore requires `settings: context.settings`: omitting it would silently ignore them.
 `scope.isAllowed` still means the built-in sources only, which is all `consistent-import` acts on,

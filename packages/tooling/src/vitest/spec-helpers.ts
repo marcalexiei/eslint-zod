@@ -93,3 +93,28 @@ export function getConfigRuleEntries(
     rule: rules[configRuleName.slice(configRuleName.indexOf('/') + 1)],
   }));
 }
+
+/** Returns the sorted names of the rules whose `create` never reads `settings[settingsKey]`. */
+export function getRuleNamesIgnoringSettings(
+  plugin: PluginLike,
+  settingsKey: string,
+): Array<string> {
+  const rules = (plugin.rules ?? {}) as Record<string, { create: (context: object) => unknown }>;
+  return Object.entries(rules)
+    .filter(([, rule]) => {
+      const read = new Set<PropertyKey>();
+      const settings = new Proxy(
+        {},
+        {
+          get(_, key): undefined {
+            read.add(key);
+            return undefined;
+          },
+        },
+      );
+      rule.create({ settings, options: [], sourceCode: {} });
+      return !read.has(settingsKey);
+    })
+    .map(([ruleName]) => ruleName)
+    .sort();
+}

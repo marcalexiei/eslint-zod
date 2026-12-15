@@ -49,7 +49,8 @@ export class ZodImportScope<TSources extends ReadonlyArray<string> = ReadonlyArr
 
   /**
    * Every source the plugin reads, mapped to the export holding zod's namespace, `null` for all of it:
-   * its own, and those `settings[settingsKey].importSources` adds. Throws on a malformed entry, naming it.
+   * its own, and those `settings[settingsKey].importSources` adds.
+   * Throws on a malformed, built-in or repeated entry, naming it.
    */
   getSources(settings: Readonly<Settings>): ReadonlyMap<string, string | null> {
     const path = `settings.${this.settingsKey}.importSources`;

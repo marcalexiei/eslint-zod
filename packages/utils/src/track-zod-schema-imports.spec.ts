@@ -100,7 +100,7 @@ describe('configured import sources', () => {
     expect(track(code, { settings }).tracker.getZodImportBindings()).toStrictEqual([]);
   });
 
-  it('skips a type-only namespace export for a value tracker', () => {
+  it('records a type-only namespace export by tracker kind', () => {
     const code = "import { type z } from '@hono/zod-openapi';";
     expect(track(code, { settings }).tracker.isZodNamespace('z')).toBe(false);
     expect(track(code, { settings, kind: 'all' }).tracker.isZodNamespace('z')).toBe(true);

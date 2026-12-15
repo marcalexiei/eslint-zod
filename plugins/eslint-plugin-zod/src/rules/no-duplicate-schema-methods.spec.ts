@@ -504,8 +504,8 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       name: 'openapi(), added by zod-to-openapi: repeats merge, and describe() after it is still read',
       code: dedent`
         import * as z from 'zod';
-        z.string().openapi({ example: 'a' }).openapi('A');
-        z.string().describe('a').openapi({ example: 'x' }).describe('a');
+        export const Id = z.string().openapi({ example: '42' }).openapi('Id');
+        export const Author = z.string().describe('A name').openapi({ example: 'Ada' }).describe('The author');
       `,
     },
   ],

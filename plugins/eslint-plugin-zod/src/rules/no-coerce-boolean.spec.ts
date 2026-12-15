@@ -10,7 +10,13 @@ const { suggest, report } = createSuggestionCases(noCoerceBoolean, {
 });
 
 const SETTINGS = {
-  zod: { importSources: [{ source: '@hono/zod-openapi', export: 'z' }] },
+  zod: {
+    importSources: [
+      '~/lib/zod',
+      { source: '@hono/zod-openapi', export: 'z' },
+      { source: '~/lib/zod-default', export: 'default' },
+    ],
+  },
 };
 
 const ruleTester = new RuleTester();
@@ -175,6 +181,44 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
         `,
         dedent`
                   import { z } from '@hono/zod-openapi';
+                  z.stringbool();
+                `,
+      ),
+      settings: SETTINGS,
+    },
+    {
+      ...suggest(
+        'mirror source',
+        dedent`
+          import * as z from '~/lib/zod';
+          z.coerce.boolean();
+        `,
+        dedent`
+                  import * as z from '~/lib/zod';
+                  z.stringbool();
+                `,
+      ),
+      settings: SETTINGS,
+    },
+    {
+      ...report(
+        'mirror source, named coerce import (no suggestion)',
+        dedent`
+          import { coerce } from '~/lib/zod';
+          coerce.boolean();
+        `,
+      ),
+      settings: SETTINGS,
+    },
+    {
+      ...suggest(
+        'source configured with a default export',
+        dedent`
+          import z from '~/lib/zod-default';
+          z.coerce.boolean();
+        `,
+        dedent`
+                  import z from '~/lib/zod-default';
                   z.stringbool();
                 `,
       ),

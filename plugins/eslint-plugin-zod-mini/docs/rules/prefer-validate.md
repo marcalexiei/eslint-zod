@@ -70,7 +70,8 @@ Success-only destructuring becomes a boolean variable with the same local name.
 Mini uses standalone `z.validate(schema, data)` and `z.validateAsync(schema, data)` calls.
 Standalone calls retain their style; suggestions reuse an accessible validation import or namespace, or add a collision-free named import to the existing Zod import.
 Suggestions are withheld when the edit would discard comments,
-or would add a named import to a source configured with `export` in the [`importSources` setting](../../README.md#importsources), which provides only Zod's namespace.
+or would add a named import to a source that provides only Zod's namespace
+(configured with `export` in the [`importSources` setting](../../README.md#importsources)).
 
 ## Limitations
 

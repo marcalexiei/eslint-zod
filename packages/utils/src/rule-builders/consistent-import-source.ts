@@ -24,9 +24,10 @@ export function buildConsistentImportSourceCreate(
     const known = scope.getSources(context.settings);
     const unknown = sources.find((it) => !known.has(it));
     if (unknown !== undefined) {
-      throw new Error(
-        `eslint-plugin-${scope.settingsKey}: "${unknown}" is not a Zod import source.` +
-          ` Add it to \`settings.${scope.settingsKey}.importSources\` to allow it.`,
+      const list = [...known.keys()].map((it) => `"${it}"`).join(', ');
+      throw new TypeError(
+        `eslint-plugin-${scope.settingsKey}: \`sources\` lists "${unknown}", which is not one of ${list}.` +
+          ` A module re-exporting Zod must first be added to \`settings.${scope.settingsKey}.importSources\`.`,
       );
     }
 
@@ -58,11 +59,8 @@ export function buildConsistentImportSourceCreate(
               messageId: 'replaceSource',
               data: { valid: it, invalid: sourceValue },
               fix(fixer): RuleFix {
-                return fixer.replaceText(
-                  node.source,
-                  // The raw value keeps the user's quotes; a function keeps a `$` literal.
-                  node.source.raw.replace(sourceValue, () => it),
-                );
+                const quote = node.source.raw.charAt(0);
+                return fixer.replaceText(node.source, `${quote}${it}${quote}`);
               },
             })),
         });
