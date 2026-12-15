@@ -79,13 +79,6 @@ describe('getConfiguredSources', () => {
     );
   });
 
-  it('returns the same map for the same settings object', () => {
-    const settings = { zod: { importSources: ['a'] } };
-    expect(zodImportScope.getConfiguredSources(settings)).toBe(
-      zodImportScope.getConfiguredSources(settings),
-    );
-  });
-
   it('throws when `importSources` is not an array', () => {
     expect(() => zodImportScope.getConfiguredSources({ zod: { importSources: 'a' } })).toThrow(
       'eslint-plugin-zod: `settings.zod.importSources` must be an array.',

@@ -1,5 +1,4 @@
 import { RuleTester } from '@typescript-eslint/rule-tester';
-import { describe, expect, it } from 'vitest';
 
 import { consistentImportSource } from './consistent-import-source.js';
 
@@ -164,34 +163,4 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
       ],
     },
   ],
-});
-
-describe(`${consistentImportSource.name} sources`, () => {
-  const create =
-    (sources: Array<string>, settings: Record<string, unknown>): (() => void) =>
-    () => {
-      consistentImportSource.create({
-        options: [{ sources }],
-        settings,
-        sourceCode: {},
-        report: () => {},
-      } as unknown as Parameters<typeof consistentImportSource.create>[0]);
-    };
-
-  it('accepts a source configured in settings', () => {
-    expect(create(['~/lib/zod-mini'], SETTINGS)).not.toThrow();
-  });
-
-  it('throws on a source neither built in nor configured', () => {
-    expect(create(['~/lib/zod-mini'], {})).toThrow(
-      'eslint-plugin-zod-mini: "~/lib/zod-mini" is not a Zod import source.' +
-        ' Add it to `settings.zod-mini.importSources` to allow it.',
-    );
-  });
-
-  it('throws on a source configured for another plugin', () => {
-    expect(create(['~/lib/zod-mini'], { zod: { importSources: ['~/lib/zod-mini'] } })).toThrow(
-      '"~/lib/zod-mini" is not a Zod import source.',
-    );
-  });
 });

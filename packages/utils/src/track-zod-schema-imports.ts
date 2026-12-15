@@ -412,57 +412,21 @@ export function trackZodSchemaImports(
     }
 
     for (const spec of node.specifiers) {
-      if (sourceExport !== null) {
-        // Only the namespace export is zod; the module's other exports are its own.
-        if (
-          getImportedName(spec) === sourceExport &&
-          records(
-            typeDeclaration ||
-              (spec.type === AST_NODE_TYPES.ImportSpecifier && spec.importKind === 'type'),
-          )
-        ) {
-          imports.namespaces.add(spec.local.name);
-          bindings.push({ name: '*', local: spec.local, declaration: node });
-        }
+      const isImportSpecifier = spec.type === AST_NODE_TYPES.ImportSpecifier;
+      if (!records(typeDeclaration || (isImportSpecifier && spec.importKind === 'type'))) {
         continue;
       }
-
-      switch (spec.type) {
-        case AST_NODE_TYPES.ImportDefaultSpecifier:
-        case AST_NODE_TYPES.ImportNamespaceSpecifier:
-          if (!records(typeDeclaration)) {
-            break;
-          }
-          imports.namespaces.add(spec.local.name);
-          bindings.push({ name: '*', local: spec.local, declaration: node });
-          break;
-
-        case AST_NODE_TYPES.ImportSpecifier: {
-          if (!records(typeDeclaration || spec.importKind === 'type')) {
-            break;
-          }
-
-          // If the user imports `z` via a named import, it acts as a namespace.
-          // Therefore, it must be recorded in the appropriate set.
-          // We check the imported identifier because the user may alias it.
-          const originalName = 'name' in spec.imported ? spec.imported.name : spec.local.name;
-
-          if (originalName === 'z') {
-            imports.namespaces.add(spec.local.name);
-          } else {
-            imports.named.set(spec.local.name, originalName);
-            zodNamedImportsByOriginal.set(originalName, spec.local.name);
-          }
-          bindings.push({
-            name: originalName === 'z' ? '*' : originalName,
-            local: spec.local,
-            declaration: node,
-          });
-
-          break;
-        }
-
-        // no default
+      const name = getImportedName(spec);
+      // A named `z` is the namespace; a configured export source provides only that one export.
+      const isNamespace =
+        sourceExport === null ? !isImportSpecifier || name === 'z' : name === sourceExport;
+      if (isNamespace) {
+        imports.namespaces.add(spec.local.name);
+        bindings.push({ name: '*', local: spec.local, declaration: node });
+      } else if (sourceExport === null && name !== null) {
+        imports.named.set(spec.local.name, name);
+        zodNamedImportsByOriginal.set(name, spec.local.name);
+        bindings.push({ name, local: spec.local, declaration: node });
       }
     }
   }

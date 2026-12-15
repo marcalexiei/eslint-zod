@@ -43,10 +43,15 @@ const METADATA_WRITING_METHODS: ReadonlySet<string> = new Set([
   'openapi',
 ]);
 
+/** Whether a method writes metadata. */
+export function isZodMetadataWritingMethod(name: string): boolean {
+  return METADATA_WRITING_METHODS.has(name);
+}
+
 /** Whether a call may replace the description. */
 export function mayWriteZodDescription(check: Pick<ZodSchemaConstraint, 'name' | 'node'>): boolean {
   if (check.name !== 'meta') {
-    return METADATA_WRITING_METHODS.has(check.name);
+    return isZodMetadataWritingMethod(check.name);
   }
   const argument = check.node.arguments.at(0);
   if (!argument || argument.type === AST_NODE_TYPES.SpreadElement) {

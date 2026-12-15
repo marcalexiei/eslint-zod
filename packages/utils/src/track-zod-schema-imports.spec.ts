@@ -46,9 +46,9 @@ describe('importDeclarationListener', () => {
     expect(tracker.getNamedImportLocal('number')).toBe('zodNumber');
   });
 
-  it('falls back to the local name for a string-literal import name', () => {
+  it('reads a string-literal import name', () => {
     const { tracker } = track("import { 'string' as s } from 'zod';");
-    expect(tracker.getNamedImportOriginal('s')).toBe('s');
+    expect(tracker.getNamedImportOriginal('s')).toBe('string');
   });
 
   it('ignores sources outside the scope', () => {

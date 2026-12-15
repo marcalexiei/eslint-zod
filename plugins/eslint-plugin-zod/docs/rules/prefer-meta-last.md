@@ -63,7 +63,7 @@ Moving `.meta()` past a method that wraps the schema (`.optional()`, `.array()`,
 
 The fix is withheld when `.describe()`, `.register()` or `.openapi()` follows a misplaced `.meta()`:
 moving `.meta()` past them would let it overwrite the metadata they write.
-`.openapi()` comes from `@hono/zod-openapi` or `zod-to-openapi`, imported through the [`importSources` setting](../../README.md#importsources).
+`.openapi()` comes from `@hono/zod-openapi` or `zod-to-openapi`.
 
 ## When Not To Use It
 

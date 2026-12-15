@@ -2,19 +2,12 @@ import {
   ZOD_NON_SCHEMA_PRODUCING_METHODS,
   hasCommentInRange,
   hasParenthesizedReceiver,
+  isZodMetadataWritingMethod,
   zodImportScope,
 } from '@eslint-zod/utils';
-import type { ZodMethodName } from '@eslint-zod/zod-api';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
-
-// `.openapi()` is added by `@hono/zod-openapi` and `zod-to-openapi`.
-const OVERRIDDEN_BY_META: ReadonlySet<string> = new Set([
-  'describe' satisfies ZodMethodName,
-  'register' satisfies ZodMethodName,
-  'openapi',
-]);
 
 export const preferMetaLast = createZodPluginRule({
   name: 'prefer-meta-last',
@@ -72,12 +65,12 @@ export const preferMetaLast = createZodPluginRule({
               return null;
             }
 
-            // Moved past one of these, a `.meta()` would win over the metadata they write.
+            // Moved past another metadata writer, a `.meta()` would win over what it writes.
             const firstMisplaced = metaMembers.findIndex((member) => member !== null);
             if (
               chain
                 .slice(firstMisplaced, lastOtherIndex + 1)
-                .some((c) => OVERRIDDEN_BY_META.has(c.name))
+                .some((c) => c.name !== 'meta' && isZodMetadataWritingMethod(c.name))
             ) {
               return null;
             }

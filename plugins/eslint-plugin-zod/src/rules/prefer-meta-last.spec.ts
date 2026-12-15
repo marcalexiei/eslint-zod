@@ -258,10 +258,9 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
       output: null,
     },
     {
-      name: 'meta() before openapi() from a configured source — reported without a fix',
-      settings: { zod: { importSources: [{ source: '@hono/zod-openapi', export: 'z' }] } },
+      name: 'meta() before openapi(), added by zod-to-openapi — reported without a fix',
       code: dedent`
-        import { z } from '@hono/zod-openapi';
+        import * as z from 'zod';
         z.string().meta({ example: 'M' }).openapi({ example: 'O' });
       `,
       errors: [{ messageId: 'metaNotLast' }],

@@ -1,3 +1,4 @@
+import type { Settings } from './rule-types.js';
 import { trackZodSchemaImports } from './track-zod-schema-imports.js';
 import type { ZodSchemaImportTracker, ZodTrackerOptions } from './track-zod-schema-imports.js';
 
@@ -52,8 +53,6 @@ export class ZodImportScope<TSources extends ReadonlyArray<string> = ReadonlyArr
   /** The list of import source strings recognised by this scope. */
   readonly sources: TSources;
 
-  private readonly configuredCache = new WeakMap<object, ZodConfiguredSources>();
-
   constructor({ settingsKey, sources }: ZodImportScopeOptions<TSources>) {
     this.settingsKey = settingsKey;
     // Copy before freezing:
@@ -71,45 +70,38 @@ export class ZodImportScope<TSources extends ReadonlyArray<string> = ReadonlyArr
    * An entry is a module mirroring zod, or `{ source, export }` for a module whose `export` is zod's namespace.
    * Throws on a malformed entry, naming it.
    */
-  getConfiguredSources(settings: Readonly<Record<string, unknown>>): ZodConfiguredSources {
-    const cached = this.configuredCache.get(settings);
-    if (cached) {
-      return cached;
-    }
-
+  getConfiguredSources(settings: Readonly<Settings>): ZodConfiguredSources {
     const path = `settings.${this.settingsKey}.importSources`;
+    const fail = (where: string, problem: string): TypeError =>
+      new TypeError(`eslint-plugin-${this.settingsKey}: \`${where}\` ${problem}`);
+
     const pluginSettings = settings[this.settingsKey];
     const entries: unknown =
       typeof pluginSettings === 'object' && pluginSettings !== null
         ? (pluginSettings as Record<string, unknown>).importSources
         : undefined;
     if (entries !== undefined && !Array.isArray(entries)) {
-      throw new TypeError(`eslint-plugin-${this.settingsKey}: \`${path}\` must be an array.`);
+      throw fail(path, 'must be an array.');
     }
 
     const configured = new Map<string, ZodImportSourceExport>();
     for (const [index, entry] of (entries ?? []).entries()) {
+      const where = `${path}[${index}]`;
       const parsed = parseSourceSetting(entry);
       if (!parsed) {
-        throw new TypeError(
-          `eslint-plugin-${this.settingsKey}: \`${path}[${index}]\` must be a module name` +
-            ' or `{ source, export? }` with string values and no other key.',
+        throw fail(
+          where,
+          'must be a module name or `{ source, export? }` with string values and no other key.',
         );
       }
       if (this.isAllowed(parsed.source)) {
-        throw new TypeError(
-          `eslint-plugin-${this.settingsKey}: \`${path}[${index}]\` is "${parsed.source}", which is built in.`,
-        );
+        throw fail(where, `is "${parsed.source}", which is built in.`);
       }
       if (configured.has(parsed.source)) {
-        throw new TypeError(
-          `eslint-plugin-${this.settingsKey}: \`${path}[${index}]\` repeats "${parsed.source}".`,
-        );
+        throw fail(where, `repeats "${parsed.source}".`);
       }
       configured.set(parsed.source, parsed.export);
     }
-
-    this.configuredCache.set(settings, configured);
     return configured;
   }
 

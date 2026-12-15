@@ -1,6 +1,8 @@
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
+import { getImportedName } from './get-imported-name.js';
+
 /**
  * Import syntaxes the `consistent-import` builder can enforce; each plugin offers its own subset:
  * - `'namespace'` → `import * as z from 'zod'`
@@ -24,12 +26,8 @@ export function getImportSyntax(specifier: TSESTree.ImportClause): ImportSyntax 
 
 /** Whether a specifier binds the whole module: `* as X`, `X`, `{ z as X }` or `{ default as X }`. */
 export function bindsWholeModule(specifier: TSESTree.ImportClause): boolean {
-  if (specifier.type !== AST_NODE_TYPES.ImportSpecifier) {
-    return true;
-  }
-  const { imported } = specifier;
-  const name = imported.type === AST_NODE_TYPES.Identifier ? imported.name : imported.value;
-  return name === 'z' || name === 'default';
+  const name = getImportedName(specifier);
+  return name === null || name === 'z' || name === 'default';
 }
 
 /**

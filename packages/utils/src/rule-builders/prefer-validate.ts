@@ -296,8 +296,7 @@ export function buildPreferValidateCreate(
       } else {
         const target = validationTarget(declaration, replacement, call);
         if (target.edit) {
-          // A source configured with an `export` provides only zod's namespace.
-          unsupported ||= !tracker.acceptsNamedZodImports(declaration);
+          unsupported = !tracker.acceptsNamedZodImports(declaration);
           edits.push(target.edit);
         }
         if (imported) {

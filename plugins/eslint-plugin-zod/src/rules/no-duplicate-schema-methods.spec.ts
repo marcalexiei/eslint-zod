@@ -501,10 +501,9 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
       `,
     },
     {
-      name: 'openapi() from a configured source, which merges metadata and may write a description',
-      settings: { zod: { importSources: [{ source: '@hono/zod-openapi', export: 'z' }] } },
+      name: 'openapi(), added by zod-to-openapi, which merges metadata and may write a description',
       code: dedent`
-        import { z } from '@hono/zod-openapi';
+        import * as z from 'zod';
         z.string().openapi({ example: 'a' }).openapi('A');
         z.string().describe('a').openapi({ description: 'b' }).describe('a');
       `,
