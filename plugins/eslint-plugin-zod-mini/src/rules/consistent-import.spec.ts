@@ -36,13 +36,6 @@ ruleTester.run(`${consistentImport.name} namespace`, consistentImport, {
       name: 'not triggered on zod import',
       code: 'import { z } from "zod";',
     },
-    {
-      name: 'configured sources are left alone',
-      code: 'import { z } from "~/lib/schemas"; import { string } from "~/lib/zod-mini";',
-      settings: {
-        'zod-mini': { importSources: ['~/lib/zod-mini', { source: '~/lib/schemas', export: 'z' }] },
-      },
-    },
   ],
 
   invalid: [

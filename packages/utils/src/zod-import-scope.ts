@@ -12,7 +12,9 @@ function parseSourceSetting(entry: unknown): [string, string | null] | null {
     ...rest
   } = (typeof entry === 'string' ? { source: entry } : Object(entry)) as Record<string, unknown>;
   // An unknown key is likely a typo of `export`, which would turn the entry into a mirror.
-  return isName(source) && (name === undefined || isName(name)) && Object.keys(rest).length === 0
+  return isName(source) &&
+    (name === undefined || (isName(name) && name !== '*')) &&
+    Object.keys(rest).length === 0
     ? [source, name ?? null]
     : null;
 }
@@ -70,7 +72,7 @@ export class ZodImportScope {
       if (!parsed) {
         throw fail(
           where,
-          'must be a module name or `{ source, export }` with string values and no other key.',
+          'must be a module name or `{ source, export }` with non-empty string values and no other key.',
         );
       }
       const [source] = parsed;
@@ -91,7 +93,7 @@ export class ZodImportScope {
    *
    * `kind` is required — `'value'` for a rule resolving calls, `'all'` for a type position.
    * Both wrong answers fail silently.
-   * So is `settings`: without it, configured sources go unseen.
+   * `settings` is required too: without it, configured sources go unseen.
    * Pass `sourceCode` to enable `resolveZodImport` / `resolveZodExport`.
    *
    * @example

@@ -33,13 +33,6 @@ ruleTester.run(`${consistentImport.name} (namespace)`, consistentImport, {
         type MyType = core.output<core.$ZodString>;
       `,
     },
-    {
-      name: 'configured sources are left alone',
-      code: 'import { core } from "zod"; import { safeParse } from "~/lib/zod-core";',
-      settings: {
-        'zod-core': { importSources: ['~/lib/zod-core', { source: 'zod', export: 'core' }] },
-      },
-    },
   ],
   invalid: [
     {

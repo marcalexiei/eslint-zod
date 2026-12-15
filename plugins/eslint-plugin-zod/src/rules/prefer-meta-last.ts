@@ -32,8 +32,7 @@ function canMovePast(metas: ReadonlyArray<Call>, writers: ReadonlyArray<Call>): 
       return false;
     }
     // zod-to-openapi reads a `.meta()` `title` as the description.
-    const taken =
-      writer.name === 'openapi' && keys.has('description') ? new Set([...keys, 'title']) : keys;
+    const taken = writer.name === 'openapi' ? new Set([...keys, 'title']) : keys;
     return moved.every((meta) => ![...taken].some((key) => meta.has(key)));
   });
 }

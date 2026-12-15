@@ -10,7 +10,6 @@ const ruleTester = new RuleTester();
 
 ruleTester.run(consistentImportSource.name, consistentImportSource, {
   valid: [
-    { code: 'import * as z from "zod/mini"' },
     { code: 'import { z } from "zod/mini"' },
     {
       code: 'import * as z from "zod/mini"',

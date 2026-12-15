@@ -30,6 +30,8 @@ export function buildConsistentImportSourceCreate(
           ` A module re-exporting Zod must first be added to \`settings.${scope.settingsKey}.importSources\`.`,
       );
     }
+    // Written between quotes as is, so a quote, backslash or line break would change it.
+    const writable = sources.filter((it) => !/['"\\\n\r\u2028\u2029]/u.test(it));
 
     return {
       ImportDeclaration(node): void {
@@ -45,17 +47,14 @@ export function buildConsistentImportSourceCreate(
             source: sourceValue,
             sources: sources.map((s) => `"${s}"`).join(', '),
           },
-          suggest: sources
+          suggest: writable
             .filter((it) => {
-              // Written between quotes as is, so a quote, backslash or line break would change it.
-              if (/['"\\\n\r\u2028\u2029]/u.test(it)) {
-                return false;
-              }
-              // A source that only exports zod's namespace can take nothing but that export.
+              // A source that only exports zod's namespace takes an import of zod's namespace under that name.
               const sourceExport = known.get(it);
               return (
                 sourceExport === null ||
-                (node.specifiers.length > 0 &&
+                ((sourceExport === 'z' || sourceExport === 'default') &&
+                  node.specifiers.length > 0 &&
                   node.specifiers.every((spec) => getImportedName(spec) === sourceExport))
               );
             })

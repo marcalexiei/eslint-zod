@@ -116,7 +116,7 @@ export function restoresZodMetadata(
     if (
       name === 'apply' ||
       opaqueIndexes.includes(index) ||
-      constraints.some((it) => it.chainIndex === index && METADATA_WRITING_METHODS.has(it.name))
+      constraints.some((it) => it.chainIndex === index && isZodMetadataWritingMethod(it.name))
     ) {
       return true;
     }

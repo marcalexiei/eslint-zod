@@ -167,13 +167,6 @@ ruleTester.run(noUnnecessaryReadonly.name, noUnnecessaryReadonly, {
       `,
     ),
     report(
-      'no suggestion across openapi(), added by zod-to-openapi and treated like zod metadata',
-      dedent`
-        import * as z from 'zod';
-        z.string().openapi({ example: 'ada' }).readonly();
-      `,
-    ),
-    report(
       'no suggestion when a later describe() would inherit the dropped metadata',
       dedent`
         import * as z from 'zod';

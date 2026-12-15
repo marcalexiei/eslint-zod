@@ -212,6 +212,19 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
       ],
     },
     {
+      name: 'an export named like a zod factory is not suggested for that factory',
+      code: 'import { string } from "zod"',
+      options: [{ sources: ['~/lib/zod-string'] }],
+      settings: { zod: { importSources: [{ source: '~/lib/zod-string', export: 'string' }] } },
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod', sources: '"~/lib/zod-string"' },
+          suggestions: [],
+        },
+      ],
+    },
+    {
       name: 'an export source is not suggested for a side-effect import',
       code: 'import "zod"',
       options: [{ sources: ['@hono/zod-openapi'] }],

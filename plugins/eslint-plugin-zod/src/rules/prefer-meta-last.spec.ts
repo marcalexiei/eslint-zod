@@ -258,40 +258,71 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
       output: null,
     },
     {
-      name: 'meta() with an id or unreadable keys, or before a call that may write one of them — reported without a fix',
+      name: 'meta() with an id — reported without a fix',
       code: dedent`
         import * as z from 'zod';
-        z.string().meta({ example: 'ada@example.com' }).openapi({ example: 'grace@example.com' });
-        z.string().meta({ title: 'Name' }).openapi({ description: 'The name' });
         z.string().meta({ id: 'Name' }).describe('The name');
         z.string().meta({ id: 'Name' }).min(1);
-        z.string().meta({ title: 'Role' }).openapi('Role');
-        z.string().meta(extra).min(1);
-        z.string().meta({ example: 'ada@example.com' }).describe('The email').openapi({ example: 'grace@example.com' });
-        z.string().meta({ title: 'Email' }).meta({ example: 'ada@example.com' }).openapi({ example: 'grace@example.com' });
+        z.string().meta({ id: 'Name' }).meta({ title: 'Name' }).min(1);
       `,
-      errors: Array.from({ length: 8 }, (_, index) => ({
+      errors: Array.from({ length: 3 }, (_, index) => ({
         messageId: 'metaNotLast' as const,
         line: index + 2,
       })),
       output: null,
     },
     {
-      name: 'meta() before describe() or openapi(), added by zod-to-openapi, writing other keys',
+      name: 'meta() with keys that cannot be read — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().meta(extra).min(1);
+      `,
+      errors: Array.from({ length: 1 }, (_, index) => ({
+        messageId: 'metaNotLast' as const,
+        line: index + 2,
+      })),
+      output: null,
+    },
+    {
+      name: 'meta() before a call that may write one of its keys — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().meta({ example: 'ada@example.com' }).openapi({ example: 'grace@example.com' });
+        z.string().meta({ description: 'Name' }).openapi({ description: 'The name' });
+        z.string().meta({ title: 'Name' }).openapi({ description: 'The name' });
+        z.string().meta({ title: 'Name' }).openapi({ example: 'John Doe' });
+        z.string().meta({ title: 'Role' }).openapi('Role');
+        z.string().meta({ example: 'ada@example.com' }).describe('The email').openapi({ example: 'grace@example.com' });
+        z.string().meta({ title: 'Email' }).meta({ example: 'ada@example.com' }).openapi({ example: 'grace@example.com' });
+      `,
+      errors: Array.from({ length: 7 }, (_, index) => ({
+        messageId: 'metaNotLast' as const,
+        line: index + 2,
+      })),
+      output: null,
+    },
+    {
+      name: 'meta() past describe() or openapi(), added by zod-to-openapi, writing other keys',
       code: dedent`
         import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
         import * as z from 'zod';
         extendZodWithOpenApi(z);
         z.string().meta({ title: 'Name' }).describe('The name');
         z.string().meta({ description: 'Name' }).openapi({ example: 'John Doe' });
+        z.string().describe('A name').meta({ description: 'The user name', examples: ['ada'] }).min(1);
       `,
-      errors: [{ messageId: 'metaNotLast' }, { messageId: 'metaNotLast' }],
+      errors: [
+        { messageId: 'metaNotLast' },
+        { messageId: 'metaNotLast' },
+        { messageId: 'metaNotLast' },
+      ],
       output: dedent`
         import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
         import * as z from 'zod';
         extendZodWithOpenApi(z);
         z.string().describe('The name').meta({ title: 'Name' });
         z.string().openapi({ example: 'John Doe' }).meta({ description: 'Name' });
+        z.string().describe('A name').min(1).meta({ description: 'The user name', examples: ['ada'] });
       `,
     },
     {

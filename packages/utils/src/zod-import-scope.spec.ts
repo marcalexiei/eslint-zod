@@ -92,12 +92,13 @@ describe('getSources', () => {
     [{ source: '~/lib/schemas', export: '' }],
     [{ source: '~/lib/schemas', export: 1 }],
     [{ source: '~/lib/schemas', exports: 'z' }],
+    [{ source: '~/lib/schemas', export: '*' }],
   ])('throws on a malformed entry: %j', (entry) => {
     expect(() =>
       zodMiniImportScope.getSources({ 'zod-mini': { importSources: ['~/lib/zod-mini', entry] } }),
     ).toThrow(
       'eslint-plugin-zod-mini: `settings.zod-mini.importSources[1]` must be a module name' +
-        ' or `{ source, export }` with string values and no other key.',
+        ' or `{ source, export }` with non-empty string values and no other key.',
     );
   });
 
