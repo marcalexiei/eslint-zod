@@ -94,6 +94,15 @@ ruleTester.run(preferLooseObject.name, preferLooseObject, {
       errors: [{ messageId: 'preferLooseObject' }],
     },
     {
+      name: 'no fix when it would bring back what openapi() wrote, added by zod-to-openapi',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({}).openapi('A').loose();
+      `,
+      output: null,
+      errors: [{ messageId: 'preferLooseObject' }],
+    },
+    {
       name: 'prefer looseObject over object().loose()',
       code: dedent`
         import { z } from 'zod';

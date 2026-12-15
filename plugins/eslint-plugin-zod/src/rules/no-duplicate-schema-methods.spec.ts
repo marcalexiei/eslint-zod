@@ -511,6 +511,14 @@ ruleTester.run(noDuplicateSchemaMethods.name, noDuplicateSchemaMethods, {
   ],
   invalid: [
     {
+      name: 'describe() across openapi() writing other keys, added by zod-to-openapi',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().describe('a').openapi({ example: 'x' }).describe('a');
+      `,
+      errors: [{ messageId: 'noDuplicateSchemaMethod', data: { method: 'describe', binding: '' } }],
+    },
+    {
       name: 'wrapper repeated on a codec',
       code: dedent`
         import * as z from 'zod';

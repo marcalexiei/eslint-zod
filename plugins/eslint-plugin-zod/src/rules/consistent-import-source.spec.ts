@@ -217,5 +217,31 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
         },
       ],
     },
+    {
+      name: 'an export source is not suggested for an import with another specifier',
+      code: 'import { z, string } from "zod"',
+      options: [{ sources: ['@hono/zod-openapi'] }],
+      settings: SETTINGS,
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod', sources: '"@hono/zod-openapi"' },
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      name: 'an export source is not suggested for a side-effect import',
+      code: 'import "zod"',
+      options: [{ sources: ['@hono/zod-openapi'] }],
+      settings: SETTINGS,
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod', sources: '"@hono/zod-openapi"' },
+          suggestions: [],
+        },
+      ],
+    },
   ],
 });

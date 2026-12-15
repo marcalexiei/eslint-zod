@@ -146,7 +146,8 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
   With a `sourceCode` it also reads the calls behind a local binding; `chainIndex` still indexes `node`'s own chain
 - `isZodMetadataWritingMethod(name)` — whether a method writes metadata: `.describe()`, `.meta()`, `.register()`, and `.openapi()`.
   `@hono/zod-openapi` and `zod-to-openapi` add `.openapi()` to Zod's prototype, so it is the one non-Zod name the rules know.
-  A fixer that moves `.meta()` must not move it past one of the others
+  A fixer that moves `.meta()` must not move it past one of the others when `getZodMetadataKeys(call)` says they may share a key.
+  Disjoint keys merge in either order; a name (`.openapi('User')`) registers a component, which `null` keys cover
 - `hasParenthesizedReceiver(member)` — whether a member's object is parenthesized (`(z.string()).min(1)`). A fixer that cuts at `member.object.range[1]` must check it and withhold the fix, or it leaves the closing parenthesis behind; both helpers above already do
 - `buildZodConstraintsRemoveFix` — removes a set of `ZodSchemaConstraint`s from a chain, whatever their origin: chained constraints are removed as methods; check-argument constraints remove the whole containing `.check(...)`, but only when every argument of that call is targeted (never orphans an unrelated check). Returns `null` when removal is unsafe, so callers report without fixing.
 - `buildZodWrapperUnwrapFix` — replaces a single-argument wrapper call with its argument (e.g. `z.readonly(z.string())` → `z.string()`), preserving any chain on the wrapper; returns `null` when the call doesn't have exactly one non-spread argument, when that argument is not an identifier, member or call and the wrapper is not itself an argument (it could need parentheses), or when a comment would be dropped.

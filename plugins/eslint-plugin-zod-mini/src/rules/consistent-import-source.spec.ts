@@ -181,5 +181,31 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
         },
       ],
     },
+    {
+      name: 'an export source is not suggested for an import with another specifier',
+      code: 'import { z, string } from "zod/mini"',
+      options: [{ sources: ['~/lib/schemas'] }],
+      settings: SETTINGS,
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod/mini', sources: '"~/lib/schemas"' },
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      name: 'an export source is not suggested for a side-effect import',
+      code: 'import "zod/mini"',
+      options: [{ sources: ['~/lib/schemas'] }],
+      settings: SETTINGS,
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod/mini', sources: '"~/lib/schemas"' },
+          suggestions: [],
+        },
+      ],
+    },
   ],
 });

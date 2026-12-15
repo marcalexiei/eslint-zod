@@ -48,27 +48,46 @@ export function isZodMetadataWritingMethod(name: string): boolean {
   return METADATA_WRITING_METHODS.has(name);
 }
 
+/**
+ * The keys a metadata call writes, read from its inline object arguments.
+ * `null` when they cannot be read: `.register()`, no argument, a variable, or a name (`.openapi('User')`).
+ */
+export function getZodMetadataKeys(
+  check: Pick<ZodSchemaConstraint, 'name' | 'node'>,
+): ReadonlySet<string> | null {
+  if (check.name === 'describe') {
+    return new Set(['description']);
+  }
+  if (check.name === 'register' || check.node.arguments.length === 0) {
+    return null;
+  }
+  const keys = new Set<string>();
+  for (const argument of check.node.arguments) {
+    // Only an inline object: one held in a variable can gain a key later.
+    const value =
+      argument.type === AST_NODE_TYPES.SpreadElement ? null : skipTypeAssertions(argument);
+    if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
+      return null;
+    }
+    for (const property of value.properties) {
+      const key =
+        property.type === AST_NODE_TYPES.Property ? getStaticPropertyName(property) : null;
+      if (key === null) {
+        return null;
+      }
+      keys.add(key);
+    }
+  }
+  return keys;
+}
+
 /** Whether a call may replace the description. */
 export function mayWriteZodDescription(check: Pick<ZodSchemaConstraint, 'name' | 'node'>): boolean {
-  if (check.name !== 'meta') {
-    return isZodMetadataWritingMethod(check.name);
+  if (!isZodMetadataWritingMethod(check.name)) {
+    return false;
   }
-  const argument = check.node.arguments.at(0);
-  if (!argument || argument.type === AST_NODE_TYPES.SpreadElement) {
-    return true;
-  }
-  // Only an inline object: one held in a variable can gain a `description` later.
-  const value = skipTypeAssertions(argument);
-  return (
-    value.type !== AST_NODE_TYPES.ObjectExpression ||
-    value.properties.some((property) => {
-      if (property.type !== AST_NODE_TYPES.Property) {
-        return true;
-      }
-      const key = getStaticPropertyName(property);
-      return key === null || key === 'description';
-    })
-  );
+  const keys = getZodMetadataKeys(check);
+  return keys === null || keys.has('description');
 }
 
 function endsMetadata(name: string): boolean {

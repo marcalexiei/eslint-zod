@@ -1,5 +1,6 @@
 import {
   ZOD_NON_SCHEMA_PRODUCING_METHODS,
+  getZodMetadataKeys,
   hasCommentInRange,
   hasParenthesizedReceiver,
   isZodMetadataWritingMethod,
@@ -65,12 +66,23 @@ export const preferMetaLast = createZodPluginRule({
               return null;
             }
 
-            // Moved past another metadata writer, a `.meta()` would win over what it writes.
+            // Moved past another metadata writer, a `.meta()` would win over the keys they share.
             const firstMisplaced = metaMembers.findIndex((member) => member !== null);
+            const moved = misplaced.map((it) =>
+              getZodMetadataKeys({ name: 'meta', node: it.node }),
+            );
+            const sharesKeys = (c: (typeof chain)[number]): boolean => {
+              const keys = getZodMetadataKeys(c);
+              return (
+                keys === null || moved.some((m) => m === null || [...keys].some((k) => m.has(k)))
+              );
+            };
             if (
               chain
                 .slice(firstMisplaced, lastOtherIndex + 1)
-                .some((c) => c.name !== 'meta' && isZodMetadataWritingMethod(c.name))
+                .some(
+                  (c) => c.name !== 'meta' && isZodMetadataWritingMethod(c.name) && sharesKeys(c),
+                )
             ) {
               return null;
             }
