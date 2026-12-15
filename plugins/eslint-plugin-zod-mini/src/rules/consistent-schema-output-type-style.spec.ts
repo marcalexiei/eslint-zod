@@ -11,6 +11,13 @@ ruleTester.run(
   {
     valid: [
       {
+        name: 'configured source without settings',
+        code: dedent`
+          import { z } from '~/lib/schemas';
+          type SchemaType = z.infer<typeof Schema>;
+        `,
+      },
+      {
         name: 'namespace import',
         code: dedent`
           import * as z from 'zod/mini';
@@ -47,6 +54,32 @@ ruleTester.run(
       },
     ],
     invalid: [
+      {
+        name: 'configured source',
+        code: dedent`
+          import { z } from '~/lib/schemas';
+          type SchemaType = z.infer<typeof Schema>;
+        `,
+        settings: { 'zod-mini': { importSources: [{ source: '~/lib/schemas', export: 'z' }] } },
+        errors: [{ messageId: 'useOutput' }],
+        output: dedent`
+          import { z } from '~/lib/schemas';
+          type SchemaType = z.output<typeof Schema>;
+        `,
+      },
+      {
+        name: 'configured source, type-only import',
+        code: dedent`
+          import type { z } from '~/lib/schemas';
+          type SchemaType = z.infer<typeof Schema>;
+        `,
+        settings: { 'zod-mini': { importSources: [{ source: '~/lib/schemas', export: 'z' }] } },
+        errors: [{ messageId: 'useOutput' }],
+        output: dedent`
+          import type { z } from '~/lib/schemas';
+          type SchemaType = z.output<typeof Schema>;
+        `,
+      },
       {
         name: 'namespace import',
         code: dedent`
