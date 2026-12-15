@@ -39,6 +39,25 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
   ],
   invalid: [
     {
+      name: 'a configured source with a `$` replacement pattern is written as is',
+      code: 'import * as z from "zod/v4"',
+      options: [{ sources: ["$'/zod"] }],
+      settings: { zod: { importSources: ["$'/zod"] } },
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod/v4', sources: `"$'/zod"` },
+          suggestions: [
+            {
+              messageId: 'replaceSource',
+              data: { valid: "$'/zod", invalid: 'zod/v4' },
+              output: `import * as z from "$'/zod"`,
+            },
+          ],
+        },
+      ],
+    },
+    {
       name: 'namespace',
       code: 'import * as z from "zod/v4"',
       errors: [

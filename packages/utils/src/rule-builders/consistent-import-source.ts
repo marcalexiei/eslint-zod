@@ -68,7 +68,8 @@ export function buildConsistentImportSourceCreate(
                   node.source,
                   // Replacing using the raw value
                   // to keep quote style consistent with the user code
-                  node.source.raw.replace(sourceValue, it),
+                  // A function, so a `$` in a configured source is not read as a replacement pattern.
+                  node.source.raw.replace(sourceValue, () => it),
                 );
               },
             })),

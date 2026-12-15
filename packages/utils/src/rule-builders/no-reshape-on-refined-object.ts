@@ -9,6 +9,7 @@ import { getStaticPropertyName } from '../get-static-property-name.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import type { RuleContext, RuleFix, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
+import { isZodMetadataWritingMethod } from '../zod-metadata.js';
 
 type MessageIds = 'reshapeRefined' | 'reshapeRefinedInCall' | 'overwriteRefined' | 'useSafeExtend';
 
@@ -23,15 +24,12 @@ const REFINING_METHODS: ReadonlySet<string> = new Set<ZodName>([
   'with',
 ]);
 
-// Each returns a copy of the object with its checks and keys unchanged.
+// Each returns a copy of the object with its checks and keys unchanged, as the metadata writers do.
 const PRESERVING_METHODS: ReadonlySet<string> = new Set<ZodName>([
   'brand',
   'catchall',
-  'describe',
   'loose',
-  'meta',
   'passthrough',
-  'register',
   'required',
   'strict',
   'strip',
@@ -342,7 +340,7 @@ export function buildNoReshapeOnRefinedObjectCreate(
             keys: new Set([...receiver.keys].filter((key) => mask && !mask.has(key))),
           };
         default:
-          return PRESERVING_METHODS.has(name) ? receiver : null;
+          return PRESERVING_METHODS.has(name) || isZodMetadataWritingMethod(name) ? receiver : null;
       }
     }
 
