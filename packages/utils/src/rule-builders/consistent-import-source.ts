@@ -1,7 +1,7 @@
 import type { TSESTree } from '@typescript-eslint/types';
-import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import type { OptionsWithDefaults } from '../create-rule-creator.js';
+import { getImportedName } from '../get-imported-name.js';
 import type { ReportSuggestionArray, RuleContext, RuleFix, RuleListener } from '../rule-types.js';
 import type { ZodImportScope, ZodImportSourceExport } from '../zod-import-scope.js';
 
@@ -19,11 +19,7 @@ function canSwitchSource(
   return (
     sourceExport === null ||
     (node.specifiers.length > 0 &&
-      node.specifiers.every(
-        (it) =>
-          it.type === AST_NODE_TYPES.ImportSpecifier &&
-          ('name' in it.imported ? it.imported.name : it.imported.value) === sourceExport,
-      ))
+      node.specifiers.every((it) => getImportedName(it) === sourceExport))
   );
 }
 

@@ -213,7 +213,8 @@ Each entry is one of:
 
 - a module name, for a module that re-exports all of `zod`: its imports are read like those of `zod`;
 - `{ source, export }`, for a module that exports the Zod namespace under one name:
-  only `import { <export> }` from it is read, and its other exports are left alone.
+  only `import { <export> }` from it is read, or its default import with `export: 'default'`,
+  and its other exports are left alone.
 
 ```ts
 // eslint.config.js

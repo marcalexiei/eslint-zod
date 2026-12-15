@@ -92,6 +92,30 @@ describe('configured import sources', () => {
     expect(tracker.getZodImportBindings()).toStrictEqual([]);
   });
 
+  const defaultSettings = {
+    zod: { importSources: [{ source: '~/lib/default', export: 'default' }] },
+  };
+
+  it.each([
+    ["import z from '~/lib/default';", 'z'],
+    ["import { default as zod } from '~/lib/default';", 'zod'],
+  ])('tracks a default export configured as the namespace: %s', (code, local) => {
+    const { tracker } = track(code, { settings: defaultSettings });
+    expect(tracker.isZodNamespace(local)).toBe(true);
+    expect(tracker.acceptsNamedZodImports(tracker.getZodImportBindings()[0].declaration)).toBe(
+      false,
+    );
+  });
+
+  it.each(["import * as z from '~/lib/default';", "import { z } from '~/lib/default';"])(
+    'ignores other specifiers of a default export source: %s',
+    (code) => {
+      expect(
+        track(code, { settings: defaultSettings }).tracker.getZodImportBindings(),
+      ).toStrictEqual([]);
+    },
+  );
+
   it('skips a type-only namespace export for a value tracker', () => {
     const code = "import { type z } from '@hono/zod-openapi';";
     expect(track(code, { settings }).tracker.isZodNamespace('z')).toBe(false);

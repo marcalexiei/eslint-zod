@@ -209,5 +209,19 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
       ),
       settings: SETTINGS,
     },
+    {
+      ...suggest(
+        'source configured with a default export',
+        dedent`
+          import zod from '~/lib/default';
+          zod.coerce.boolean();
+        `,
+        dedent`
+                  import zod from '~/lib/default';
+                  zod.stringbool();
+                `,
+      ),
+      settings: { zod: { importSources: [{ source: '~/lib/default', export: 'default' }] } },
+    },
   ],
 });

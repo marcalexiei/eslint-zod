@@ -7,6 +7,7 @@ import { detectZodSchemaRootNode, isZodSchemaOfType } from './detect-zod-schema-
 import type { ZodImports, ZodSchemaMeta } from './detect-zod-schema-root-node.js';
 import { findVariable } from './find-variable.js';
 import { getIdentifierValue, skipTypeAssertions } from './get-binding-initializer.js';
+import { getImportedName } from './get-imported-name.js';
 import { getStaticPropertyName } from './get-static-property-name.js';
 import { getZodChainedMethodNames } from './get-zod-chained-method-names.js';
 import { isZodFactoryChainItem } from './is-zod-factory-chain-item.js';
@@ -414,9 +415,11 @@ export function trackZodSchemaImports(
       if (sourceExport !== null) {
         // Only the namespace export is zod; the module's other exports are its own.
         if (
-          spec.type === AST_NODE_TYPES.ImportSpecifier &&
-          ('name' in spec.imported ? spec.imported.name : spec.imported.value) === sourceExport &&
-          records(typeDeclaration || spec.importKind === 'type')
+          getImportedName(spec) === sourceExport &&
+          records(
+            typeDeclaration ||
+              (spec.type === AST_NODE_TYPES.ImportSpecifier && spec.importKind === 'type'),
+          )
         ) {
           imports.namespaces.add(spec.local.name);
           bindings.push({ name: '*', local: spec.local, declaration: node });
