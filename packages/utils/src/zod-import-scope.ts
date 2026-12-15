@@ -16,8 +16,9 @@ function parseSourceSetting(
   if (typeof entry !== 'object' || entry === null) {
     return null;
   }
-  const { source, export: name } = entry as Record<string, unknown>;
-  if (typeof source !== 'string' || source === '') {
+  const { source, export: name, ...rest } = entry as Record<string, unknown>;
+  // An unknown key is likely a typo of `export`, which would turn the entry into a mirror.
+  if (typeof source !== 'string' || source === '' || Object.keys(rest).length > 0) {
     return null;
   }
   if (name === undefined) {
@@ -92,7 +93,12 @@ export class ZodImportScope<TSources extends ReadonlyArray<string> = ReadonlyArr
       if (!parsed) {
         throw new TypeError(
           `eslint-plugin-${this.settingsKey}: \`${path}[${index}]\` must be a module name` +
-            ' or `{ source, export? }` with string values.',
+            ' or `{ source, export? }` with string values and no other key.',
+        );
+      }
+      if (configured.has(parsed.source)) {
+        throw new TypeError(
+          `eslint-plugin-${this.settingsKey}: \`${path}[${index}]\` repeats "${parsed.source}".`,
         );
       }
       if (!this.isAllowed(parsed.source)) {

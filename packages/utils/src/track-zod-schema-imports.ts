@@ -129,7 +129,7 @@ export interface ZodSchemaImportTracker {
    *
    * @example
    * ```ts
-   * const tracker = scope.createTracker({ kind: 'value' });
+   * const tracker = scope.createTracker({ kind: 'value', settings: context.settings });
    *
    * return {
    * ImportDeclaration: tracker.importDeclarationListener,

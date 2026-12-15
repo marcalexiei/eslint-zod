@@ -103,9 +103,18 @@ describe('getConfiguredSources', () => {
     [{ source: '' }],
     [{ source: 'a', export: '' }],
     [{ source: 'a', export: 1 }],
+    [{ source: 'a', exports: 'z' }],
   ])('throws on a malformed entry: %j', (entry) => {
     expect(() =>
       zodMiniImportScope.getConfiguredSources({ 'zod-mini': { importSources: ['ok', entry] } }),
     ).toThrow('eslint-plugin-zod-mini: `settings.zod-mini.importSources[1]` must be');
+  });
+
+  it('throws on a repeated source', () => {
+    expect(() =>
+      zodImportScope.getConfiguredSources({
+        zod: { importSources: ['a', { source: 'a', export: 'z' }] },
+      }),
+    ).toThrow('eslint-plugin-zod: `settings.zod.importSources[1]` repeats "a".');
   });
 });
