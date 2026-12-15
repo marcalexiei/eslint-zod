@@ -65,7 +65,8 @@ Of two metadata calls writing one key, the later wins.
 So the fix is withheld past a `.describe()`, `.register()` or `.openapi()` that may write one of `.meta()`'s keys.
 `.openapi()` comes from `@hono/zod-openapi` or `zod-to-openapi`, which reads a `.meta()` `title` as its description;
 with a name (`.openapi('User')`), it may write any key.
-A `.meta()` whose keys cannot all be read, or that writes an `id`, is never moved, since a later clone drops the `id`.
+A `.meta()` whose keys cannot all be read is never moved.
+Nor is one that writes an `id`, since a later clone drops it.
 
 ## When Not To Use It
 

@@ -46,8 +46,12 @@ export function buildConsistentImportSourceCreate(
             sources: sources.map((s) => `"${s}"`).join(', '),
           },
           suggest: sources
-            // A source that only exports zod's namespace can take nothing but that export.
             .filter((it) => {
+              // Written between quotes as is, so a quote, backslash or line break would change it.
+              if (/['"\\\n\r\u2028\u2029]/u.test(it)) {
+                return false;
+              }
+              // A source that only exports zod's namespace can take nothing but that export.
               const sourceExport = known.get(it);
               return (
                 sourceExport === null ||

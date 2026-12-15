@@ -53,18 +53,18 @@ describe('getSources', () => {
     const settings = {
       'zod-mini': {
         importSources: [
-          '~/lib/zod',
-          { source: '@hono/zod-openapi', export: 'z' },
-          { source: '#zod' },
+          '~/lib/zod-mini',
+          { source: '~/lib/schemas', export: 'z' },
+          { source: '#zod-mini' },
         ],
       },
     };
     expect([...zodMiniImportScope.getSources(settings)]).toStrictEqual([
       ['zod/mini', null],
       ['zod/v4-mini', null],
-      ['~/lib/zod', null],
-      ['@hono/zod-openapi', 'z'],
-      ['#zod', null],
+      ['~/lib/zod-mini', null],
+      ['~/lib/schemas', 'z'],
+      ['#zod-mini', null],
     ]);
   });
 
@@ -89,23 +89,23 @@ describe('getSources', () => {
     [null],
     [{}],
     [{ source: '' }],
-    [{ source: 'a', export: '' }],
-    [{ source: 'a', export: 1 }],
-    [{ source: 'a', exports: 'z' }],
+    [{ source: '~/lib/schemas', export: '' }],
+    [{ source: '~/lib/schemas', export: 1 }],
+    [{ source: '~/lib/schemas', exports: 'z' }],
   ])('throws on a malformed entry: %j', (entry) => {
     expect(() =>
-      zodMiniImportScope.getSources({ 'zod-mini': { importSources: ['ok', entry] } }),
+      zodMiniImportScope.getSources({ 'zod-mini': { importSources: ['~/lib/zod-mini', entry] } }),
     ).toThrow(
       'eslint-plugin-zod-mini: `settings.zod-mini.importSources[1]` must be a module name' +
-        ' or `{ source, export? }` with string values and no other key.',
+        ' or `{ source, export }` with string values and no other key.',
     );
   });
 
   it('throws on a repeated source', () => {
     expect(() =>
       zodImportScope.getSources({
-        zod: { importSources: ['a', { source: 'a', export: 'z' }] },
+        zod: { importSources: ['~/lib/zod', { source: '~/lib/zod', export: 'z' }] },
       }),
-    ).toThrow('eslint-plugin-zod: `settings.zod.importSources[1]` repeats "a".');
+    ).toThrow('eslint-plugin-zod: `settings.zod.importSources[1]` repeats "~/lib/zod".');
   });
 });

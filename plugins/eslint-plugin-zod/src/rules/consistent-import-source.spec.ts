@@ -199,6 +199,19 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
       ],
     },
     {
+      name: 'a source a string literal cannot hold as written is not suggested',
+      code: 'import * as z from "zod"',
+      options: [{ sources: ['C:\\lib\\zod'] }],
+      settings: { zod: { importSources: ['C:\\lib\\zod'] } },
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod', sources: '"C:\\lib\\zod"' },
+          suggestions: [],
+        },
+      ],
+    },
+    {
       name: 'an export source is not suggested for a side-effect import',
       code: 'import "zod"',
       options: [{ sources: ['@hono/zod-openapi'] }],

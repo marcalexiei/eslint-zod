@@ -23,27 +23,27 @@ function parseSourceSetting(entry: unknown): [string, string | null] | null {
  *
  * @example
  * ```ts
- * const scope = new ZodImportScope('zod', ['zod', 'zod/v4'] as const);
+ * const scope = new ZodImportScope('zod', ['zod', 'zod/v4']);
  * scope.isAllowed('zod');      // true
  * scope.isAllowed('zod/mini'); // false
  * ```
  */
-export class ZodImportScope<TSources extends ReadonlyArray<string> = ReadonlyArray<string>> {
+export class ZodImportScope {
   /** The list of import source strings recognised by this scope. */
-  readonly sources: TSources;
+  readonly sources: ReadonlyArray<string>;
 
   /** The plugin's key under `settings`, also its name after `eslint-plugin-`. */
   readonly settingsKey: string;
 
-  constructor(settingsKey: string, sources: TSources) {
+  constructor(settingsKey: string, sources: ReadonlyArray<string>) {
     this.settingsKey = settingsKey;
     // Copy before freezing:
     // freezing the caller's array in place would be a side effect on their value.
-    this.sources = Object.freeze([...sources]) as unknown as TSources;
+    this.sources = Object.freeze([...sources]);
   }
 
   /** Returns `true` if `source` is one of the scope's own import sources; configured ones are not. */
-  isAllowed(source: string): source is TSources[number] {
+  isAllowed(source: string): boolean {
     return this.sources.includes(source);
   }
 
@@ -70,7 +70,7 @@ export class ZodImportScope<TSources extends ReadonlyArray<string> = ReadonlyArr
       if (!parsed) {
         throw fail(
           where,
-          'must be a module name or `{ source, export? }` with string values and no other key.',
+          'must be a module name or `{ source, export }` with string values and no other key.',
         );
       }
       const [source] = parsed;
@@ -106,13 +106,10 @@ export class ZodImportScope<TSources extends ReadonlyArray<string> = ReadonlyArr
 }
 
 /** Pre-built scope for `eslint-plugin-zod`. Recognises `'zod'`, `'zod/v4'`, `'zod/v3'`. */
-export const zodImportScope = new ZodImportScope('zod', ['zod', 'zod/v4', 'zod/v3'] as const);
+export const zodImportScope = new ZodImportScope('zod', ['zod', 'zod/v4', 'zod/v3']);
 
 /** Pre-built scope for `eslint-plugin-zod-mini`. Recognises `'zod/mini'`, `'zod/v4-mini'`. */
-export const zodMiniImportScope = new ZodImportScope('zod-mini', [
-  'zod/mini',
-  'zod/v4-mini',
-] as const);
+export const zodMiniImportScope = new ZodImportScope('zod-mini', ['zod/mini', 'zod/v4-mini']);
 
 /** Pre-built scope for `eslint-plugin-zod-core`. Recognises `'zod/v4/core'`. */
-export const zodCoreImportScope = new ZodImportScope('zod-core', ['zod/v4/core'] as const);
+export const zodCoreImportScope = new ZodImportScope('zod-core', ['zod/v4/core']);

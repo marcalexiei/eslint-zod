@@ -70,13 +70,15 @@ describe('configured import sources', () => {
     },
   };
 
-  it('tracks a mirror like zod itself', () => {
-    const { tracker } = track(
-      "import * as z from '~/lib/zod';\nimport { z as zod, string as s } from '~/lib/zod';",
-      { settings },
-    );
-    expect(tracker.isZodNamespace('z')).toBe(true);
-    expect(tracker.isZodNamespace('zod')).toBe(true);
+  it.each([
+    ["import * as z from '~/lib/zod';", 'z'],
+    ["import { z as zod } from '~/lib/zod';", 'zod'],
+  ])('tracks a mirror namespace like zod itself: %s', (code, local) => {
+    expect(track(code, { settings }).tracker.isZodNamespace(local)).toBe(true);
+  });
+
+  it('tracks a mirror named import like zod itself', () => {
+    const { tracker } = track("import { string as s } from '~/lib/zod';", { settings });
     expect(tracker.getNamedImportOriginal('s')).toBe('string');
   });
 
@@ -93,7 +95,7 @@ describe('configured import sources', () => {
 
   it.each([
     "import * as z from '@hono/zod-openapi';",
-    "import { createRoute as z } from '@hono/zod-openapi';",
+    "import { createRoute } from '@hono/zod-openapi';",
     "import * as z from '~/lib/default';",
     "import { z } from '~/lib/default';",
   ])('ignores the other specifiers of an export source: %s', (code) => {

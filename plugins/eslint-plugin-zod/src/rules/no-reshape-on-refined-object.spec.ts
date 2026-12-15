@@ -389,14 +389,14 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
       dedent`
         import * as z from 'zod';
         z.object({ a: z.string() })
-          .openapi('A')
+          .openapi('User')
           .refine((value) => value.a !== '')
           .extend({ a: z.number() });
       `,
       dedent`
         import * as z from 'zod';
         z.object({ a: z.string() })
-          .openapi('A')
+          .openapi('User')
           .refine((value) => value.a !== '')
           .safeExtend({ a: z.number() });
       `,

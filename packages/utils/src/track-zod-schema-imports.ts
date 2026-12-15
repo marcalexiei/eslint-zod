@@ -271,7 +271,7 @@ export interface ZodSchemaImportTracker {
 
   /**
    * Whether a fixer may add a named zod export to `declaration`.
-   * `false` for a configured source that only provides zod's namespace (`import { z } from '@hono/zod-openapi'`).
+   * `false` for a configured source that only provides zod's namespace (`{ source, export }`).
    */
   acceptsNamedZodImports: (declaration: TSESTree.ImportDeclaration) => boolean;
 

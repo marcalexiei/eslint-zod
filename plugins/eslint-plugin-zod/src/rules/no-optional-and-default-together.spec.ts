@@ -192,7 +192,7 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
       options: [{ preferredMethod: 'optional' }],
       code: dedent`
         import * as z from 'zod';
-        z.string().optional().openapi('A').default('b');
+        z.string().optional().openapi({ example: 'ada' }).default('ada');
       `,
       errors: [
         { messageId: 'noOptionalAndDefaultTogetherRemoveMethod', data: { method: 'default' } },
