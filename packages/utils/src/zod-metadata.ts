@@ -86,6 +86,10 @@ export function mayWriteZodDescription(check: Pick<ZodSchemaConstraint, 'name' |
   if (!isZodMetadataWritingMethod(check.name)) {
     return false;
   }
+  // `.openapi()` returns a schema outside zod's registry, so a later `.describe()` is still read.
+  if (check.name === 'openapi') {
+    return true;
+  }
   const keys = getZodMetadataKeys(check);
   return keys === null || keys.has('description');
 }

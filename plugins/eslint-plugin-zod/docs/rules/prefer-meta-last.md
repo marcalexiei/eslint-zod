@@ -61,12 +61,12 @@ A call that does not return a schema (`.parse()`, `.safeParse()`, `.toJSONSchema
 
 Moving `.meta()` past a method that wraps the schema (`.optional()`, `.array()`, `.transform()`) attaches the metadata to the wrapper instead of the inner schema.
 
-Metadata written by different calls is merged, whatever their order,
-but where two calls write the same key, the later one wins.
+Where two metadata calls write the same key, the later one wins.
 So the fix is withheld when it would move `.meta()` past `.describe()`, `.register()` or `.openapi()` that may write one of its keys:
 a `description` for `.describe()`, any key for `.register()` or for an argument that is not an inline object.
-`.openapi()` comes from `@hono/zod-openapi` or `zod-to-openapi`;
-its name argument (`.openapi('User')`) registers a component, so the fix is withheld there too.
+`.openapi()` comes from `@hono/zod-openapi` or `zod-to-openapi`, which reads `.meta()`'s `title` as the description;
+moving `.meta()` after a name (`.openapi('User')`) would change what the component carries.
+A `.meta()` with an `id` is never moved: `.describe()` drops an earlier `id`, and zod-to-openapi reads it as the component name.
 
 ## When Not To Use It
 

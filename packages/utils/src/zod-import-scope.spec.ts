@@ -59,14 +59,14 @@ describe('getConfiguredSources', () => {
         importSources: [
           '~/lib/zod',
           { source: '@hono/zod-openapi', export: 'z' },
-          { source: './zod-mirror' },
+          { source: '#zod' },
         ],
       },
     };
     expect([...zodImportScope.getConfiguredSources(settings)]).toStrictEqual([
       ['~/lib/zod', null],
       ['@hono/zod-openapi', 'z'],
-      ['./zod-mirror', null],
+      ['#zod', null],
     ]);
   });
 

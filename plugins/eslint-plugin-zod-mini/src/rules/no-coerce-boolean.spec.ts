@@ -78,10 +78,10 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
       settings: { zod: { importSources: ['~/lib/zod-mini'] } },
     },
     {
-      name: 'namespace import of a source configured with an export',
+      name: 'namespace import of a source configured with an export, not read',
       code: dedent`
         import * as schemas from '~/lib/schemas';
-        schemas.coerce.boolean();
+        schemas.z.coerce.boolean();
       `,
       settings: SETTINGS,
     },

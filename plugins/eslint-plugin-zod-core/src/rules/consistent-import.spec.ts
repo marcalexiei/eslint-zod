@@ -35,9 +35,9 @@ ruleTester.run(`${consistentImport.name} (namespace)`, consistentImport, {
     },
     {
       name: 'configured sources are left alone',
-      code: 'import { core } from "~/lib/schemas"; import { string } from "~/lib/zod";',
+      code: 'import { core } from "zod"; import { safeParse } from "~/lib/zod-core";',
       settings: {
-        'zod-core': { importSources: ['~/lib/zod', { source: '~/lib/schemas', export: 'core' }] },
+        'zod-core': { importSources: ['~/lib/zod-core', { source: 'zod', export: 'core' }] },
       },
     },
   ],

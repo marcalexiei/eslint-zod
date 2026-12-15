@@ -258,32 +258,34 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
       output: null,
     },
     {
-      name: 'meta() before openapi() writing a shared key or a name — reported without a fix',
+      name: 'meta() before a metadata call that may write one of its keys — reported without a fix',
       code: dedent`
         import * as z from 'zod';
         z.string().meta({ example: 'M' }).openapi({ example: 'O' });
-        z.string().meta({ title: 'M' }).openapi('Named');
+        z.string().meta({ title: 'Name' }).openapi({ description: 'The name' });
+        z.string().meta({ id: 'Name' }).describe('The name');
+        z.string().meta({ title: 'Role' }).openapi('Role');
         z.string().meta(extra).openapi({ example: 'O' });
       `,
-      errors: [
-        { messageId: 'metaNotLast' },
-        { messageId: 'metaNotLast' },
-        { messageId: 'metaNotLast' },
-      ],
+      errors: Array.from({ length: 5 }, () => ({ messageId: 'metaNotLast' as const })),
       output: null,
     },
     {
-      name: 'meta() before describe() or openapi() writing other keys',
+      name: 'meta() before describe() or openapi(), added by zod-to-openapi, writing other keys',
       code: dedent`
+        import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
         import * as z from 'zod';
-        z.string().meta({ title: 'M' }).describe('d');
-        z.string().meta({ title: 'M' }).openapi({ example: 'O' }).min(1);
+        extendZodWithOpenApi(z);
+        z.string().meta({ title: 'Name' }).describe('The name');
+        z.string().meta({ description: 'Name' }).openapi({ example: 'John Doe' });
       `,
       errors: [{ messageId: 'metaNotLast' }, { messageId: 'metaNotLast' }],
       output: dedent`
+        import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
         import * as z from 'zod';
-        z.string().describe('d').meta({ title: 'M' });
-        z.string().openapi({ example: 'O' }).min(1).meta({ title: 'M' });
+        extendZodWithOpenApi(z);
+        z.string().describe('The name').meta({ title: 'Name' });
+        z.string().openapi({ example: 'John Doe' }).meta({ description: 'Name' });
       `,
     },
     {

@@ -198,6 +198,7 @@ Each entry is one of:
   only `import { <export> }` from it is read, or its default import with `export: 'default'`,
   and its other exports are left alone.
 
+Entries are compared with the import path as written, so use a path alias rather than a relative path.
 An entry naming a built-in source, or one already listed, is an error.
 
 ```ts

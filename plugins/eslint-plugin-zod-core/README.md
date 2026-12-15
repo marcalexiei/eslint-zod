@@ -139,7 +139,8 @@ export default defineConfig({
 ### `importSources`
 
 By default the rules only read schemas imported from `zod/v4/core`.
-`importSources` adds modules that provide Zod under another path, such as a module of your project that re-exports it.
+`importSources` adds modules that provide Zod under another path, such as a module of your project that re-exports it,
+or `zod` itself, whose `core` export is this namespace.
 
 Each entry is one of:
 
@@ -148,6 +149,7 @@ Each entry is one of:
   only `import { <export> }` from it is read, or its default import with `export: 'default'`,
   and its other exports are left alone.
 
+Entries are compared with the import path as written, so use a path alias rather than a relative path.
 An entry naming a built-in source, or one already listed, is an error.
 
 ```ts
@@ -155,7 +157,7 @@ An entry naming a built-in source, or one already listed, is an error.
 export default defineConfig(eslint.configs.recommended, eslintPluginZodCore.configs.recommended, {
   settings: {
     'zod-core': {
-      importSources: ['~/lib/zod-core', { source: '~/lib/schemas', export: 'core' }],
+      importSources: ['~/lib/zod-core', { source: 'zod', export: 'core' }],
     },
   },
 });

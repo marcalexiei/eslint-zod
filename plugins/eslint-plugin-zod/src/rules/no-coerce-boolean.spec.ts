@@ -78,10 +78,10 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
       settings: { 'zod-mini': { importSources: ['~/lib/zod'] } },
     },
     {
-      name: 'namespace import of a source configured with an export',
+      name: 'namespace import of a source configured with an export, not read',
       code: dedent`
         import * as hono from '@hono/zod-openapi';
-        hono.coerce.boolean();
+        hono.z.coerce.boolean();
       `,
       settings: SETTINGS,
     },

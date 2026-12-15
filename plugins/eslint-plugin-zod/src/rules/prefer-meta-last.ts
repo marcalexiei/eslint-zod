@@ -6,9 +6,35 @@ import {
   isZodMetadataWritingMethod,
   zodImportScope,
 } from '@eslint-zod/utils';
+import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
+
+/**
+ * Whether `.meta()` calls can move past other metadata writers without changing the result.
+ * Keys they share would change hands, `.describe()` drops an earlier `id`,
+ * and zod-to-openapi reads `title` as the description and `id` as the component name.
+ */
+function canMovePast(
+  metas: ReadonlyArray<{ node: TSESTree.CallExpression }>,
+  writers: ReadonlyArray<{ name: string; node: TSESTree.CallExpression }>,
+): boolean {
+  const moved = metas.map(({ node }) => getZodMetadataKeys({ name: 'meta', node }));
+  return writers.every((writer) => {
+    const keys = getZodMetadataKeys(writer);
+    return (
+      keys !== null &&
+      moved.every(
+        (meta) =>
+          meta !== null &&
+          !meta.has('id') &&
+          !(writer.name === 'openapi' && meta.has('title') && keys.has('description')) &&
+          [...keys].every((key) => !meta.has(key)),
+      )
+    );
+  });
+}
 
 export const preferMetaLast = createZodPluginRule({
   name: 'prefer-meta-last',
@@ -66,24 +92,11 @@ export const preferMetaLast = createZodPluginRule({
               return null;
             }
 
-            // Moved past another metadata writer, a `.meta()` would win over the keys they share.
             const firstMisplaced = metaMembers.findIndex((member) => member !== null);
-            const moved = misplaced.map((it) =>
-              getZodMetadataKeys({ name: 'meta', node: it.node }),
-            );
-            const sharesKeys = (c: (typeof chain)[number]): boolean => {
-              const keys = getZodMetadataKeys(c);
-              return (
-                keys === null || moved.some((m) => m === null || [...keys].some((k) => m.has(k)))
-              );
-            };
-            if (
-              chain
-                .slice(firstMisplaced, lastOtherIndex + 1)
-                .some(
-                  (c) => c.name !== 'meta' && isZodMetadataWritingMethod(c.name) && sharesKeys(c),
-                )
-            ) {
+            const writers = chain
+              .slice(firstMisplaced, lastOtherIndex + 1)
+              .filter((c) => c.name !== 'meta' && isZodMetadataWritingMethod(c.name));
+            if (!canMovePast(misplaced, writers)) {
               return null;
             }
 

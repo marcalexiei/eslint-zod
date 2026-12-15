@@ -188,7 +188,7 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
       output: null,
     },
     {
-      name: 'no fix when it would bring back what openapi() wrote, added by zod-to-openapi',
+      name: 'no fix across openapi(), added by zod-to-openapi and treated like zod metadata',
       options: [{ preferredMethod: 'optional' }],
       code: dedent`
         import * as z from 'zod';
