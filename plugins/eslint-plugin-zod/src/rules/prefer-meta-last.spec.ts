@@ -258,6 +258,16 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
       output: null,
     },
     {
+      name: 'meta() before openapi() from a configured source — reported without a fix',
+      settings: { zod: { importSources: [{ source: '@hono/zod-openapi', export: 'z' }] } },
+      code: dedent`
+        import { z } from '@hono/zod-openapi';
+        z.string().meta({ example: 'M' }).openapi({ example: 'O' });
+      `,
+      errors: [{ messageId: 'metaNotLast' }],
+      output: null,
+    },
+    {
       name: 'comment in the rewritten text — reported without a fix',
       code: dedent`
         import * as z from 'zod';

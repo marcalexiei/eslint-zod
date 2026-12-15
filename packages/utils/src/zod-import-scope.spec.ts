@@ -70,16 +70,13 @@ describe('getConfiguredSources', () => {
     ]);
   });
 
-  it('drops sources the scope already has', () => {
-    const settings = { zod: { importSources: ['zod', { source: 'zod/v4', export: 'z' }] } };
-    expect(zodImportScope.getConfiguredSources(settings).size).toBe(0);
-  });
-
-  it('reads only its own plugin key', () => {
-    const settings = { zod: { importSources: ['a'] }, 'zod-mini': { importSources: ['b'] } };
-    expect([...zodImportScope.getConfiguredSources(settings).keys()]).toStrictEqual(['a']);
-    expect([...zodMiniImportScope.getConfiguredSources(settings).keys()]).toStrictEqual(['b']);
-    expect(zodCoreImportScope.getConfiguredSources(settings).size).toBe(0);
+  it.each([
+    ['zod', 'zod'],
+    [{ source: 'zod/v4', export: 'z' }, 'zod/v4'],
+  ])('throws on a built-in source: %j', (entry, source) => {
+    expect(() => zodImportScope.getConfiguredSources({ zod: { importSources: [entry] } })).toThrow(
+      `eslint-plugin-zod: \`settings.zod.importSources[0]\` is "${source}", which is built in.`,
+    );
   });
 
   it('returns the same map for the same settings object', () => {

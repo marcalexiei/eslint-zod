@@ -61,8 +61,9 @@ A call that does not return a schema (`.parse()`, `.safeParse()`, `.toJSONSchema
 
 Moving `.meta()` past a method that wraps the schema (`.optional()`, `.array()`, `.transform()`) attaches the metadata to the wrapper instead of the inner schema.
 
-The fix is withheld when `.describe()` or `.register()` follows a misplaced `.meta()`:
+The fix is withheld when `.describe()`, `.register()` or `.openapi()` follows a misplaced `.meta()`:
 moving `.meta()` past them would let it overwrite the metadata they write.
+`.openapi()` comes from `@hono/zod-openapi` or `zod-to-openapi`, imported through the [`importSources` setting](../../README.md#importsources).
 
 ## When Not To Use It
 

@@ -198,6 +198,8 @@ Each entry is one of:
   only `import { <export> }` from it is read, or its default import with `export: 'default'`,
   and its other exports are left alone.
 
+An entry naming a built-in source, or one already listed, is an error.
+
 ```ts
 // eslint.config.js
 export default defineConfig(eslint.configs.recommended, eslintPluginZodMini.configs.recommended, {

@@ -67,7 +67,7 @@ export class ZodImportScope<TSources extends ReadonlyArray<string> = ReadonlyArr
   }
 
   /**
-   * The sources `settings[settingsKey].importSources` adds, minus the scope's own.
+   * The sources `settings[settingsKey].importSources` adds.
    * An entry is a module mirroring zod, or `{ source, export }` for a module whose `export` is zod's namespace.
    * Throws on a malformed entry, naming it.
    */
@@ -96,14 +96,17 @@ export class ZodImportScope<TSources extends ReadonlyArray<string> = ReadonlyArr
             ' or `{ source, export? }` with string values and no other key.',
         );
       }
+      if (this.isAllowed(parsed.source)) {
+        throw new TypeError(
+          `eslint-plugin-${this.settingsKey}: \`${path}[${index}]\` is "${parsed.source}", which is built in.`,
+        );
+      }
       if (configured.has(parsed.source)) {
         throw new TypeError(
           `eslint-plugin-${this.settingsKey}: \`${path}[${index}]\` repeats "${parsed.source}".`,
         );
       }
-      if (!this.isAllowed(parsed.source)) {
-        configured.set(parsed.source, parsed.export);
-      }
+      configured.set(parsed.source, parsed.export);
     }
 
     this.configuredCache.set(settings, configured);

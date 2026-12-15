@@ -37,10 +37,10 @@ export const METADATA_DROPPING_METHODS: ReadonlySet<string> = new Set<ZodMethodN
   'strip',
 ]);
 
-const METADATA_WRITING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
-  'describe',
-  'meta',
-  'register',
+// `.openapi()` is added by `@hono/zod-openapi` and `zod-to-openapi`.
+const METADATA_WRITING_METHODS: ReadonlySet<string> = new Set([
+  ...(['describe', 'meta', 'register'] satisfies Array<ZodMethodName>),
+  'openapi',
 ]);
 
 /** Whether a call may replace the description. */
