@@ -79,7 +79,7 @@ Users add sources per plugin through `settings.<plugin>.importSources` (`zod`, `
 `scope.getSources(context.settings)` reads them, along with the scope's own sources.
 A `{ source, export }` entry is a module whose one export is zod's namespace (`@hono/zod-openapi` exports `z`), so only that specifier is tracked.
 `createTracker` therefore requires `settings: context.settings`: omitting it would silently ignore them.
-`scope.isAllowed` still means the built-in sources only, which is all `consistent-import` acts on,
+`scope.isAllowed` still means the built-in sources only, which is all `consistent-import` and `consistent-import-source` report on,
 and a fixer that adds a named import must check the tracker's `acceptsNamedZodImports(declaration)` first.
 
 ### Shared utilities (`@eslint-zod/utils`)

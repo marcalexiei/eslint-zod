@@ -12,9 +12,7 @@ function parseSourceSetting(entry: unknown): [string, string | null] | null {
     ...rest
   } = (typeof entry === 'string' ? { source: entry } : Object(entry)) as Record<string, unknown>;
   // An unknown key is likely a typo of `export`, which would turn the entry into a mirror.
-  return isName(source) &&
-    (name === undefined || (isName(name) && name !== '*')) &&
-    Object.keys(rest).length === 0
+  return isName(source) && (name === undefined || isName(name)) && Object.keys(rest).length === 0
     ? [source, name ?? null]
     : null;
 }
@@ -50,8 +48,8 @@ export class ZodImportScope {
   }
 
   /**
-   * Every source the plugin reads, mapped to the export holding zod's namespace, `null` for all of it:
-   * its own, and those `settings[settingsKey].importSources` adds.
+   * Every source the plugin reads, its own and those `settings[settingsKey].importSources` adds,
+   * mapped to the export holding zod's namespace (`null` when the module mirrors zod).
    * Throws on a malformed, built-in or repeated entry, naming it.
    */
   getSources(settings: Readonly<Settings>): ReadonlyMap<string, string | null> {

@@ -62,11 +62,12 @@ A call that does not return a schema (`.parse()`, `.safeParse()`, `.toJSONSchema
 Moving `.meta()` past a method that wraps the schema (`.optional()`, `.array()`, `.transform()`) attaches the metadata to the wrapper instead of the inner schema.
 
 Of two metadata calls writing one key, the later wins.
-So the fix is withheld past a `.describe()`, `.register()` or `.openapi()` that may write one of `.meta()`'s keys.
-`.openapi()` comes from `@hono/zod-openapi` or `zod-to-openapi`, which reads a `.meta()` `title` as its description;
-with a name (`.openapi('User')`), it may write any key.
-A `.meta()` whose keys cannot all be read is never moved.
-Nor is one that writes an `id`, since a later clone drops it.
+So the fix is withheld past a `.describe()`, `.register()` or `.openapi()` that may write one of `.meta()`'s keys;
+with a name (`.openapi('User')`), `.openapi()` may write any key.
+`.openapi()` comes from `@hono/zod-openapi` or `zod-to-openapi`,
+which keeps a `.meta()` `title` only when `.meta()` is called on what `.openapi()` returns.
+So in a chain with `.openapi()`, nothing is moved while a `.meta()` writes a `title` or keys that cannot be read.
+A `.meta()` whose keys cannot all be read is never moved, nor is one that writes an `id`, since a later clone drops it.
 
 ## When Not To Use It
 

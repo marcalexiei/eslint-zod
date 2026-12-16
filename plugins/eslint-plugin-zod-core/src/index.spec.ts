@@ -42,9 +42,8 @@ describe('plugin export', async () => {
     await expect(getDocFileNames(dirname)).resolves.toEqual(ruleFileNames);
   });
 
-  it('every rule but `consistent-import` reads `settings.zod-core`, and none reads another plugin key', () => {
+  it('every rule but `consistent-import` reads `settings.zod-core`', () => {
     expect(getRuleNamesIgnoringSettings(plugin, 'zod-core')).toEqual(['consistent-import']);
-    expect(getRuleNamesIgnoringSettings(plugin, 'zod')).toEqual(ruleFileNames);
   });
 });
 

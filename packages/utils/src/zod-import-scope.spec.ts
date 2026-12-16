@@ -77,11 +77,14 @@ describe('getSources', () => {
     );
   });
 
-  it.each(['a', null])('throws when `importSources` is not an array: %j', (importSources) => {
-    expect(() => zodImportScope.getSources({ zod: { importSources } })).toThrow(
-      'eslint-plugin-zod: `settings.zod.importSources` must be an array.',
-    );
-  });
+  it.each(['~/lib/zod', null])(
+    'throws when `importSources` is not an array: %j',
+    (importSources) => {
+      expect(() => zodImportScope.getSources({ zod: { importSources } })).toThrow(
+        'eslint-plugin-zod: `settings.zod.importSources` must be an array.',
+      );
+    },
+  );
 
   it.each([
     [''],
@@ -92,7 +95,6 @@ describe('getSources', () => {
     [{ source: '~/lib/schemas', export: '' }],
     [{ source: '~/lib/schemas', export: 1 }],
     [{ source: '~/lib/schemas', exports: 'z' }],
-    [{ source: '~/lib/schemas', export: '*' }],
   ])('throws on a malformed entry: %j', (entry) => {
     expect(() =>
       zodMiniImportScope.getSources({ 'zod-mini': { importSources: ['~/lib/zod-mini', entry] } }),

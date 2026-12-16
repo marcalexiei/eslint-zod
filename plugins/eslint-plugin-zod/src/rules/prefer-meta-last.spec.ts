@@ -277,10 +277,7 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
         import * as z from 'zod';
         z.string().meta(extra).min(1);
       `,
-      errors: Array.from({ length: 1 }, (_, index) => ({
-        messageId: 'metaNotLast' as const,
-        line: index + 2,
-      })),
+      errors: [{ messageId: 'metaNotLast' }],
       output: null,
     },
     {
@@ -289,13 +286,27 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
         import * as z from 'zod';
         z.string().meta({ example: 'ada@example.com' }).openapi({ example: 'grace@example.com' });
         z.string().meta({ description: 'Name' }).openapi({ description: 'The name' });
+        z.string().meta({ example: 'admin' }).openapi('Role');
+        z.string().meta({ example: 'ada@example.com' }).describe('The email').openapi({ example: 'grace@example.com' });
+        z.string().meta({ deprecated: true }).meta({ example: 'ada@example.com' }).openapi({ example: 'grace@example.com' });
+      `,
+      errors: Array.from({ length: 5 }, (_, index) => ({
+        messageId: 'metaNotLast' as const,
+        line: index + 2,
+      })),
+      output: null,
+    },
+    {
+      name: 'meta() in a chain with openapi() and a title or keys that cannot be read — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
         z.string().meta({ title: 'Name' }).openapi({ description: 'The name' });
         z.string().meta({ title: 'Name' }).openapi({ example: 'John Doe' });
-        z.string().meta({ title: 'Role' }).openapi('Role');
-        z.string().meta({ example: 'ada@example.com' }).describe('The email').openapi({ example: 'grace@example.com' });
-        z.string().meta({ title: 'Email' }).meta({ example: 'ada@example.com' }).openapi({ example: 'grace@example.com' });
+        z.string().openapi({ example: 'John Doe' }).meta({ title: 'Name' }).min(1);
+        z.string().meta({ deprecated: true }).openapi({ example: 'John Doe' }).meta({ title: 'Name' });
+        z.string().meta({ deprecated: true }).openapi({ example: 'John Doe' }).meta(extra);
       `,
-      errors: Array.from({ length: 7 }, (_, index) => ({
+      errors: Array.from({ length: 5 }, (_, index) => ({
         messageId: 'metaNotLast' as const,
         line: index + 2,
       })),

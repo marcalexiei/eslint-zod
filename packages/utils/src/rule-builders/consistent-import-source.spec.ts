@@ -20,6 +20,13 @@ describe('buildConsistentImportSourceCreate', () => {
     );
   });
 
+  it('throws on a mistyped source, listing the configured ones', () => {
+    const settings = { zod: { importSources: ['~/lib/zod'] } };
+    expect(create(zodImportScope, ['~/lib/zdo'], settings)).toThrow(
+      '`sources` lists "~/lib/zdo", which is not one of "zod", "zod/v4", "zod/v3", "~/lib/zod".',
+    );
+  });
+
   it('throws on a source configured for another plugin, naming its own key', () => {
     const settings = { zod: { importSources: ['~/lib/zod-mini'] } };
     expect(create(zodMiniImportScope, ['~/lib/zod-mini'], settings)).toThrow(
