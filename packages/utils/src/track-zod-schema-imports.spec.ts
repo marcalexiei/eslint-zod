@@ -97,7 +97,6 @@ describe('configured import sources', () => {
   it.each([
     "import * as z from '@hono/zod-openapi';",
     "import { createRoute } from '@hono/zod-openapi';",
-    "import z from '@hono/zod-openapi';",
     "import * as z from '~/lib/default';",
     "import { z } from '~/lib/default';",
   ])('ignores the other specifiers of an export source: %s', (code) => {

@@ -11,7 +11,11 @@ const { suggest, report } = createSuggestionCases(noCoerceBoolean, {
 
 const SETTINGS = {
   'zod-mini': {
-    importSources: ['~/lib/zod-mini', { source: '~/lib/schemas', export: 'z' }],
+    importSources: [
+      '~/lib/zod-mini',
+      { source: '~/lib/schemas', export: 'z' },
+      { source: '~/lib/zod-mini-default', export: 'default' },
+    ],
   },
 };
 
@@ -191,6 +195,20 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
         dedent`
           import { coerce } from '~/lib/zod-mini';
           coerce.boolean();
+        `,
+      ),
+      settings: SETTINGS,
+    },
+    {
+      ...suggest(
+        'source configured with a default export',
+        dedent`
+          import z from '~/lib/zod-mini-default';
+          z.coerce.boolean();
+        `,
+        dedent`
+          import z from '~/lib/zod-mini-default';
+          z.stringbool();
         `,
       ),
       settings: SETTINGS,

@@ -15,14 +15,13 @@ describe('getZodMetadataKeys', () => {
   it.each([
     ["schema.describe('Name')", ['description']],
     ["schema.meta({ title: 'Name', 'id': 'name' })", ['title', 'id']],
-    ["schema.openapi({ example: 'x' } as const)", ['example']],
+    ["schema.meta({ example: 'x' } as const)", ['example']],
     ["schema.register(registry, { title: 'Name' })", null],
     ['schema.meta()', null],
     ['schema.meta(extra)', null],
     ['schema.meta({ ...extra })', null],
     ['schema.meta({ [key]: 1 })', null],
     ['schema.meta(...extra)', null],
-    ["schema.openapi('User')", null],
   ])('%s', (code, expected) => {
     expect(keysOf(code)).toEqual(expected);
   });

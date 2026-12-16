@@ -3,7 +3,6 @@ import {
   getZodMetadataKeys,
   hasCommentInRange,
   hasParenthesizedReceiver,
-  isZodMetadataWritingMethod,
   zodImportScope,
 } from '@eslint-zod/utils';
 import type { TSESTree } from '@typescript-eslint/types';
@@ -96,7 +95,7 @@ export const preferMetaLast = createZodPluginRule({
             const firstMisplaced = metaMembers.findIndex((member) => member !== null);
             const writers = chain
               .slice(firstMisplaced, lastOtherIndex + 1)
-              .filter((c) => c.name !== 'meta' && isZodMetadataWritingMethod(c.name));
+              .filter((c) => c.name === 'describe' || c.name === 'register');
             if (!canMovePast(misplaced, writers)) {
               return null;
             }

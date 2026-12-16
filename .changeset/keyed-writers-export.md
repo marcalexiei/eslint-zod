@@ -2,4 +2,4 @@
 '@eslint-zod/utils': minor
 ---
 
-feat: export `isZodMetadataWritingMethod` and `getZodMetadataKeys`.
+feat: export `getZodMetadataKeys`.
