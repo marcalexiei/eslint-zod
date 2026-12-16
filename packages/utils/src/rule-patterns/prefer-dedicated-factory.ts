@@ -1,6 +1,7 @@
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
+import { buildZodChainRemoveMethodFix } from '../build-zod-chain-remove-method-fix.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
 import { hasCommentInRange } from '../has-comment-in-range.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
@@ -58,7 +59,7 @@ function callsMethod(node: TSESTree.CallExpression, names: ReadonlyArray<string>
  * The fix renames the factory and drops the modifier;
  * it bails on named imports (would need a new import), on a modifier with arguments (nowhere to put them),
  * when an overriding method sits between the factory and the modifier,
- * when the modifier is called after a property access, when a comment would be dropped,
+ * when the modifier is called after a property access or on a parenthesized receiver, when a comment would be dropped,
  * and when the modifier drops a description the factory form would keep.
  */
 export function buildPreferDedicatedFactoryCreate<TMessageIds extends string>(
@@ -97,8 +98,7 @@ export function buildPreferDedicatedFactoryCreate<TMessageIds extends string>(
             // A named declaration has no `<ns>.<factory>` member to rewrite,
             // and after a property access (`z.object({…}).shape.a.passthrough()`) the factory is out of reach.
             const factoryCallee = getZodChainFactory(node)?.member;
-            const modifierCallee = modifierMethod?.member;
-            if (!factoryCallee || !modifierCallee || zodSchemaMeta.schemaDecl === 'named') {
+            if (!factoryCallee || !modifierMethod?.member || zodSchemaMeta.schemaDecl === 'named') {
               return null;
             }
 
@@ -120,30 +120,28 @@ export function buildPreferDedicatedFactoryCreate<TMessageIds extends string>(
 
             const { sourceCode } = context;
 
-            const dot = sourceCode.getTokenBefore(modifierCallee.property);
-            const removal: TSESTree.Range | null =
-              dot?.value === '.' ? [dot.range[0], modifierMethod.node.range[1]] : null;
-
-            // Only the factory's namespace and what precedes the modifier's dot are kept.
-            if (
-              hasCommentInRange(sourceCode, factoryCallee.range) ||
-              (removal && hasCommentInRange(sourceCode, removal))
-            ) {
+            // Only the factory's namespace is kept.
+            if (hasCommentInRange(sourceCode, factoryCallee.range)) {
               return null;
             }
 
-            const fixes = [
+            const removeModifier = buildZodChainRemoveMethodFix({
+              fixer,
+              methods,
+              removeIndex: methods.indexOf(modifierMethod),
+              sourceCode,
+            });
+            if (!removeModifier) {
+              return null;
+            }
+
+            return [
               fixer.replaceText(
                 factoryCallee,
                 `${sourceCode.getText(factoryCallee.object)}.${replacementFactoryName}`,
               ),
+              removeModifier,
             ];
-
-            if (removal) {
-              fixes.push(fixer.removeRange(removal));
-            }
-
-            return fixes;
           },
         });
       },

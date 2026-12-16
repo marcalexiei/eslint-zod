@@ -125,6 +125,24 @@ ruleTester.run(preferStrictObject.name, preferStrictObject, {
       errors: [{ messageId: 'preferStrictObject' }],
     },
     {
+      name: 'modifier on its own line before `satisfies` or `as`, which cannot start a line',
+      code: dedent`
+        import * as z from 'zod';
+        const a = z
+          .object({ a: z.string() })
+          .strict() satisfies z.ZodType;
+        const b = z
+          .object({ a: z.string() })
+          .strict() as z.ZodType;
+      `,
+      errors: [{ messageId: 'preferStrictObject' }, { messageId: 'preferStrictObject' }],
+      output: dedent`
+        import * as z from 'zod';
+        const a = z.strictObject({ a: z.string() }) satisfies z.ZodType;
+        const b = z.strictObject({ a: z.string() }) as z.ZodType;
+      `,
+    },
+    {
       name: 'named imports',
       code: dedent`
         import { object, string } from 'zod';
@@ -161,13 +179,19 @@ ruleTester.run(preferStrictObject.name, preferStrictObject, {
       output: null,
     },
     {
-      name: 'comment inside the removed modifier or the renamed factory — reported without a fix',
+      name: 'comment around the removed modifier or inside the renamed factory — reported without a fix',
       code: dedent`
         import * as z from 'zod';
         z.object({ a: z.string() }).strict(/* keep */);
+        z.object({ a: z.string() }) /* keep */
+          .strict();
         z./* keep */ object({ a: z.string() }).strict();
       `,
-      errors: [{ messageId: 'preferStrictObject' }, { messageId: 'preferStrictObject' }],
+      errors: [
+        { messageId: 'preferStrictObject' },
+        { messageId: 'preferStrictObject' },
+        { messageId: 'preferStrictObject' },
+      ],
       output: null,
     },
   ],

@@ -157,6 +157,24 @@ ruleTester.run(preferLooseObject.name, preferLooseObject, {
       errors: [{ messageId: 'preferLooseObject' }],
     },
     {
+      name: 'modifier on its own line before `satisfies` or `as`, which cannot start a line',
+      code: dedent`
+        import * as z from 'zod';
+        const a = z
+          .object({ a: z.string() })
+          .loose() satisfies z.ZodType;
+        const b = z
+          .object({ a: z.string() })
+          .loose() as z.ZodType;
+      `,
+      errors: [{ messageId: 'preferLooseObject' }, { messageId: 'preferLooseObject' }],
+      output: dedent`
+        import * as z from 'zod';
+        const a = z.looseObject({ a: z.string() }) satisfies z.ZodType;
+        const b = z.looseObject({ a: z.string() }) as z.ZodType;
+      `,
+    },
+    {
       name: 'named imports',
       code: dedent`
         import { object, string } from 'zod';
@@ -201,13 +219,19 @@ ruleTester.run(preferLooseObject.name, preferLooseObject, {
       output: null,
     },
     {
-      name: 'comment inside the removed modifier or the renamed factory — reported without a fix',
+      name: 'comment around the removed modifier or inside the renamed factory — reported without a fix',
       code: dedent`
         import * as z from 'zod';
         z.object({ a: z.string() }).loose(/* keep */);
+        z.object({ a: z.string() }) /* keep */
+          .loose();
         z./* keep */ object({ a: z.string() }).loose();
       `,
-      errors: [{ messageId: 'preferLooseObject' }, { messageId: 'preferLooseObject' }],
+      errors: [
+        { messageId: 'preferLooseObject' },
+        { messageId: 'preferLooseObject' },
+        { messageId: 'preferLooseObject' },
+      ],
       output: null,
     },
   ],
