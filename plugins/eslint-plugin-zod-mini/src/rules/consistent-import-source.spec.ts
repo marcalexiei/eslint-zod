@@ -155,6 +155,34 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
       ],
     },
     {
+      name: 'a source a string literal cannot hold as written is not suggested',
+      code: 'import * as z from "zod/mini"',
+      options: [{ sources: ['C:\\lib\\zod-mini'] }],
+      settings: { 'zod-mini': { importSources: ['C:\\lib\\zod-mini'] } },
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod/mini', sources: '"C:\\lib\\zod-mini"' },
+          suggestions: [],
+        },
+      ],
+    },
+    {
+      name: 'an export named like a zod factory is not suggested for that factory',
+      code: 'import { string } from "zod/mini"',
+      options: [{ sources: ['~/lib/zod-string'] }],
+      settings: {
+        'zod-mini': { importSources: [{ source: '~/lib/zod-string', export: 'string' }] },
+      },
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod/mini', sources: '"~/lib/zod-string"' },
+          suggestions: [],
+        },
+      ],
+    },
+    {
       name: 'an export source is not suggested for a side-effect import',
       code: 'import "zod/mini"',
       options: [{ sources: ['~/lib/schemas'] }],

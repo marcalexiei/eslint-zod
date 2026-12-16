@@ -159,7 +159,7 @@ export default defineConfig(eslint.configs.recommended, eslintPluginZodCore.conf
 });
 ```
 
-In Oxlint, set it under the top-level `settings`, which `overrides` cannot hold, so it applies to every file.
+Oxlint reads `settings` at the top level only, not inside `overrides`, so it applies to every file.
 
 `consistent-import` leaves configured sources alone, since its fixes could break them.
 

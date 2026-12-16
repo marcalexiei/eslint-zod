@@ -19,22 +19,11 @@ interface Call {
 /**
  * Whether `.meta()` calls can move past other metadata writers.
  * A clone drops an earlier `id`, and shared keys change hands, so keys that cannot be read block the move.
- * zod-to-openapi keeps a `.meta()` `title` only on the instance `.openapi()` returns, so its place matters.
  */
-function canMovePast(
-  metas: ReadonlyArray<Call>,
-  writers: ReadonlyArray<Call>,
-  chain: ReadonlyArray<Call>,
-): boolean {
+function canMovePast(metas: ReadonlyArray<Call>, writers: ReadonlyArray<Call>): boolean {
   const read = metas.map((meta) => getZodMetadataKeys(meta));
   const moved = read.filter((keys) => keys !== null);
   if (moved.length < read.length || moved.some((keys) => keys.has('id'))) {
-    return false;
-  }
-  if (
-    chain.some((c) => c.name === 'openapi') &&
-    chain.some((c) => c.name === 'meta' && getZodMetadataKeys(c)?.has('title') !== false)
-  ) {
     return false;
   }
   return writers.every((writer) => {
@@ -99,11 +88,16 @@ export const preferMetaLast = createZodPluginRule({
               return null;
             }
 
+            // OpenAPI libraries read `.meta()` differently depending on where it is called.
+            if (chain.some((c) => c.name === 'openapi')) {
+              return null;
+            }
+
             const firstMisplaced = metaMembers.findIndex((member) => member !== null);
             const writers = chain
               .slice(firstMisplaced, lastOtherIndex + 1)
               .filter((c) => c.name !== 'meta' && isZodMetadataWritingMethod(c.name));
-            if (!canMovePast(misplaced, writers, chain)) {
+            if (!canMovePast(misplaced, writers)) {
               return null;
             }
 

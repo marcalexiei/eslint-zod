@@ -4,4 +4,4 @@
 'eslint-plugin-zod-core': minor
 ---
 
-feat: add the `importSources` setting, so rules also read Zod imported through a re-export such as `@hono/zod-openapi`.
+feat: add the `importSources` setting, so rules also read Zod imported through a module that re-exports it.

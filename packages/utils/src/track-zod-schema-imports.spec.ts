@@ -85,6 +85,7 @@ describe('configured import sources', () => {
   it.each([
     ["import { z } from '@hono/zod-openapi';", 'z'],
     ["import { z as zod } from '@hono/zod-openapi';", 'zod'],
+    ["import { createRoute, z } from '@hono/zod-openapi';", 'z'],
     ["import z from '~/lib/default';", 'z'],
     ["import { default as zod } from '~/lib/default';", 'zod'],
   ])('tracks the configured export as the namespace: %s', (code, local) => {
@@ -96,6 +97,7 @@ describe('configured import sources', () => {
   it.each([
     "import * as z from '@hono/zod-openapi';",
     "import { createRoute } from '@hono/zod-openapi';",
+    "import z from '@hono/zod-openapi';",
     "import * as z from '~/lib/default';",
     "import { z } from '~/lib/default';",
   ])('ignores the other specifiers of an export source: %s', (code) => {

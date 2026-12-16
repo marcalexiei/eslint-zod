@@ -165,9 +165,9 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
           z.coerce.boolean();
         `,
         dedent`
-                  import { z } from '~/lib/schemas';
-                  z.stringbool();
-                `,
+          import { z } from '~/lib/schemas';
+          z.stringbool();
+        `,
       ),
       settings: SETTINGS,
     },
@@ -179,9 +179,9 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
           z.coerce.boolean();
         `,
         dedent`
-                  import * as z from '~/lib/zod-mini';
-                  z.stringbool();
-                `,
+          import * as z from '~/lib/zod-mini';
+          z.stringbool();
+        `,
       ),
       settings: SETTINGS,
     },

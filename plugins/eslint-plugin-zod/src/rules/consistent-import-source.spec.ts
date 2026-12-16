@@ -173,6 +173,19 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
       ],
     },
     {
+      name: 'a default export source is not suggested for a named import',
+      code: 'import { z } from "zod"',
+      options: [{ sources: ['~/lib/default'] }],
+      settings: { zod: { importSources: [{ source: '~/lib/default', export: 'default' }] } },
+      errors: [
+        {
+          messageId: 'sourceNotAllowed',
+          data: { source: 'zod', sources: '"~/lib/default"' },
+          suggestions: [],
+        },
+      ],
+    },
+    {
       name: 'an export source is not suggested for an import with another specifier',
       code: 'import { z, string } from "zod"',
       options: [{ sources: ['@hono/zod-openapi'] }],

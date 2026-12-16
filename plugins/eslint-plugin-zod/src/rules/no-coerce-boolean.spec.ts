@@ -180,9 +180,9 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
           z.coerce.boolean();
         `,
         dedent`
-                  import { z } from '@hono/zod-openapi';
-                  z.stringbool();
-                `,
+          import { z } from '@hono/zod-openapi';
+          z.stringbool();
+        `,
       ),
       settings: SETTINGS,
     },
@@ -194,9 +194,9 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
           z.coerce.boolean();
         `,
         dedent`
-                  import * as z from '~/lib/zod';
-                  z.stringbool();
-                `,
+          import * as z from '~/lib/zod';
+          z.stringbool();
+        `,
       ),
       settings: SETTINGS,
     },
@@ -218,9 +218,9 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
           z.coerce.boolean();
         `,
         dedent`
-                  import z from '~/lib/zod-default';
-                  z.stringbool();
-                `,
+          import z from '~/lib/zod-default';
+          z.stringbool();
+        `,
       ),
       settings: SETTINGS,
     },
