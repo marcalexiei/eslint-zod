@@ -161,8 +161,8 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
         z.coerce /* keep */ .boolean();
       `,
     ),
-    {
-      ...suggest(
+    ...[
+      suggest(
         'source configured with an export',
         dedent`
           import { z } from '~/lib/schemas';
@@ -173,10 +173,7 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
           z.stringbool();
         `,
       ),
-      settings: SETTINGS,
-    },
-    {
-      ...suggest(
+      suggest(
         'mirror source',
         dedent`
           import * as z from '~/lib/zod-mini';
@@ -187,20 +184,14 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
           z.stringbool();
         `,
       ),
-      settings: SETTINGS,
-    },
-    {
-      ...report(
+      report(
         'mirror source, named coerce import (no suggestion)',
         dedent`
           import { coerce } from '~/lib/zod-mini';
           coerce.boolean();
         `,
       ),
-      settings: SETTINGS,
-    },
-    {
-      ...suggest(
+      suggest(
         'source configured with a default export',
         dedent`
           import z from '~/lib/zod-mini-default';
@@ -211,7 +202,6 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
           z.stringbool();
         `,
       ),
-      settings: SETTINGS,
-    },
+    ].map((it) => ({ ...it, settings: SETTINGS })),
   ],
 });

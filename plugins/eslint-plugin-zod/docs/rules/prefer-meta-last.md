@@ -61,8 +61,7 @@ A call that does not return a schema (`.parse()`, `.safeParse()`, `.toJSONSchema
 
 Moving `.meta()` past a method that wraps the schema (`.optional()`, `.array()`, `.transform()`) attaches the metadata to the wrapper instead of the inner schema.
 
-Of two metadata calls writing one key, the later wins.
-So the fix is withheld past a `.describe()` or `.register()` that may write one of `.meta()`'s keys.
+The fix is withheld past `.register()`, and past `.describe()` when `.meta()` writes a `description`, since the later call wins.
 A `.meta()` whose keys cannot all be read is never moved, nor is one that writes an `id`, since a later clone drops it.
 In a chain with `.openapi()`, from `@hono/zod-openapi` or `zod-to-openapi`, the fix is withheld,
 since those libraries read `.meta()` differently depending on where it is called.

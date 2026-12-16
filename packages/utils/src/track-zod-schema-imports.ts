@@ -389,10 +389,6 @@ export function trackZodSchemaImports(
     return kind === 'all' || isTypeOnly === (kind === 'type');
   }
 
-  function acceptsNamedZodImports(declaration: TSESTree.ImportDeclaration): boolean {
-    return sources.get(declaration.source.value) === null;
-  }
-
   function importDeclarationListener(node: TSESTree.ImportDeclaration): void {
     const sourceExport = sources.get(node.source.value);
     if (sourceExport === undefined) {
@@ -597,7 +593,7 @@ export function trackZodSchemaImports(
 
     getZodImportBindings: () => bindings,
 
-    acceptsNamedZodImports,
+    acceptsNamedZodImports: (declaration) => sources.get(declaration.source.value) === null,
 
     resolveZodImport,
 

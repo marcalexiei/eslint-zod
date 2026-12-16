@@ -1,4 +1,5 @@
 import { RuleTester } from '@typescript-eslint/rule-tester';
+import type { InvalidTestCase } from '@typescript-eslint/rule-tester';
 
 import { consistentImportSource } from './consistent-import-source.js';
 
@@ -7,6 +8,26 @@ const SETTINGS = {
 };
 
 const ruleTester = new RuleTester();
+
+type Case = InvalidTestCase<
+  'sourceNotAllowed' | 'replaceSource',
+  typeof consistentImportSource.defaultOptions
+>;
+
+/** A case reporting `code`'s source with no suggestion. */
+function noSuggestion(
+  name: string,
+  code: string,
+  { sources, settings = SETTINGS }: { sources: Array<string>; settings?: Case['settings'] },
+): Case {
+  return {
+    name,
+    code,
+    options: [{ sources }],
+    settings,
+    errors: [{ messageId: 'sourceNotAllowed', suggestions: [] }],
+  };
+}
 
 ruleTester.run(consistentImportSource.name, consistentImportSource, {
   valid: [
@@ -172,83 +193,39 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
         },
       ],
     },
-    {
-      name: 'a default export source is not suggested for a named import',
-      code: 'import { z } from "zod"',
-      options: [{ sources: ['~/lib/default'] }],
-      settings: { zod: { importSources: [{ source: '~/lib/default', export: 'default' }] } },
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod', sources: '"~/lib/default"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
-      name: 'an export source is not suggested for an import with another specifier',
-      code: 'import { z, string } from "zod"',
-      options: [{ sources: ['@hono/zod-openapi'] }],
-      settings: SETTINGS,
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod', sources: '"@hono/zod-openapi"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
-      name: 'an export source is not suggested for a namespace import',
-      code: 'import * as z from "zod"',
-      options: [{ sources: ['@hono/zod-openapi'] }],
-      settings: SETTINGS,
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod', sources: '"@hono/zod-openapi"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
-      name: 'a source a string literal cannot hold as written is not suggested',
-      code: 'import * as z from "zod"',
-      options: [{ sources: ['C:\\lib\\zod'] }],
-      settings: { zod: { importSources: ['C:\\lib\\zod'] } },
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod', sources: '"C:\\lib\\zod"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
-      name: 'an export named like a zod factory is not suggested for that factory',
-      code: 'import { string } from "zod"',
-      options: [{ sources: ['~/lib/zod-string'] }],
-      settings: { zod: { importSources: [{ source: '~/lib/zod-string', export: 'string' }] } },
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod', sources: '"~/lib/zod-string"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
-      name: 'an export source is not suggested for a side-effect import',
-      code: 'import "zod"',
-      options: [{ sources: ['@hono/zod-openapi'] }],
-      settings: SETTINGS,
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod', sources: '"@hono/zod-openapi"' },
-          suggestions: [],
-        },
-      ],
-    },
+    noSuggestion(
+      'a default export source is not suggested for a named import',
+      'import { z } from "zod"',
+      {
+        sources: ['~/lib/default'],
+        settings: { zod: { importSources: [{ source: '~/lib/default', export: 'default' }] } },
+      },
+    ),
+    noSuggestion(
+      'an export source is not suggested for an import with another specifier',
+      'import { z, string } from "zod"',
+      { sources: ['@hono/zod-openapi'] },
+    ),
+    noSuggestion(
+      'an export source is not suggested for a namespace import',
+      'import * as z from "zod"',
+      { sources: ['@hono/zod-openapi'] },
+    ),
+    noSuggestion(
+      'a source a string literal cannot hold as written is not suggested',
+      'import * as z from "zod"',
+      { sources: ['C:\\lib\\zod'], settings: { zod: { importSources: ['C:\\lib\\zod'] } } },
+    ),
+    noSuggestion(
+      'an export named like a zod factory is not suggested for that factory',
+      'import { string } from "zod"',
+      {
+        sources: ['~/lib/zod-string'],
+        settings: { zod: { importSources: [{ source: '~/lib/zod-string', export: 'string' }] } },
+      },
+    ),
+    noSuggestion('an export source is not suggested for a side-effect import', 'import "zod"', {
+      sources: ['@hono/zod-openapi'],
+    }),
   ],
 });

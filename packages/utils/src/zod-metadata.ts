@@ -50,19 +50,14 @@ export function isZodMetadataWritingMethod(name: string): boolean {
 
 /**
  * The keys a metadata call writes, read from its inline object arguments.
- * `null` when they cannot be read: no argument, a registry, or a variable.
+ * `null` when they cannot be read: no argument, a string, a registry, or a variable.
  */
-export function getZodMetadataKeys(
-  check: Pick<ZodSchemaConstraint, 'name' | 'node'>,
-): ReadonlySet<string> | null {
-  if (check.name === 'describe') {
-    return new Set(['description']);
-  }
-  if (check.node.arguments.length === 0) {
+export function getZodMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<string> | null {
+  if (call.arguments.length === 0) {
     return null;
   }
   const keys = new Set<string>();
-  for (const argument of check.node.arguments) {
+  for (const argument of call.arguments) {
     // Only an inline object: one held in a variable can gain a key later.
     const value =
       argument.type === AST_NODE_TYPES.SpreadElement ? null : skipTypeAssertions(argument);
@@ -90,7 +85,7 @@ export function mayWriteZodDescription(check: Pick<ZodSchemaConstraint, 'name' |
   if (check.name === 'openapi') {
     return true;
   }
-  const keys = getZodMetadataKeys(check);
+  const keys = getZodMetadataKeys(check.node);
   return keys === null || keys.has('description');
 }
 

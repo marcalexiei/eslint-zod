@@ -5,15 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { getZodMetadataKeys } from './zod-metadata.js';
 
 function keysOf(code: string): Array<string> | null {
-  const node = parseCode(code).find<TSESTree.CallExpression>('CallExpression');
-  const { name } = (node.callee as TSESTree.MemberExpression).property as TSESTree.Identifier;
-  const keys = getZodMetadataKeys({ name, node });
+  const keys = getZodMetadataKeys(parseCode(code).find<TSESTree.CallExpression>('CallExpression'));
   return keys && [...keys];
 }
 
 describe('getZodMetadataKeys', () => {
   it.each([
-    ["schema.describe('Name')", ['description']],
+    ["schema.describe('Name')", null],
     ["schema.meta({ title: 'Name', 'id': 'name' })", ['title', 'id']],
     ["schema.meta({ example: 'x' } as const)", ['example']],
     ["schema.register(registry, { title: 'Name' })", null],

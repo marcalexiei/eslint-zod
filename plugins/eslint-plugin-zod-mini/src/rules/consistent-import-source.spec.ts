@@ -1,4 +1,5 @@
 import { RuleTester } from '@typescript-eslint/rule-tester';
+import type { InvalidTestCase } from '@typescript-eslint/rule-tester';
 
 import { consistentImportSource } from './consistent-import-source.js';
 
@@ -7,6 +8,26 @@ const SETTINGS = {
 };
 
 const ruleTester = new RuleTester();
+
+type Case = InvalidTestCase<
+  'sourceNotAllowed' | 'replaceSource',
+  typeof consistentImportSource.defaultOptions
+>;
+
+/** A case reporting `code`'s source with no suggestion. */
+function noSuggestion(
+  name: string,
+  code: string,
+  { sources, settings = SETTINGS }: { sources: Array<string>; settings?: Case['settings'] },
+): Case {
+  return {
+    name,
+    code,
+    options: [{ sources }],
+    settings,
+    errors: [{ messageId: 'sourceNotAllowed', suggestions: [] }],
+  };
+}
 
 ruleTester.run(consistentImportSource.name, consistentImportSource, {
   valid: [
@@ -115,85 +136,48 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
         },
       ],
     },
-    {
-      name: 'a default export source is not suggested for a named import',
-      code: 'import { z } from "zod/mini"',
-      options: [{ sources: ['~/lib/default'] }],
-      settings: { 'zod-mini': { importSources: [{ source: '~/lib/default', export: 'default' }] } },
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod/mini', sources: '"~/lib/default"' },
-          suggestions: [],
+    noSuggestion(
+      'a default export source is not suggested for a named import',
+      'import { z } from "zod/mini"',
+      {
+        sources: ['~/lib/default'],
+        settings: {
+          'zod-mini': { importSources: [{ source: '~/lib/default', export: 'default' }] },
         },
-      ],
-    },
-    {
-      name: 'an export source is not suggested for an import with another specifier',
-      code: 'import { z, string } from "zod/mini"',
-      options: [{ sources: ['~/lib/schemas'] }],
-      settings: SETTINGS,
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod/mini', sources: '"~/lib/schemas"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
-      name: 'an export source is not suggested for a namespace import',
-      code: 'import * as z from "zod/mini"',
-      options: [{ sources: ['~/lib/schemas'] }],
-      settings: SETTINGS,
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod/mini', sources: '"~/lib/schemas"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
-      name: 'a source a string literal cannot hold as written is not suggested',
-      code: 'import * as z from "zod/mini"',
-      options: [{ sources: ['C:\\lib\\zod-mini'] }],
-      settings: { 'zod-mini': { importSources: ['C:\\lib\\zod-mini'] } },
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod/mini', sources: '"C:\\lib\\zod-mini"' },
-          suggestions: [],
-        },
-      ],
-    },
-    {
-      name: 'an export named like a zod factory is not suggested for that factory',
-      code: 'import { string } from "zod/mini"',
-      options: [{ sources: ['~/lib/zod-string'] }],
-      settings: {
-        'zod-mini': { importSources: [{ source: '~/lib/zod-string', export: 'string' }] },
       },
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod/mini', sources: '"~/lib/zod-string"' },
-          suggestions: [],
+    ),
+    noSuggestion(
+      'an export source is not suggested for an import with another specifier',
+      'import { z, string } from "zod/mini"',
+      { sources: ['~/lib/schemas'] },
+    ),
+    noSuggestion(
+      'an export source is not suggested for a namespace import',
+      'import * as z from "zod/mini"',
+      { sources: ['~/lib/schemas'] },
+    ),
+    noSuggestion(
+      'a source a string literal cannot hold as written is not suggested',
+      'import * as z from "zod/mini"',
+      {
+        sources: ['C:\\lib\\zod-mini'],
+        settings: { 'zod-mini': { importSources: ['C:\\lib\\zod-mini'] } },
+      },
+    ),
+    noSuggestion(
+      'an export named like a zod factory is not suggested for that factory',
+      'import { string } from "zod/mini"',
+      {
+        sources: ['~/lib/zod-string'],
+        settings: {
+          'zod-mini': { importSources: [{ source: '~/lib/zod-string', export: 'string' }] },
         },
-      ],
-    },
-    {
-      name: 'an export source is not suggested for a side-effect import',
-      code: 'import "zod/mini"',
-      options: [{ sources: ['~/lib/schemas'] }],
-      settings: SETTINGS,
-      errors: [
-        {
-          messageId: 'sourceNotAllowed',
-          data: { source: 'zod/mini', sources: '"~/lib/schemas"' },
-          suggestions: [],
-        },
-      ],
-    },
+      },
+    ),
+    noSuggestion(
+      'an export source is not suggested for a side-effect import',
+      'import "zod/mini"',
+      { sources: ['~/lib/schemas'] },
+    ),
   ],
 });

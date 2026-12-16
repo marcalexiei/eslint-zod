@@ -5,31 +5,9 @@ import {
   hasParenthesizedReceiver,
   zodImportScope,
 } from '@eslint-zod/utils';
-import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
-
-interface Call {
-  name: string;
-  node: TSESTree.CallExpression;
-}
-
-/**
- * Whether `.meta()` calls can move past other metadata writers.
- * A clone drops an earlier `id`, and shared keys change hands, so keys that cannot be read block the move.
- */
-function canMovePast(metas: ReadonlyArray<Call>, writers: ReadonlyArray<Call>): boolean {
-  const read = metas.map((meta) => getZodMetadataKeys(meta));
-  const moved = read.filter((keys) => keys !== null);
-  if (moved.length < read.length || moved.some((keys) => keys.has('id'))) {
-    return false;
-  }
-  return writers.every((writer) => {
-    const keys = getZodMetadataKeys(writer);
-    return keys !== null && moved.every((meta) => ![...keys].some((key) => meta.has(key)));
-  });
-}
 
 export const preferMetaLast = createZodPluginRule({
   name: 'prefer-meta-last',
@@ -72,7 +50,7 @@ export const preferMetaLast = createZodPluginRule({
         const lastOtherIndex = metaMembers.lastIndexOf(null);
         const misplaced = chain.flatMap((c, index) => {
           const member = metaMembers[index];
-          return member && index < lastOtherIndex ? [{ ...c, member }] : [];
+          return member && index < lastOtherIndex ? [{ node: c.node, member }] : [];
         });
         if (misplaced.length === 0) {
           return;
@@ -93,10 +71,19 @@ export const preferMetaLast = createZodPluginRule({
             }
 
             const firstMisplaced = metaMembers.findIndex((member) => member !== null);
-            const writers = chain
-              .slice(firstMisplaced, lastOtherIndex + 1)
-              .filter((c) => c.name === 'describe' || c.name === 'register');
-            if (!canMovePast(misplaced, writers)) {
+            const passed = chain.slice(firstMisplaced, lastOtherIndex + 1).map((c) => c.name);
+            // Later writers win, registries are unreadable, and a clone drops an earlier `id`.
+            if (
+              passed.includes('register') ||
+              misplaced.some((it) => {
+                const keys = getZodMetadataKeys(it.node);
+                return (
+                  keys === null ||
+                  keys.has('id') ||
+                  (passed.includes('describe') && keys.has('description'))
+                );
+              })
+            ) {
               return null;
             }
 
