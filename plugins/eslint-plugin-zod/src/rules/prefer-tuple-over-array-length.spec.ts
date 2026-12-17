@@ -312,6 +312,36 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       output: null,
     },
     {
+      name: 'element registering an id with meta() — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.string().meta({ id: 'Tag' })).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'element registering a nested schema with register() — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.object({ tag: z.string().register(z.globalRegistry, { id: 'Tag' }) })).min(1);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'element with metadata that has no id still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.string().meta({ description: 'A tag' })).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        z.tuple([z.string().meta({ description: 'A tag' }), z.string().meta({ description: 'A tag' })]);
+      `,
+    },
+    {
       name: 'comment in the rewritten text — reported without a fix',
       code: dedent`
         import * as z from 'zod';

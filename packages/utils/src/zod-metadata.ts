@@ -76,6 +76,46 @@ export function getZodMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<s
   return keys;
 }
 
+// `meta` also matches the standalone `z.meta()` check of `zod/mini`.
+const ID_REGISTERING_CALLS: ReadonlySet<string> = new Set<ZodMethodName>(['meta', 'register']);
+
+function isNode(value: unknown): value is TSESTree.Node {
+  return (
+    typeof value === 'object' && value !== null && typeof Reflect.get(value, 'type') === 'string'
+  );
+}
+
+/**
+ * Whether an expression may register a metadata `id`.
+ * True when it contains a `.meta()`, `.register()` or `z.meta()` call
+ * whose metadata is not an inline object without `id`.
+ */
+export function mayRegisterZodMetadataId(node: TSESTree.Node): boolean {
+  if (node.type === AST_NODE_TYPES.CallExpression) {
+    const { callee } = node;
+    let name: string | null = null;
+    if (callee.type === AST_NODE_TYPES.MemberExpression) {
+      name = getStaticPropertyName(callee);
+    } else if (callee.type === AST_NODE_TYPES.Identifier) {
+      name = callee.name;
+    }
+    if (name !== null && ID_REGISTERING_CALLS.has(name)) {
+      const keys = getZodMetadataKeys(node);
+      if (keys === null || keys.has('id')) {
+        return true;
+      }
+    }
+  }
+  return Object.entries(node).some(
+    ([key, value]: [string, unknown]) =>
+      // `parent` leads back out of the expression.
+      key !== 'parent' &&
+      (Array.isArray(value) ? value : [value]).some(
+        (child: unknown) => isNode(child) && mayRegisterZodMetadataId(child),
+      ),
+  );
+}
+
 /** Whether a call may replace the description. */
 export function mayWriteZodDescription(check: Pick<ZodSchemaConstraint, 'name' | 'node'>): boolean {
   if (!isZodMetadataWritingMethod(check.name)) {

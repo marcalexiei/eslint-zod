@@ -10,6 +10,7 @@ import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import { canonicalizeZodConstraintName } from '../zod-check-vocabulary.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
+import { mayRegisterZodMetadataId } from '../zod-metadata.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
 import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
 
@@ -206,6 +207,12 @@ export function buildPreferTupleOverArrayLengthCreate(
 
             const [element] = head.node.arguments;
             if (element.type === AST_NODE_TYPES.SpreadElement) {
+              return null;
+            }
+
+            // Each copy of the element is a new schema, so an `id` it registers would be registered again.
+            // `z.toJSONSchema()` then throws on the duplicate id.
+            if (mayRegisterZodMetadataId(element)) {
               return null;
             }
 
