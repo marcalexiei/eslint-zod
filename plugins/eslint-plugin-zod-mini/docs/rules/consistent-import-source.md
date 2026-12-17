@@ -38,20 +38,20 @@ This rule is part of the `stylistic` config only, since equivalent behavior can 
 
 ```ts
 // When sources is set to ['zod/mini'] (default)
-import z from 'zod/v4-mini';
+import * as z from 'zod/v4-mini';
 
 // When sources is set to ['zod/v4-mini']
-import z from 'zod/mini';
+import * as z from 'zod/mini';
 ```
 
 ### ✅ Valid
 
 ```ts
 // Default configuration (sources: ['zod/mini'])
-import z from 'zod/mini';
+import * as z from 'zod/mini';
 
 // With sources: ['zod/v4-mini']
-import z from 'zod/v4-mini';
+import * as z from 'zod/v4-mini';
 
 // Non-mini zod imports are out of scope and are never flagged
 import z from 'zod';

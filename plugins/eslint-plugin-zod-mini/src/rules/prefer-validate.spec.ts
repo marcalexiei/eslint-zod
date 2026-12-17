@@ -867,17 +867,6 @@ ruleTester.run(preferValidate.name, preferValidate, {
       `,
     ),
     suggest(
-      'default import',
-      dedent`
-        import z from 'zod/mini';
-        z.string().safeParse(data).success;
-      `,
-      dedent`
-        import z from 'zod/mini';
-        z.validate(z.string(), data);
-      `,
-    ),
-    suggest(
       'named namespace alias',
       dedent`
         import { z as z } from 'zod/mini';

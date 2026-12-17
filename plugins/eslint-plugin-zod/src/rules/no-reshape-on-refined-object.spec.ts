@@ -118,7 +118,7 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
         baseSchema
           .omit({ a: true })
           .refine((value) => value.b !== '')
-          .extend({ a: z.number() });
+          .extend({ a: z.string().min(1) });
       `,
     },
     {
@@ -154,7 +154,7 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
         export function reshape(mask: { a?: true; b?: true }) {
           return [
             baseSchema.pick(mask).refine(() => true).extend({ b: z.number() }),
-            baseSchema.omit({ ...mask }).refine(() => true).extend({ a: z.number() }),
+            baseSchema.omit({ ...mask }).refine(() => true).extend({ a: z.string().min(1) }),
           ];
         }
       `,
@@ -390,13 +390,13 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
         import * as z from 'zod';
         z.object({ a: z.string() })
           .refine((value) => value.a !== '')
-          .apply((schema) => schema.extend({ a: z.number() }));
+          .apply((schema) => schema.extend({ a: z.string().min(1) }));
       `,
       dedent`
         import * as z from 'zod';
         z.object({ a: z.string() })
           .refine((value) => value.a !== '')
-          .apply((schema) => schema.safeExtend({ a: z.number() }));
+          .apply((schema) => schema.safeExtend({ a: z.string().min(1) }));
       `,
     ),
     {
@@ -418,13 +418,13 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
         import * as z from 'zod';
         const userSchema = z.object({ a: z.string() }).refine((value) => value.a !== '');
         const extraShape = Object.fromEntries([['b', z.number()]]);
-        userSchema.extend({ ...extraShape, a: z.number() });
+        userSchema.extend({ ...extraShape, a: z.string().min(1) });
       `,
       dedent`
         import * as z from 'zod';
         const userSchema = z.object({ a: z.string() }).refine((value) => value.a !== '');
         const extraShape = Object.fromEntries([['b', z.number()]]);
-        userSchema.safeExtend({ ...extraShape, a: z.number() });
+        userSchema.safeExtend({ ...extraShape, a: z.string().min(1) });
       `,
     ),
     suggest(
@@ -436,7 +436,7 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
         baseSchema
           .pick(mask)
           .refine((value) => value.a !== '')
-          .extend({ a: z.number() });
+          .extend({ a: z.string().min(1) });
       `,
       dedent`
         import * as z from 'zod';
@@ -445,7 +445,7 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
         baseSchema
           .pick(mask)
           .refine((value) => value.a !== '')
-          .safeExtend({ a: z.number() });
+          .safeExtend({ a: z.string().min(1) });
       `,
     ),
     suggest(
@@ -453,13 +453,13 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
       dedent`
         import * as z from 'zod';
         const userSchema = z.object({ a: z.string() }).refine((value) => value.a !== '');
-        const otherSchema = z.object({ a: z.number() });
+        const otherSchema = z.object({ a: z.string().min(1) });
         userSchema.extend(otherSchema.shape);
       `,
       dedent`
         import * as z from 'zod';
         const userSchema = z.object({ a: z.string() }).refine((value) => value.a !== '');
-        const otherSchema = z.object({ a: z.number() });
+        const otherSchema = z.object({ a: z.string().min(1) });
         userSchema.safeExtend(otherSchema.shape);
       `,
     ),
@@ -468,13 +468,13 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
       dedent`
         import * as z from 'zod';
         const userSchema = z.object({ a: z.string() }).refine((value) => value.a !== '');
-        const otherSchema = z.object({ a: z.number() });
+        const otherSchema = z.object({ a: z.string().min(1) });
         userSchema.extend({ ...otherSchema.shape, c: z.string() });
       `,
       dedent`
         import * as z from 'zod';
         const userSchema = z.object({ a: z.string() }).refine((value) => value.a !== '');
-        const otherSchema = z.object({ a: z.number() });
+        const otherSchema = z.object({ a: z.string().min(1) });
         userSchema.safeExtend({ ...otherSchema.shape, c: z.string() });
       `,
     ),
@@ -485,14 +485,14 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
         const baseSchema = z.object({ a: z.string() });
         z.object({ ...baseSchema.shape, c: z.string() })
           .refine((value) => value.a !== value.c)
-          .extend({ a: z.number() });
+          .extend({ a: z.string().min(1) });
       `,
       dedent`
         import * as z from 'zod';
         const baseSchema = z.object({ a: z.string() });
         z.object({ ...baseSchema.shape, c: z.string() })
           .refine((value) => value.a !== value.c)
-          .safeExtend({ a: z.number() });
+          .safeExtend({ a: z.string().min(1) });
       `,
     ),
     suggest(

@@ -60,7 +60,7 @@ ruleTester.run(preferMeta.name, preferMeta, {
     {
       name: 'not triggered on zod/mini import',
       code: dedent`
-        import z from 'zod/mini';
+        import * as z from 'zod/mini';
         z.string().check(z.describe('asd'));
       `,
     },
