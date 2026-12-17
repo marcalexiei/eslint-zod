@@ -21,8 +21,96 @@ env:
   HUSKY: 0
 
 jobs:
-  release:
-    name: Release
+  # No tokens here: this job runs the build.
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    permissions:
+      contents: read # required to check out the repository
+
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      tarballs: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No cache and no dependency scripts in any job here.
+      - name: Install Dependencies
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        with:
+          cache: false
+          ignore-scripts: true
+
+      # `version`, `publish` or `none`.
+      - name: Select mode
+        id: mode
+        uses: changesets/action/select-mode@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+
+      - name: Build packages
+        if: ${{ steps.mode.outputs.mode == 'publish' }}
+        run: pnpm run build
+
+      - name: Pack
+        id: pack
+        if: ${{ steps.mode.outputs.mode == 'publish' }}
+        uses: changesets/action/pack@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+
+  version:
+    name: Version
+    needs: build
+    if: ${{ needs.build.outputs.mode == 'version' }}
+
+    environment: release-npm # where the release helper's credentials live
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    permissions:
+      contents: read # the app token, not GITHUB_TOKEN, pushes the release branch and opens the PR
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install Dependencies
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        with:
+          cache: false
+          ignore-scripts: true
+
+      - name: Create release helper token
+        id: release-helper
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_HELPER_APP_ID }}
+          private-key: ${{ secrets.RELEASE_HELPER_PRIVATE_KEY }}
+          permission-contents: write # pushes the release branch
+          permission-pull-requests: write # opens and updates the release PR
+
+      - name: Create or update the release pull request
+        uses: changesets/action/version@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        with:
+          github-token: ${{ steps.release-helper.outputs.token }}
+          # `changeset version`, then sorting the new CHANGELOG entries into sections.
+          script: pnpm run release:version
+          commit-message: 'chore: release'
+          pr-title: 'chore: release'
+          pr-base-branch: main
+
+  # No app token: release-tags.yml creates the tags later.
+  stage:
+    name: Stage
+    needs: build
+    if: ${{ needs.build.outputs.mode == 'publish' }}
 
     environment: release-npm
 
@@ -30,23 +118,10 @@ jobs:
     timeout-minutes: 10
 
     permissions:
-      contents: read # the app token, not GITHUB_TOKEN, pushes the release and opens the PR
+      contents: read # required to check out the repository
       id-token: write # required for npm OIDC trusted publishing
 
-    outputs:
-      published: ${{ steps.changesets.outputs.published }}
-      publishedPackages: ${{ steps.changesets.outputs['published-packages'] }}
-
     steps:
-      - name: Create release helper token
-        id: release-helper
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.RELEASE_HELPER_APP_ID }}
-          private-key: ${{ secrets.RELEASE_HELPER_PRIVATE_KEY }}
-          permission-contents: write # pushes the release branch, tags and releases
-          permission-pull-requests: write # opens and updates the release PR
-
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,53 +133,10 @@ jobs:
           cache: false
           ignore-scripts: true
 
-      - name: Create Release Pull Request or Publish to npm
-        id: changesets
-        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      # Publishes the tarballs from `build`.
+      - name: Stage on npm
+        uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
-          github-token: ${{ steps.release-helper.outputs.token }}
-          commit-message: 'chore: release'
-          pr-title: 'chore: release'
-          pr-base-branch: main
-          # `changeset version`, then sorting the new CHANGELOG entries into sections.
-          version-script: pnpm run release:version
-          publish-script: 'pnpm release'
-
-  # Its own job, so a comment that fails is a red job to re-run rather than an error swallowed
-  # inside a green release: the packages are already on npm by the time it runs.
-  comment:
-    name: Comment
-    needs: release
-    if: ${{ needs.release.outputs.published == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-
-    environment: release-npm # where the release helper's credentials live
-
-    permissions:
-      contents: read # required to check out the repository
-
-    steps:
-      # The app's token, not the default one: it carries issues:write, and the comments
-      # then come from the same bot that opened the release PR.
-      - name: Create release helper token
-        id: release-helper
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ vars.RELEASE_HELPER_APP_ID }}
-          private-key: ${{ secrets.RELEASE_HELPER_PRIVATE_KEY }}
-          permission-contents: read # finds the PRs a commit shipped in
-          permission-pull-requests: write # comments on shipped PRs
-          permission-issues: write # comments on the issues those PRs close
-
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0 # the commenter reads the history before the release commit
-
-      - name: Comment on shipped PRs and issues
-        uses: marcalexiei/changesets-release-commenter@05af9622283286a660465ac50f552b7f4151377e # v0.4.0
-        with:
-          github-token: ${{ steps.release-helper.outputs.token }}
-          published-packages: ${{ needs.release.outputs.publishedPackages }}
+          pack-dir-artifact-id: ${{ needs.build.outputs.tarballs }}
+          create-github-releases: false
+          push-git-tags: false

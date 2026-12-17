@@ -161,6 +161,12 @@ Releases are handled via Changesets. See the release guide for details:
 
 <https://marcalexiei.github.io/contribute/release-changesets.html>
 
+New versions are staged on npm. Nobody can install them until they are approved:
+
+1. Merge the `chore: release` pull request. CI stages the new versions on npm.
+2. Approve them on npm (`npm stage approve <id>`, or the Staged Packages tab). Approve `@eslint-zod/utils` first, or together with the plugins.
+3. Run the Release Tags workflow by hand. It creates the tags and GitHub releases, and comments on the released PRs and issues.
+
 ---
 
 Thank you for helping improve the project — contributions are welcome!

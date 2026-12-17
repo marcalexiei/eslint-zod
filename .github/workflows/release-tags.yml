@@ -1,0 +1,98 @@
+name: Release Tags
+
+# Run by hand after you approve the staged versions on npm.
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: List what would be tagged, and create nothing
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tag:
+    name: Tag
+
+    environment: release-npm # where the release helper's credentials live
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    permissions:
+      contents: read # the app token, not GITHUB_TOKEN, pushes the tags and releases
+
+    outputs:
+      published: ${{ steps.tag.outputs.published }}
+      publishedPackages: ${{ steps.tag.outputs.published-packages }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # needs the tags and the full history
+
+      - name: Create release helper token
+        id: release-helper
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_HELPER_APP_ID }}
+          private-key: ${{ secrets.RELEASE_HELPER_PRIVATE_KEY }}
+          permission-contents: write # pushes the tags and releases
+
+      # Tags the commit each package was built from, not HEAD.
+      - name: Tag the approved versions
+        id: tag
+        uses: marcalexiei/github-actions/changeset-tag-approved-releases@0fd05072642e9e5a0048c3ea46a678481ef4d847 # v5.1.0
+        with:
+          token: ${{ steps.release-helper.outputs.token }}
+          dry-run: ${{ inputs.dry-run }}
+
+  # Its own job, so a comment that fails is a red job to re-run rather than an error swallowed
+  # inside a green release: the packages are already on npm by the time it runs.
+  comment:
+    name: Comment
+    needs: tag
+    if: ${{ !cancelled() && needs.tag.outputs.published == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    environment: release-npm # where the release helper's credentials live
+
+    permissions:
+      contents: read # required to check out the repository
+
+    steps:
+      # The app's token, not the default one: it carries issues:write, and the comments
+      # then come from the same bot that opened the release PR.
+      - name: Create release helper token
+        id: release-helper
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_HELPER_APP_ID }}
+          private-key: ${{ secrets.RELEASE_HELPER_PRIVATE_KEY }}
+          permission-contents: read # finds the PRs a commit shipped in
+          permission-pull-requests: write # comments on shipped PRs
+          permission-issues: write # comments on the issues those PRs close
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the commenter reads the history before the release commit
+
+      - name: Comment on shipped PRs and issues
+        uses: marcalexiei/changesets-release-commenter@05af9622283286a660465ac50f552b7f4151377e # v0.4.0
+        with:
+          github-token: ${{ steps.release-helper.outputs.token }}
+          published-packages: ${{ needs.tag.outputs.publishedPackages }}
