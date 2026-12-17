@@ -72,17 +72,6 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
               `,
     ),
     suggest(
-      'default import',
-      dedent`
-        import z from 'zod/mini';
-        z.coerce.boolean();
-      `,
-      dedent`
-                import z from 'zod/mini';
-                z.stringbool();
-              `,
-    ),
-    suggest(
       'named z import',
       dedent`
         import { z } from 'zod/mini';

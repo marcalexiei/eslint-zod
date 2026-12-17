@@ -19,7 +19,7 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
     },
     {
       name: 'zod-mini import is out of scope',
-      code: 'import z from "zod/mini"',
+      code: 'import * as z from "zod/mini"',
     },
   ],
   invalid: [
