@@ -127,6 +127,17 @@ ruleTester.run(preferValidate.name, preferValidate, {
       settings: { 'zod-core': { importSources: [{ source: 'zod', export: 'core' }] } },
     },
     suggest(
+      'template literal properties',
+      dedent`
+        import * as core from 'zod/v4/core';
+        const ok = core[\`safeParse\`](Schema, data)[\`success\`];
+      `,
+      dedent`
+        import * as core from 'zod/v4/core';
+        const ok = core['validate'](Schema, data);
+      `,
+    ),
+    suggest(
       'success-only destructuring with an alias',
       dedent`
         import * as core from 'zod/v4/core';

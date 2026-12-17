@@ -1,6 +1,9 @@
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
+import { isTypeAssertion } from './get-binding-initializer.js';
+import { getStaticPropertyName } from './get-static-property-name.js';
+
 /** What {@link detectZodSchemaRootNode} learned about a zod call chain. */
 export interface ZodSchemaMeta {
   /**
@@ -15,8 +18,8 @@ export interface ZodSchemaMeta {
 
   /**
    * Full chain in call order, e.g. `["number", "int", "min"]`. Names only, and
-   * includes computed members (`z['uuid']()`) — use `collectZodChainMethods`
-   * when the nodes are needed.
+   * includes computed members (`z['uuid']()`); a property read through a variable or an index is `[]`.
+   * Use `collectZodChainMethods` when the nodes are needed.
    */
   methods: Array<string>;
 }
@@ -32,18 +35,14 @@ export interface ZodImports {
   named: Map<string, string>;
 }
 
-/** A static property name: an identifier, a literal or a template literal without expressions. */
-function getPropertyName(prop: TSESTree.Expression | TSESTree.PrivateIdentifier): string | null {
-  switch (prop.type) {
-    case AST_NODE_TYPES.Identifier:
-      return prop.name;
-    case AST_NODE_TYPES.Literal:
-      return prop.value == null ? null : String(prop.value);
-    case AST_NODE_TYPES.TemplateLiteral:
-      return prop.expressions.length === 0 ? prop.quasis[0].value.cooked : null;
-    default:
-      return null;
-  }
+/** The name a property read through a variable or an index (`shape[key]`) takes in `methods`. */
+const COMPUTED_PROPERTY = '[]';
+
+function isVariableOrIndexKey(key: TSESTree.Expression | TSESTree.PrivateIdentifier): boolean {
+  return (
+    key.type === AST_NODE_TYPES.Identifier ||
+    (key.type === AST_NODE_TYPES.Literal && typeof key.value === 'number')
+  );
 }
 
 /** Quick check: only process outermost call in a chain */
@@ -98,11 +97,19 @@ export function parseZodCallExpression(
     }
 
     if (cur.type === AST_NODE_TYPES.MemberExpression) {
-      const name = getPropertyName(cur.property);
-      if (!name) {
+      const name = getStaticPropertyName(cur);
+      // A call or factory through a variable key (`z[name]()`) is unknown,
+      // but a property read through a variable or an index (`shape[key]`, `items[0]`) is only a step.
+      if (
+        !name &&
+        (!isVariableOrIndexKey(cur.property) ||
+          (cur.parent.type === AST_NODE_TYPES.CallExpression && cur.parent.callee === cur) ||
+          (cur.object.type === AST_NODE_TYPES.Identifier &&
+            imports.namespaces.has(cur.object.name)))
+      ) {
         return null;
-      } // dynamic/computed property — can't reason
-      methodsRightToLeft.push(name);
+      }
+      methodsRightToLeft.push(name ?? COMPUTED_PROPERTY);
       cur = cur.object;
       continue;
     }
@@ -113,12 +120,7 @@ export function parseZodCallExpression(
     }
 
     // Resolver path only: `collectZodChainMethods` cannot walk an assertion, so plain detection must not see through one.
-    if (
-      resolveRoot &&
-      (cur.type === AST_NODE_TYPES.TSAsExpression ||
-        cur.type === AST_NODE_TYPES.TSSatisfiesExpression ||
-        cur.type === AST_NODE_TYPES.TSNonNullExpression)
-    ) {
+    if (resolveRoot && isTypeAssertion(cur)) {
       cur = cur.expression;
       continue;
     }

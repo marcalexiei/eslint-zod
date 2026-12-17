@@ -1,10 +1,6 @@
 import type { KnipConfig } from 'knip';
 
 export default {
-  ignoreBinaries: [
-    // ignore github actions matrix syntax to test different eslint versions
-    /^eslint@/,
-  ],
   workspaces: {
     'plugins/eslint-plugin-zod': {
       entry: ['.eslint-doc-generatorrc.ts'],

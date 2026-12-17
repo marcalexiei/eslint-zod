@@ -36,6 +36,22 @@ describe('detectZodSchemaRootNode', () => {
     ['zodNativeEnum()', { schemaDecl: 'named', schemaType: 'nativeEnum', methods: [] }],
     ["z['string']()", { schemaDecl: 'namespace', schemaType: 'string', methods: ['string'] }],
     ['z[`string`]()', { schemaDecl: 'namespace', schemaType: 'string', methods: ['string'] }],
+    [
+      'z.object({}).shape[key].optional()',
+      {
+        schemaDecl: 'namespace',
+        schemaType: 'object',
+        methods: ['object', 'shape', '[]', 'optional'],
+      },
+    ],
+    [
+      'z.tuple([]).def.items[0].optional()',
+      {
+        schemaDecl: 'namespace',
+        schemaType: 'tuple',
+        methods: ['tuple', 'def', 'items', '[]', 'optional'],
+      },
+    ],
   ])('detects %s', (code, expected) => {
     expect(detect(code)).toStrictEqual(expected);
   });
@@ -46,7 +62,13 @@ describe('detectZodSchemaRootNode', () => {
     // eslint-disable-next-line no-template-curly-in-string -- the code is a template literal
     ['a template key with interpolations', 'z[`str${x}`]()'],
     ['a null key', 'z[null]()'],
+    ['a numeric key', 'z[0]()'],
+    ['a key read from a variable', 'z[string]()'],
+    ['a key read from a variable, further down the chain', 'z.string()[min](1)'],
     ['a non-static key', 'z[a + b]()'],
+    ['a factory read from a variable key', 'z[ns].string()'],
+    ['a property read through a call', 'z.object({}).shape[getKey()].optional()'],
+    ['a property read through an expression', 'z.tuple([]).def.items[i + 1].optional()'],
     ['a root that is not an identifier', '(a + b).string()'],
     ['a root bound locally', 'base.optional()'],
   ])('returns null for %s: %s', (_, code) => {
@@ -84,6 +106,10 @@ describe('detectZodSchemaRootNode with a root resolver', () => {
       ...base,
       methods: ['string', 'nullable', 'isOptional'],
     });
+  });
+
+  it('keeps a property read through a variable key on the bound schema', () => {
+    expect(resolve('base[key].optional()')?.methods).toStrictEqual(['string', '[]', 'optional']);
   });
 
   it('returns null for a bare call, or a root the resolver does not know', () => {

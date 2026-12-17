@@ -331,6 +331,18 @@ ruleTester.run(`${requireErrorMessage.name} (object)`, requireErrorMessage, {
       `,
     },
     {
+      name: 'template literal key',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().refine(() => true, { [\`message\`]: 'hello' });
+      `,
+      errors: [{ messageId: 'preferError' }],
+      output: dedent`
+        import * as z from 'zod';
+        z.string().refine(() => true, { ['error']: 'hello' });
+      `,
+    },
+    {
       name: 'computed key is not the message property',
       code: dedent`
         import * as z from 'zod';

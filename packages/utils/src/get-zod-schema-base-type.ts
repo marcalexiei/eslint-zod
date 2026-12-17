@@ -1,6 +1,5 @@
 import type { ZodExportName } from '@eslint-zod/zod-api';
 
-import { ZOD_BIGINT_SUBTYPE_NAMES, ZOD_NUMBER_SUBTYPE_NAMES } from './zod-numeric-subtype-names.js';
 import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
 
 /**
@@ -21,6 +20,16 @@ export type ZodSchemaBaseType =
   | 'any'
   | 'unknown'
   | 'never';
+
+const NUMBER_SUBTYPE_NAMES: ReadonlyArray<ZodExportName> = [
+  'int',
+  'int32',
+  'uint32',
+  'float32',
+  'float64',
+];
+
+const BIGINT_SUBTYPE_NAMES: ReadonlyArray<ZodExportName> = ['int64', 'uint64'];
 
 const OTHER_FACTORY_BASE_TYPES: ReadonlyArray<readonly [ZodExportName, ZodSchemaBaseType]> = [
   // booleans — `stringbool` parses a string INPUT but outputs a boolean,
@@ -50,11 +59,11 @@ const BASE_TYPES = new Map<string, ZodSchemaBaseType>([
 
   // numbers
   ['number' satisfies ZodExportName, 'number'],
-  ...ZOD_NUMBER_SUBTYPE_NAMES.map((name): [string, ZodSchemaBaseType] => [name, 'number']),
+  ...NUMBER_SUBTYPE_NAMES.map((name): [string, ZodSchemaBaseType] => [name, 'number']),
 
   // bigints
   ['bigint' satisfies ZodExportName, 'bigint'],
-  ...ZOD_BIGINT_SUBTYPE_NAMES.map((name): [string, ZodSchemaBaseType] => [name, 'bigint']),
+  ...BIGINT_SUBTYPE_NAMES.map((name): [string, ZodSchemaBaseType] => [name, 'bigint']),
 
   ...OTHER_FACTORY_BASE_TYPES,
 ]);

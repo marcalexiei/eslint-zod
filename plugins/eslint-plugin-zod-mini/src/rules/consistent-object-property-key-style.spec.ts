@@ -236,6 +236,17 @@ ruleTester.run(consistentObjectPropertyKeyStyle.name, consistentObjectPropertyKe
       `,
     ),
     rename(
+      { name: 'first_name', replacement: 'firstName' },
+      dedent`
+        import * as z from 'zod/mini';
+        z.object({ [\`first_name\`]: z.string() });
+      `,
+      dedent`
+        import * as z from 'zod/mini';
+        z.object({ [\`firstName\`]: z.string() });
+      `,
+    ),
+    rename(
       { name: 'user_name', replacement: 'userName' },
       dedent`
         import * as z from 'zod/mini';

@@ -1,19 +1,23 @@
 import type { ZodExportName } from '@eslint-zod/zod-api';
 
-import { ZOD_BIGINT_SUBTYPE_NAMES, ZOD_NUMBER_SUBTYPE_NAMES } from './zod-numeric-subtype-names.js';
-import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
+import type { ZodSchemaBaseType } from './get-zod-schema-base-type.js';
+import { ZOD_BASE_TYPE_NAMES, getZodSchemaBaseType } from './get-zod-schema-base-type.js';
 
-const SCALAR_FACTORY_NAMES: ReadonlyArray<ZodExportName> = [
+/** Base types whose values are primitives, so freezing them is a no-op. */
+const IMMUTABLE_BASE_TYPES: ReadonlySet<ZodSchemaBaseType | null> = new Set<ZodSchemaBaseType>([
+  'string',
+  'number',
   'bigint',
   'boolean',
-  'enum',
   'literal',
+]);
+
+/** Scalar factories {@link getZodSchemaBaseType} does not map. */
+const UNMAPPED_SCALAR_FACTORY_NAMES: ReadonlyArray<ZodExportName> = [
+  'enum',
   'nan',
   'nativeEnum',
   'null',
-  'number',
-  'string',
-  'stringbool',
   'symbol',
   'templateLiteral',
   'undefined',
@@ -25,24 +29,10 @@ const SCALAR_FACTORY_NAMES: ReadonlyArray<ZodExportName> = [
  * them in `readonly` has no effect on the inferred type (and no runtime
  * effect: freezing a primitive is a no-op).
  *
- * Covers primitives/scalars, number sub-types, and the top-level string
- * formats (they all parse to `string`). Container factories (`object`,
- * `array`, `record`, `map`, `set`, `tuple`, …) are intentionally absent —
- * `readonly` is meaningful there.
+ * Derived from the base types, so the string formats and numeric sub-types
+ * cannot drift from them. Container factories are intentionally absent.
  */
 export const ZOD_IMMUTABLE_SCHEMA_TYPES: ReadonlyArray<string> = Object.freeze([
-  // primitives / scalars
-  ...SCALAR_FACTORY_NAMES,
-
-  // number and bigint sub-types — spread for the same reason as the string formats below
-  ...ZOD_NUMBER_SUBTYPE_NAMES,
-  ...ZOD_BIGINT_SUBTYPE_NAMES,
-
-  // top-level string formats (all parse to `string`) — spread rather than
-  // hand-copied, so a new format cannot be added to one table and forgotten
-  // in the other
-  ...ZOD_STRING_FORMAT_NAMES,
-
-  // `iso` covers member factories such as `z.iso.date()`
-  'iso' satisfies ZodExportName,
+  ...ZOD_BASE_TYPE_NAMES.filter((name) => IMMUTABLE_BASE_TYPES.has(getZodSchemaBaseType(name))),
+  ...UNMAPPED_SCALAR_FACTORY_NAMES,
 ]);

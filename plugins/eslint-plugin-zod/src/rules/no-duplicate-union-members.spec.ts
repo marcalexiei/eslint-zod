@@ -18,6 +18,14 @@ ruleTester.run(noDuplicateUnionMembers.name, noDuplicateUnionMembers, {
       `,
     },
     {
+      name: 'a factory picked by a variable, whatever its name',
+      code: dedent`
+        import * as z from 'zod';
+        declare const union: 'tuple';
+        z[union]([z.string(), z.string()]);
+      `,
+    },
+    {
       name: 'members that differ only in arguments',
       code: dedent`
         import * as z from 'zod';

@@ -56,6 +56,17 @@ ruleTester.run(noSchemaWithIsOptional.name, noSchemaWithIsOptional, {
   ],
   invalid: [
     {
+      name: 'a shape property read through a variable key',
+      code: dedent`
+        import * as z from 'zod';
+        const user = z.object({ name: z.string() });
+        for (const key of Object.keys(user.shape)) {
+          void user.shape[key].isOptional();
+        }
+      `,
+      errors: [{ messageId: 'useSafeParse', line: 4 }],
+    },
+    {
       name: 'schema bound to a const or a let that is never reassigned',
       code: dedent`
         import * as z from 'zod';

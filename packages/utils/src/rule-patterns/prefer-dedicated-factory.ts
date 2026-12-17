@@ -24,7 +24,7 @@ export interface PreferDedicatedFactoryOptions<TMessageIds extends string> {
    * With one of them between the factory and the modifier, the fix is withheld:
    * hoisting the modifier into the factory would let that method override it.
    */
-  overridingMethods?: ReadonlyArray<string>;
+  overridingMethods: ReadonlyArray<string>;
 
   /** Message reported on the modifier call. */
   messageId: TMessageIds;
@@ -69,7 +69,7 @@ export function buildPreferDedicatedFactoryCreate<TMessageIds extends string>(
     factoryName,
     modifierMethods,
     replacementFactoryName,
-    overridingMethods = [],
+    overridingMethods,
     messageId,
   } = options;
 

@@ -1,10 +1,7 @@
-import { ZOD_MUTATING_CHECK_NAMES, zodImportScope } from '@eslint-zod/utils';
+import { zodImportScope } from '@eslint-zod/utils';
 import { buildNoTransformInRecordKeyCreate } from '@eslint-zod/utils/rule-builders/no-transform-in-record-key';
-import type { ZodMethodName } from '@eslint-zod/zod-api';
 
 import { createZodPluginRule } from '../meta.js';
-
-const TRANSFORM_METHODS = [...ZOD_MUTATING_CHECK_NAMES, 'transform' satisfies ZodMethodName];
 
 export const noTransformInRecordKey = createZodPluginRule({
   name: 'no-transform-in-record-key',
@@ -21,5 +18,5 @@ export const noTransformInRecordKey = createZodPluginRule({
     schema: [],
   },
   defaultOptions: [],
-  create: buildNoTransformInRecordKeyCreate(zodImportScope, TRANSFORM_METHODS),
+  create: buildNoTransformInRecordKeyCreate(zodImportScope),
 });

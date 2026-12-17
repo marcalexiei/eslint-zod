@@ -778,6 +778,19 @@ ruleTester.run(preferValidate.name, preferValidate, {
       `,
     ),
     suggest(
+      'template literal properties',
+      dedent`
+        import * as z from 'zod/mini';
+        const schema = z.string();
+        schema[\`safeParse\`](data)[\`success\`];
+      `,
+      dedent`
+        import * as z from 'zod/mini';
+        const schema = z.string();
+        z.validate(schema, data);
+      `,
+    ),
+    suggest(
       'parenthesized schema and parse result',
       dedent`
         import * as z from 'zod/mini';
@@ -855,17 +868,6 @@ ruleTester.run(preferValidate.name, preferValidate, {
         import * as z from 'zod/mini';
         const schema = z.string();
         schema.safeParse(data). /* keep */ success;
-      `,
-    ),
-    suggest(
-      'default import',
-      dedent`
-        import z from 'zod/mini';
-        z.string().safeParse(data).success;
-      `,
-      dedent`
-        import z from 'zod/mini';
-        z.validate(z.string(), data);
       `,
     ),
     suggest(

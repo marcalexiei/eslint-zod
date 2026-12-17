@@ -22,6 +22,20 @@ type SchemasOf<TModule, TSchema> = Extract<
   TSchema
 >;
 
+/** The exports of a module whose call returns a `TSchema`; a call typed `any` or `never` matches nothing. */
+type FactoriesOf<TModule, TSchema> = {
+  [K in keyof TModule]: TModule[K] extends (...args: never) => infer TReturn
+    ? IsAny<TReturn> extends true
+      ? never
+      : [TReturn] extends [never]
+        ? never
+        : TReturn extends TSchema
+          ? K
+          : never
+    : never;
+}[keyof TModule] &
+  string;
+
 /** The method names across a union of schema types. */
 type MethodNamesOf<TSchemas> = TSchemas extends unknown
   ? { [K in keyof TSchemas]-?: TSchemas[K] extends AnyFunction ? K : never }[keyof TSchemas] &
@@ -61,4 +75,10 @@ export type ZodCoreExportName = Checked<Extract<keyof typeof zc, string>, 'ZodCo
 export type ZodIsoMemberName = Checked<
   `iso.${Extract<keyof typeof z.iso, string>}`,
   'ZodIsoMemberName'
+>;
+
+/** A top-level `zod` factory whose call builds a `ZodNumber`, its formats (`int`, `float32`, …) included. */
+export type ZodNumberFactoryName = Checked<
+  FactoriesOf<typeof z, z.ZodNumber>,
+  'ZodNumberFactoryName'
 >;

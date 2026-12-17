@@ -83,7 +83,7 @@ describe('recommended config', () => {
 describe('config usage', () => {
   it.each(['file.mts', 'file.cts'])('lints %s files', (filename) => {
     const messages = new Linter().verify(
-      "import core from 'zod/v4/core';\n",
+      "import { safeParse } from 'zod/v4/core';\n",
       [plugin.configs.recommended],
       filename,
     );

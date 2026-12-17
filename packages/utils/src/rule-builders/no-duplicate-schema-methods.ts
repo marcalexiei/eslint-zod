@@ -6,7 +6,7 @@ import { areSameArguments } from '../are-same-arguments.js';
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
 import type { ZodSchemaMeta } from '../detect-zod-schema-root-node.js';
-import { getArgumentValue } from '../get-binding-initializer.js';
+import { getArgumentValue, isTypeAssertion } from '../get-binding-initializer.js';
 import { mayRewriteZodValue } from '../has-opaque-zod-check.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
 import type { RuleContext, RuleListener, SourceCode } from '../rule-types.js';
@@ -79,6 +79,9 @@ const KEY_ADDING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
 
 /** Whether evaluating `node` again gives the same value, so equal text means an equal argument. */
 function isSameOnEachRead(node: TSESTree.Node): boolean {
+  if (isTypeAssertion(node)) {
+    return isSameOnEachRead(node.expression);
+  }
   switch (node.type) {
     case AST_NODE_TYPES.Identifier:
     case AST_NODE_TYPES.Literal:
@@ -93,9 +96,6 @@ function isSameOnEachRead(node: TSESTree.Node): boolean {
       return isSameOnEachRead(node.argument);
     case AST_NODE_TYPES.MemberExpression:
       return isSameOnEachRead(node.object) && (!node.computed || isSameOnEachRead(node.property));
-    case AST_NODE_TYPES.TSAsExpression:
-    case AST_NODE_TYPES.TSSatisfiesExpression:
-      return isSameOnEachRead(node.expression);
     default:
       return false;
   }
