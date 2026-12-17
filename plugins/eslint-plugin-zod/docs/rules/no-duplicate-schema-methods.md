@@ -12,6 +12,7 @@ This rule disallows calling the same Zod schema method more than once within a s
 
 Methods that are designed to be chained multiple times are excluded from this check: `.regex()`, `.includes()`, `.startsWith()`, `.endsWith()`, and `.overwrite()`, since each call applies an independent constraint or transformation — matching a string against two different patterns is common, unlike calling `.min()` twice with different values.
 The object reshaping methods (`.extend()`, `.safeExtend()`, `.merge()`, `.omit()`, `.pick()`), `.brand()`, `.meta()`, `.multipleOf()`, `.step()` and `.check()` / `.with()` are excluded for the same reason.
+So is `.openapi()`, which `@hono/zod-openapi` and `zod-to-openapi` add: each call merges more metadata.
 `.partial()`, `.exactPartial()`, `.required()`, `.exclude()` and `.extract()` repeat only with the same argument:
 `.partial().partial()` is reported, `.partial({ a: true }).partial({ b: true })` is not.
 An argument containing a call may differ each time, so it is not compared.
@@ -25,7 +26,7 @@ A repeat is reported only while the earlier call is still in effect:
   A form that is neither a string nor a constant bound to one is not compared.
 - `.describe()` does not depend on the value.
   It ends at a method that builds a new schema without it, such as `.optional()` or `.partial()`,
-  at `.register()`, at a custom check, and at any `.meta()` but an inline object without `description`.
+  at `.register()`, at `.openapi()`, at a custom check, and at any `.meta()` but an inline object without `description`.
 - Wrappers and object modes survive what follows them, so one of the two calls is redundant:
   `.strict().loose().strict()` behaves as `.loose().strict()`.
   `.catch()`, `.nonoptional()` and `.readonly()` end at a method that may change the value.

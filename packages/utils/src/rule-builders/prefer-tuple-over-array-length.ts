@@ -62,7 +62,7 @@ export function buildPreferTupleOverArrayLengthCreate(
       collectZodChainMethods,
       collectZodSchemaConstraints,
       isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value' });
+    } = scope.createTracker({ kind: 'value', settings: context.settings });
 
     return createSchemaVisitor({
       schemaType: 'array',

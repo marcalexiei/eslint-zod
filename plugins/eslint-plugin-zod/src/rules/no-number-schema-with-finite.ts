@@ -23,6 +23,7 @@ export const noNumberSchemaWithFinite = createZodPluginRule({
   create(context) {
     const { createSchemaVisitor, findZodChainedMethod } = zodImportScope.createTracker({
       kind: 'value',
+      settings: context.settings,
     });
 
     return createSchemaVisitor({

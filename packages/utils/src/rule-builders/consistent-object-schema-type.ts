@@ -21,7 +21,10 @@ export function buildConsistentObjectSchemaTypeCreate(
   options: Readonly<OptionsWithDefaults<[ConsistentObjectSchemaTypeOptions]>>,
 ) => RuleListener {
   return function create(context, [{ allow: allowedList }]) {
-    const { createSchemaVisitor, getZodChainFactory } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor, getZodChainFactory } = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+    });
 
     return createSchemaVisitor({
       schemaType: ZOD_OBJECT_METHODS,

@@ -31,7 +31,7 @@ export function buildNoTransformInRecordKeyCreate(
       collectZodChainMethods,
       collectZodSchemaConstraints,
       isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value' });
+    } = scope.createTracker({ kind: 'value', settings: context.settings });
 
     function findTransform(schema: TSESTree.CallExpression): TSESTree.Node | undefined {
       // The factory itself can be the transform; the constraint list starts after it.

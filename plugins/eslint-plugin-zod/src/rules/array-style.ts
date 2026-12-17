@@ -44,7 +44,7 @@ export const arrayStyle = createZodPluginRule<[Options], MessageIds>({
     const { sourceCode } = context;
 
     const { createSchemaVisitor, collectZodChainMethods, isZodFactoryChainItem, resolveZodImport } =
-      zodImportScope.createTracker({ kind: 'value', sourceCode });
+      zodImportScope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
 
     return createSchemaVisitor({
       onSchema(node, zodSchemaMeta): void {

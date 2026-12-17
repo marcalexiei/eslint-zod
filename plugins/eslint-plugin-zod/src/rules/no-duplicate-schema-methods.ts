@@ -14,6 +14,7 @@ import { createZodPluginRule } from '../meta.js';
  *   is common (e.g. matching against multiple patterns)
  * - `extend` / `safeExtend` / `merge` / `omit` / `pick` — each call reshapes the object again
  * - `meta` — each call merges more metadata
+ * - `openapi` — added by `@hono/zod-openapi` and `zod-to-openapi`, it merges metadata like `meta`
  * - `multipleOf` / `step` — two divisors constrain independently
  * - `overwrite` — each call applies an independent transformation
  * - `refine` / `superRefine` — each call adds an independent refinement
@@ -25,24 +26,27 @@ import { createZodPluginRule } from '../meta.js';
  * `partial`, `exactPartial`, `required`, `exclude` and `extract` repeat only with the same argument.
  */
 const EXCLUDED_METHODS = [
-  'brand',
-  'endsWith',
-  'extend',
-  'includes',
-  'merge',
-  'meta',
-  'multipleOf',
-  'omit',
-  'overwrite',
-  'pick',
-  'refine',
-  'regex',
-  'register',
-  'safeExtend',
-  'startsWith',
-  'step',
-  'superRefine',
-] as const satisfies ReadonlyArray<ZodMethodName>;
+  ...([
+    'brand',
+    'endsWith',
+    'extend',
+    'includes',
+    'merge',
+    'meta',
+    'multipleOf',
+    'omit',
+    'overwrite',
+    'pick',
+    'refine',
+    'regex',
+    'register',
+    'safeExtend',
+    'startsWith',
+    'step',
+    'superRefine',
+  ] as const satisfies ReadonlyArray<ZodMethodName>),
+  'openapi',
+] as const;
 
 export const noDuplicateSchemaMethods = createZodPluginRule({
   name: 'no-duplicate-schema-methods',

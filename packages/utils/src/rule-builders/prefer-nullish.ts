@@ -35,7 +35,7 @@ export function buildPreferNullishCreate(
       collectZodChainMethods,
       getNamedImportLocal,
       getZodChainFactory,
-    } = scope.createTracker({ kind: 'value' });
+    } = scope.createTracker({ kind: 'value', settings: context.settings });
 
     /**
      * Fixer that renames the factory of a wrapper call to `nullish`.

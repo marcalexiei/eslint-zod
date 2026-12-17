@@ -47,7 +47,7 @@ export function buildPreferValidateCreate(
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
     const { sourceCode } = context;
-    const tracker = scope.createTracker({ kind: 'value', sourceCode });
+    const tracker = scope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
     const calls: Array<TSESTree.CallExpression> = [];
     const identifiers = new Set<string>();
 
@@ -296,6 +296,7 @@ export function buildPreferValidateCreate(
       } else {
         const target = validationTarget(declaration, replacement, call);
         if (target.edit) {
+          unsupported = !tracker.acceptsNamedZodImports(declaration);
           edits.push(target.edit);
         }
         if (imported) {

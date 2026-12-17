@@ -255,14 +255,71 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
       `,
     },
     {
-      name: 'meta() before describe() or register() — reported without a fix',
+      name: 'meta() before describe() or register() that may write one of its keys — reported without a fix',
       code: dedent`
         import * as z from 'zod';
-        z.string().meta({ description: 'a' }).describe('b');
-        z.string().meta({ title: 'a' }).register(registry, { title: 'b' }).min(1);
+        z.string().meta({ description: 'The email' }).describe('The email address');
+        z.string().meta({ deprecated: true }).meta({ description: 'The email' }).describe('The email address');
+        z.string().meta({ title: 'Email' }).register(z.globalRegistry, { description: 'The email' }).min(1);
+      `,
+      errors: Array.from({ length: 3 }, (_, index) => ({
+        messageId: 'metaNotLast' as const,
+        line: index + 2,
+      })),
+      output: null,
+    },
+    {
+      name: 'meta() with an id — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().meta({ id: 'Name' }).describe('The name');
+        z.string().meta({ id: 'Name' }).min(1);
+        z.string().meta({ id: 'Name' }).meta({ title: 'Name' }).min(1);
+      `,
+      errors: Array.from({ length: 3 }, (_, index) => ({
+        messageId: 'metaNotLast' as const,
+        line: index + 2,
+      })),
+      output: null,
+    },
+    {
+      name: 'meta() with keys that cannot be read — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().meta(extra).min(1);
+      `,
+      errors: [{ messageId: 'metaNotLast' }],
+      output: null,
+    },
+    {
+      name: 'meta() in a chain with openapi(), added by zod-to-openapi — reported without a fix',
+      code: dedent`
+        import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
+        import * as z from 'zod';
+        extendZodWithOpenApi(z);
+        z.string().meta({ description: 'Name' }).openapi({ example: 'John Doe' });
+        z.string().openapi({ example: 'John Doe' }).meta({ title: 'Name' }).min(1);
+        z.string().openapi('Role').meta({ deprecated: true }).readonly();
+      `,
+      errors: Array.from({ length: 3 }, (_, index) => ({
+        messageId: 'metaNotLast' as const,
+        line: index + 4,
+      })),
+      output: null,
+    },
+    {
+      name: 'meta() past describe() writing other keys',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().meta({ title: 'Name' }).describe('The name');
+        z.string().describe('A name').meta({ description: 'The user name', examples: ['ada'] }).min(1);
       `,
       errors: [{ messageId: 'metaNotLast' }, { messageId: 'metaNotLast' }],
-      output: null,
+      output: dedent`
+        import * as z from 'zod';
+        z.string().describe('The name').meta({ title: 'Name' });
+        z.string().describe('A name').min(1).meta({ description: 'The user name', examples: ['ada'] });
+      `,
     },
     {
       name: 'comment in the rewritten text — reported without a fix',

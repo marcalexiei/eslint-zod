@@ -73,7 +73,14 @@ Each plugin is scoped to its own import sources via the `ZodImportScope` class i
 - `zodMiniImportScope` (`eslint-plugin-zod-mini`) — `'zod/mini'`, `'zod/v4-mini'`
 - `zodCoreImportScope` (`eslint-plugin-zod-core`) — `'zod/v4/core'`
 
-There is no 'all' scope — rules in `eslint-plugin-zod` never fire on `zod/mini` imports and vice versa. Each rule guards itself with `scope.isAllowed(sourceValue)` at the top of its visitor.
+There is no 'all' scope — rules in `eslint-plugin-zod` never fire on `zod/mini` imports and vice versa. Rules see only the scope's imports through its tracker.
+
+Users add sources per plugin through `settings.<plugin>.importSources` (`zod`, `zod-mini`, `zod-core`).
+`scope.getSources(context.settings)` reads them, along with the scope's own sources.
+A `{ source, export }` entry is a module whose one export is zod's namespace (`@hono/zod-openapi` exports `z`), so only that specifier is tracked.
+`createTracker` therefore requires `settings: context.settings`: omitting it would silently ignore them.
+`scope.isAllowed` still means the built-in sources only, which is all `consistent-import` and `consistent-import-source` report on,
+and a fixer that adds a named import must check the tracker's `acceptsNamedZodImports(declaration)` first.
 
 ### Shared utilities (`@eslint-zod/utils`)
 
@@ -141,10 +148,14 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
 - `readsZodSchemaKind(sourceCode, call)` — whether later code may depend on the kind of schema `call` builds: a property read, `instanceof`, or `.unwrap()`, `.removeDefault()`, `.removeCatch()`, `.apply()`, directly or through a local variable. Once the schema is passed, stored or returned, any such read in the file counts; other files are not seen. A fixer that removes a wrapper or swaps the schema must withhold its fix there.
 - `restoresZodMetadata(node, chainIndex?)` (tracker method) — whether removing a call would bring back metadata it dropped (`.meta({ title: 't' }).readonly()`), which a fixer must also withhold on.
   With a `sourceCode` it also reads the calls behind a local binding; `chainIndex` still indexes `node`'s own chain
+- `isZodMetadataWritingMethod(name)` (internal) — whether a method writes metadata: `.describe()`, `.meta()`, `.register()`, and `.openapi()`.
+  `@hono/zod-openapi` and `zod-to-openapi` add `.openapi()` to Zod's prototype, so it is the one non-Zod name the rules know.
+- `getZodMetadataKeys(call)` — the keys a `.meta()` call writes, `null` when they cannot be read.
+  A fixer moving `.meta()` past `.register()` or `.openapi()` withholds its fix, and past `.describe()` when `.meta()` may write `description`
 - `hasParenthesizedReceiver(member)` — whether a member's object is parenthesized (`(z.string()).min(1)`). A fixer that cuts at `member.object.range[1]` must check it and withhold the fix, or it leaves the closing parenthesis behind; both helpers above already do
 - `buildZodConstraintsRemoveFix` — removes a set of `ZodSchemaConstraint`s from a chain, whatever their origin: chained constraints are removed as methods; check-argument constraints remove the whole containing `.check(...)`, but only when every argument of that call is targeted (never orphans an unrelated check). Returns `null` when removal is unsafe, so callers report without fixing.
 - `buildZodWrapperUnwrapFix` — replaces a single-argument wrapper call with its argument (e.g. `z.readonly(z.string())` → `z.string()`), preserving any chain on the wrapper; returns `null` when the call doesn't have exactly one non-spread argument, when that argument is not an identifier, member or call and the wrapper is not itself an argument (it could need parentheses), or when a comment would be dropped.
-- `zodImportScope` / `zodMiniImportScope` / `zodCoreImportScope` — pre-built `ZodImportScope` instances; use `scope.isAllowed(source)` to check whether a source belongs to the plugin's scope
+- `zodImportScope` / `zodMiniImportScope` / `zodCoreImportScope` — pre-built `ZodImportScope` instances; `scope.isAllowed(source)` checks the built-in sources only, so a rule reads imports through the tracker, which also sees configured ones
 - `ZOD_NON_SCHEMA_PRODUCING_METHODS` — array of method names that do not return a schema (parse, codec, error formatters)
 - `isZodSchemaFactoryName(name)` / `isZodSchemaFactoryCall(meta)` — whether a factory, or a detected chain, builds a schema.
   Detection accepts any `z.<name>()`, so a rule acting on "this is a schema" must gate on the call form —

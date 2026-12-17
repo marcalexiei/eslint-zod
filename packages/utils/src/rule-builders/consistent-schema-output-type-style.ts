@@ -28,7 +28,7 @@ export function buildConsistentSchemaOutputTypeStyleCreate(
       getNamedImportOriginal,
       getNamedImportLocal,
       // A name in a type position reaches it through either import form.
-    } = scope.createTracker({ kind: 'all' });
+    } = scope.createTracker({ kind: 'all', settings: context.settings });
 
     return {
       ImportDeclaration: importDeclarationListener,

@@ -184,6 +184,35 @@ export default defineConfig(
 
 The same configs work in Oxlint through their `rules` key.
 
+## Settings
+
+### `importSources`
+
+By default the rules only read imports from `zod/mini` and `zod/v4-mini`; `importSources` adds more:
+
+- a module name, for a module that re-exports all of `zod/mini`;
+- `{ source, export }`, for a module that exports the Zod namespace under one name (`'default'` for its default export):
+  only that import is read.
+
+Entries match the import path as written, so use a path alias rather than a relative path.
+A built-in or repeated entry is an error.
+
+```ts
+// eslint.config.js
+export default defineConfig(eslint.configs.recommended, eslintPluginZodMini.configs.recommended, {
+  settings: {
+    'zod-mini': {
+      importSources: ['~/lib/zod-mini', { source: '~/lib/schemas', export: 'z' }],
+    },
+  },
+});
+```
+
+Oxlint reads `settings` at the top level only, not inside `overrides`, so it applies to every file.
+
+`consistent-import` leaves configured sources alone, since its fixes could break them.
+`consistent-import-source` never reports one; list it in the rule's `sources` option to require it.
+
 ## Zod peer dependency version
 
 `eslint-plugin-zod-mini` is designed for projects that use `zod@^4` (specifically `zod/mini`).

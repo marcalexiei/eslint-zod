@@ -23,6 +23,9 @@ The rule ensures that:
 - All Zod Mini usages are updated to match the selected import style.
 - Type-only imports are respected (`import type` when applicable).
 
+Sources added through the [`importSources` setting](../../README.md#importsources) are left alone:
+a module that provides Zod may not offer every import form, so a rewrite could break it.
+
 ## Why?
 
 - **Consistency**: avoids mixed import styles within and across files.

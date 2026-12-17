@@ -188,6 +188,18 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
       output: null,
     },
     {
+      name: 'no fix across openapi(), added by zod-to-openapi and treated like zod metadata',
+      options: [{ preferredMethod: 'optional' }],
+      code: dedent`
+        import * as z from 'zod';
+        z.string().optional().openapi({ example: 'ada' }).default('ada');
+      `,
+      errors: [
+        { messageId: 'noOptionalAndDefaultTogetherRemoveMethod', data: { method: 'default' } },
+      ],
+      output: null,
+    },
+    {
       name: 'no fix before removeDefault(), which reads the removed wrapper',
       options: [{ preferredMethod: 'optional' }],
       code: dedent`

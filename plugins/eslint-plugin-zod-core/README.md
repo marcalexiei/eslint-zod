@@ -134,6 +134,35 @@ export default defineConfig({
 });
 ```
 
+## Settings
+
+### `importSources`
+
+By default the rules only read imports from `zod/v4/core`; `importSources` adds more,
+such as a project module re-exporting it or `zod` itself, whose `core` export is this namespace:
+
+- a module name, for a module that re-exports all of `zod/v4/core`;
+- `{ source, export }`, for a module that exports the Zod namespace under one name (`'default'` for its default export):
+  only that import is read.
+
+Entries match the import path as written, so use a path alias rather than a relative path.
+A built-in or repeated entry is an error.
+
+```ts
+// eslint.config.js
+export default defineConfig(eslint.configs.recommended, eslintPluginZodCore.configs.recommended, {
+  settings: {
+    'zod-core': {
+      importSources: ['~/lib/zod-core', { source: 'zod', export: 'core' }],
+    },
+  },
+});
+```
+
+Oxlint reads `settings` at the top level only, not inside `overrides`, so it applies to every file.
+
+`consistent-import` leaves configured sources alone, since its fixes could break them.
+
 ## Peer dependencies
 
 `eslint`, `oxlint` and `zod` are all optional peer dependencies.

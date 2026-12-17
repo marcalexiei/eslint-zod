@@ -20,7 +20,8 @@ This rule reports:
 
 A refinement is anything that adds a check: `.refine()`, `.superRefine()`, `.check()`, `.with()` and `.overwrite()`.
 Called with no argument, `.check()` and `.with()` add none.
-Zod keeps the checks through `.describe()`, `.meta()`, `.brand()`, `.register()`, `.clone()` without arguments, `.required()`, `.extend()`, `.safeExtend()`, `.catchall()` and the unknown-key methods (`.strict()`, `.strip()`, `.loose()`, `.passthrough()`), so the rule follows the object through them.
+Zod keeps the checks through `.describe()`, `.meta()`, `.openapi()`, `.brand()`, `.register()`, `.clone()` without arguments, `.required()`, `.extend()`, `.safeExtend()`, `.catchall()` and the unknown-key methods (`.strict()`, `.strip()`, `.loose()`, `.passthrough()`), so the rule follows the object through them.
+`.openapi()` is the method `@hono/zod-openapi` and `zod-to-openapi` add.
 `.merge()` takes the refinements of its argument.
 
 The object is followed through `const` bindings, and `let` bindings that are never reassigned,

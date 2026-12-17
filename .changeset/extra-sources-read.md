@@ -1,0 +1,7 @@
+---
+'eslint-plugin-zod': minor
+'eslint-plugin-zod-mini': minor
+'eslint-plugin-zod-core': minor
+---
+
+feat: add the `importSources` setting, so rules also read Zod imported through a module that re-exports it.

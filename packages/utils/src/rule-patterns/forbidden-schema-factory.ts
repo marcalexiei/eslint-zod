@@ -22,7 +22,10 @@ export function buildForbiddenSchemaFactoryCreate<TMessageIds extends string>(
   const { scope, factoryName, messageId } = options;
 
   return function create(context) {
-    const { createSchemaVisitor } = scope.createTracker({ kind: 'value' });
+    const { createSchemaVisitor } = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+    });
 
     return createSchemaVisitor({
       schemaType: factoryName,

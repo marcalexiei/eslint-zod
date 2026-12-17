@@ -1,4 +1,9 @@
-import { hasCommentInRange, hasParenthesizedReceiver, zodImportScope } from '@eslint-zod/utils';
+import {
+  getZodMetadataKeys,
+  hasCommentInRange,
+  hasParenthesizedReceiver,
+  zodImportScope,
+} from '@eslint-zod/utils';
 
 import { createZodPluginRule } from '../meta.js';
 
@@ -22,7 +27,7 @@ export const preferMetaLast = createZodPluginRule({
       collectZodChainMethods,
       getZodSchemaChainEnd,
       isZodFactoryChainItem,
-    } = zodImportScope.createTracker({ kind: 'value' });
+    } = zodImportScope.createTracker({ kind: 'value', settings: context.settings });
 
     return createSchemaVisitor({
       onSchema(node): void {
@@ -53,12 +58,24 @@ export const preferMetaLast = createZodPluginRule({
               return null;
             }
 
-            // Moved past `.describe()` or `.register()`, a `.meta()` would win over the metadata they write.
+            // OpenAPI libraries read `.meta()` differently depending on where it is called.
+            if (chain.some((c) => c.name === 'openapi')) {
+              return null;
+            }
+
             const firstMisplaced = metaMembers.findIndex((member) => member !== null);
+            const passed = chain.slice(firstMisplaced, lastOtherIndex + 1).map((c) => c.name);
+            // Later writers win, registries are unreadable, and a clone drops an earlier `id`.
             if (
-              chain
-                .slice(firstMisplaced, lastOtherIndex + 1)
-                .some((c) => c.name === 'describe' || c.name === 'register')
+              passed.includes('register') ||
+              misplaced.some((it) => {
+                const keys = getZodMetadataKeys(it.node);
+                return (
+                  keys === null ||
+                  keys.has('id') ||
+                  (passed.includes('describe') && keys.has('description'))
+                );
+              })
             ) {
               return null;
             }

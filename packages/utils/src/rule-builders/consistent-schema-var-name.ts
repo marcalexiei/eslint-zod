@@ -28,6 +28,7 @@ export function buildConsistentSchemaVarNameCreate(
   return function create(context, [{ before, after }]) {
     const { importDeclarationListener, detectZodSchemaRootNode } = scope.createTracker({
       kind: 'value',
+      settings: context.settings,
     });
 
     return {

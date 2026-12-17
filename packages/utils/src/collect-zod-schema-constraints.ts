@@ -73,7 +73,7 @@ export function isZodCheckMethodName(name: string): boolean {
  * but still counted in `argumentCount` so fixers can tell whether removing a whole `.check(...)` would orphan an unrelated argument.
  *
  * Internal:
- * rules use the bound `collectZodSchemaConstraints(node)` from `scope.createTracker({ kind: 'value' })`,
+ * rules use the bound `collectZodSchemaConstraints(node)` from `scope.createTracker({ kind: 'value', settings })`,
  * which supplies the chain, the detector bound to the file's imports,
  * and `isZodImportName` to tell the factory from a local schema.
  */

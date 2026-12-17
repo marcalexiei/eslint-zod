@@ -88,6 +88,7 @@ export function buildPreferTopLevelFactoryCreate<
     const { createSchemaVisitor, findZodChainedMethod, isZodFactoryChainItem } =
       scope.createTracker({
         kind: 'value',
+        settings: context.settings,
       });
 
     return createSchemaVisitor({

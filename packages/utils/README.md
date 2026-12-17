@@ -37,13 +37,14 @@ Only what the plugins import; every other helper is internal to this package.
 - `createPluginMeta(packageJSONURL)` — a plugin's `name`, `version`, `getRuleURL` and `createRule`, read from its `package.json`; rule docs are expected at `docs/rules/<rule-name>.md` under `repository.directory`; type `RuleCreator`
 - `createPluginConfig(plugin, { namespace, name, rules })` — a flat config named `<plugin name>/<name>` that registers `plugin` under `namespace` for every JS/TS extension; types `CompatibleConfig`, `CompatiblePlugin`, the `eslint`-free shapes a plugin's declarations expose
 - `indexRulesByName(rules)` — a plugin's `rules` map, keyed by each rule's `name`
-- `zodImportScope`, `zodMiniImportScope`, `zodCoreImportScope` — each plugin's import scope; `scope.createTracker({ kind, sourceCode? })` gives a rule its per-file tracker (type `ZodSchemaImportTracker`), whose members are documented in its source
+- `zodImportScope`, `zodMiniImportScope`, `zodCoreImportScope` — each plugin's import scope; `scope.createTracker({ kind, settings, sourceCode? })` gives a rule its per-file tracker (type `ZodSchemaImportTracker`), whose members are documented in its source
 - type `ZodSchemaMeta` — what schema detection returns
 - `getZodSchemaFactoryName(meta)` — the factory a detected chain builds its schema with: `meta.schemaType`, except that `coerce.<name>()` gives `<name>`
 - `buildZodChainRemoveMethodFix(opts)` — remove one method from a chain
 - `hasCommentInRange(sourceCode, range)` — whether a comment sits inside a range a fixer is about to remove or rewrite
 - `readsZodSchemaKind(sourceCode, call)` — whether later code may read the kind of schema `call` builds (a property read, `instanceof`, `.unwrap()`, `.removeDefault()`, `.removeCatch()`, `.apply()`), so a fixer must not remove a wrapper or swap the schema there. Once the schema is passed, stored or returned, any such read in the file counts; other files are not seen
 - `hasParenthesizedReceiver(member)` — whether a member expression's object is wrapped in parentheses (`(z.string()).min(1)`)
+- `getZodMetadataKeys(call)` — the keys a metadata call writes, from its inline object arguments: `null` when they cannot be read, as for `.register()`
 - `findVariable(scope, name)` — the variable `name` resolves to from `scope` outward, `null` when nothing declares it; a fixer checks with it that the import it writes against is not shadowed at the fix
 - `ZOD_NON_SCHEMA_PRODUCING_METHODS` — Zod method names that do not return a schema
 - `ZOD_RECORD_FACTORY_NAMES` — the record factories (`record`, `partialRecord`, `looseRecord`), whose first argument is the key schema
@@ -54,7 +55,7 @@ Only what the plugins import; every other helper is internal to this package.
 
 The slice of the linter's rule API the helpers read. The types are structural, so ESLint's and typescript-eslint's own objects are assignable to them and no linter has to be installed: the package's only typescript-eslint dependency is `@typescript-eslint/types`, for the AST.
 
-- `RuleContext`, `RuleListener`, `RuleModule`, `RuleMeta` — the rule itself
+- `RuleContext`, `RuleListener`, `RuleModule`, `RuleMeta`, `Settings` — the rule itself and the config's shared settings
 - `JSONSchema4` — the type of `meta.schema`, vendored from typescript-eslint so its `RuleTester` accepts the rule modules
 - `RuleFix`, `RuleFixer`, `ReportDescriptor`, `ReportFixFunction`, `ReportSuggestionArray`, `SuggestionReportDescriptor` — reports and fixes
 - `SourceCode`, `TokenSearchOptions`, `Scope`, `ScopeVariable`, `ScopeDefinition`, `ScopeReference` — source and scope access

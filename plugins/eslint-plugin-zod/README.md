@@ -201,6 +201,36 @@ export default defineConfig(
 
 The same configs work in Oxlint through their `rules` key.
 
+## Settings
+
+### `importSources`
+
+By default the rules only read imports from `zod`, `zod/v4` and `zod/v3`; `importSources` adds more,
+such as a project module re-exporting Zod or [`@hono/zod-openapi`](https://github.com/honojs/middleware/tree/main/packages/zod-openapi):
+
+- a module name, for a module that re-exports all of `zod`;
+- `{ source, export }`, for a module that exports the Zod namespace under one name (`'default'` for its default export):
+  only that import is read.
+
+Entries match the import path as written, so use a path alias rather than a relative path.
+A built-in or repeated entry is an error.
+
+```ts
+// eslint.config.js
+export default defineConfig(eslint.configs.recommended, eslintPluginZod.configs.recommended, {
+  settings: {
+    zod: {
+      importSources: ['~/lib/zod', { source: '@hono/zod-openapi', export: 'z' }],
+    },
+  },
+});
+```
+
+Oxlint reads `settings` at the top level only, not inside `overrides`, so it applies to every file.
+
+`consistent-import` leaves configured sources alone, since its fixes could break them.
+`consistent-import-source` never reports one; list it in the rule's `sources` option to require it.
+
 ## Zod peer dependency version
 
 `eslint-plugin-zod` is designed for projects that use `zod@^4`.

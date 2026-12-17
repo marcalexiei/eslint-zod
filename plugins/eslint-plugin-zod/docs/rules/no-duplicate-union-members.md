@@ -61,6 +61,8 @@ The other factories get a suggestion:
 
 With a `zod/v3` import, `z.enum()` keeps the repeat in `options` and in its issues, so it gets a suggestion too,
 and `z.discriminatedUnion()` throws as soon as it is built.
+`zod/v3` is recognized by its import path only,
+so a re-export of it added through the [`importSources` setting](../../README.md#importsources) is fixed as Zod 4.
 
 Neither the fix nor the suggestion is offered when a comment sits between the repeat and the member before it, or when the repeat is parenthesized.
 

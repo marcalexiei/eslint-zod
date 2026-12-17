@@ -19,6 +19,10 @@ const { suggest: suggestAsync } = createSuggestionCases(preferValidate, {
   },
 });
 
+const SETTINGS = {
+  'zod-mini': { importSources: ['~/lib/zod-mini', { source: '~/lib/schemas', export: 'z' }] },
+};
+
 const ruleTester = new RuleTester();
 
 ruleTester.run(preferValidate.name, preferValidate, {
@@ -969,6 +973,55 @@ ruleTester.run(preferValidate.name, preferValidate, {
         import * as z from 'zod/mini';
         import { safeParse } from 'zod/mini';
         z.validate(schema, data);
+      `,
+    ),
+    ...[
+      suggest(
+        'source configured with an export',
+        dedent`
+          import { z } from '~/lib/schemas';
+          const schema = z.string();
+          schema.safeParse(data).success;
+        `,
+        dedent`
+          import { z } from '~/lib/schemas';
+          const schema = z.string();
+          z.validate(schema, data);
+        `,
+      ),
+      report(
+        'source configured with an export cannot take a named import',
+        dedent`
+          import { z } from '~/lib/schemas';
+          const schema = z.string();
+          function f(z) { return schema.safeParse(data).success; }
+        `,
+      ),
+      suggest(
+        'mirror source takes a named import',
+        dedent`
+          import { z } from '~/lib/zod-mini';
+          const schema = z.string();
+          function f(z) { return schema.safeParse(data).success; }
+        `,
+        dedent`
+          import { z, validate } from '~/lib/zod-mini';
+          const schema = z.string();
+          function f(z) { return validate(schema, data); }
+        `,
+      ),
+    ].map((it) => ({ ...it, settings: SETTINGS })),
+    suggest(
+      'shadowed namespace takes a named import',
+      dedent`
+        import { z } from 'zod/mini';
+        const schema = z.string();
+        function f(z) { return schema.safeParse(data).success; }
+      `,
+      dedent`
+        import { z, validate } from 'zod/mini';
+        const schema = z.string();
+        function f(z) { return validate(schema, data); }
       `,
     ),
     suggest(

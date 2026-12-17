@@ -55,6 +55,19 @@ ruleTester.run(
     ],
     invalid: [
       {
+        name: 'configured source, type-only import',
+        code: dedent`
+          import type { z } from '@hono/zod-openapi';
+          type SchemaType = z.infer<typeof Schema>;
+        `,
+        settings: { zod: { importSources: [{ source: '@hono/zod-openapi', export: 'z' }] } },
+        errors: [{ messageId: 'useOutput' }],
+        output: dedent`
+          import type { z } from '@hono/zod-openapi';
+          type SchemaType = z.output<typeof Schema>;
+        `,
+      },
+      {
         name: 'namespace import',
         code: dedent`
           import * as z from 'zod';

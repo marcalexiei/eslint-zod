@@ -13,6 +13,9 @@
 This rule enforces the namespace form for `zod/v4/core` imports: `import * as core from 'zod/v4/core'`.
 Named imports such as `import { $ZodString } from 'zod/v4/core'` are rewritten to it, and their usages are qualified with the namespace.
 
+Sources added through the [`importSources` setting](../../README.md#importsources) are left alone:
+a module that provides Zod may not offer every import form, so a rewrite could break it.
+
 ## Options
 
 <!-- begin auto-generated rule options list -->

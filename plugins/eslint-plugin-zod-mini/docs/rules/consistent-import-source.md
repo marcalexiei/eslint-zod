@@ -15,6 +15,10 @@ This rule enforces consistent import sources for Zod Mini across your project.
 The rule only applies to imports within the `zod/mini` scope: `'zod/mini'` and `'zod/v4-mini'`.
 Imports from `zod`, `zod/v4`, or `zod/v3` are out of scope and are never flagged — use [`zod/consistent-import-source`](../../eslint-plugin-zod/docs/rules/consistent-import-source.md) for those.
 
+Sources added through the [`importSources` setting](../../README.md#importsources) are never reported; list one in `sources` to require it.
+One configured with an `export` is suggested only for an import of Zod's namespace under that name.
+A `sources` entry that is neither built in nor configured is a configuration error.
+
 ---
 
 This rule is part of the `stylistic` config only, since equivalent behavior can be enforced by other, more specialized rules.
@@ -26,9 +30,9 @@ This rule is part of the `stylistic` config only, since equivalent behavior can 
 
 <!-- begin auto-generated rule options list -->
 
-| Name      | Description                             | Type     |
-| :-------- | :-------------------------------------- | :------- |
-| `sources` | An array of allowed Zod import sources. | String[] |
+| Name      | Description                                                                | Type     |
+| :-------- | :------------------------------------------------------------------------- | :------- |
+| `sources` | Allowed Zod import sources: built-in ones, or ones configured in settings. | String[] |
 
 <!-- end auto-generated rule options list -->
 
@@ -87,6 +91,23 @@ This will only allow imports from `'zod/mini'`.
 ```
 
 This will only allow imports from `'zod/v4-mini'`.
+
+### Requiring a Configured Source
+
+```json
+{
+  "settings": {
+    "zod-mini": {
+      "importSources": [{ "source": "~/lib/schemas", "export": "z" }]
+    }
+  },
+  "rules": {
+    "zod-mini/consistent-import-source": ["error", { "sources": ["~/lib/schemas"] }]
+  }
+}
+```
+
+This reports every import from `'zod/mini'` and `'zod/v4-mini'`, so Zod Mini is imported through `'~/lib/schemas'` only.
 
 ## When Not To Use It
 

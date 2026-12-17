@@ -62,6 +62,15 @@ ruleTester.run(preferStrictObject.name, preferStrictObject, {
       output: null,
     },
     {
+      name: 'no fix when it would bring back what openapi() wrote, added by zod-to-openapi',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ name: z.string() }).openapi('User').strict();
+      `,
+      errors: [{ messageId: 'preferStrictObject' }],
+      output: null,
+    },
+    {
       name: 'fixed when optional() drops the description anyway',
       code: dedent`
         import * as z from 'zod';

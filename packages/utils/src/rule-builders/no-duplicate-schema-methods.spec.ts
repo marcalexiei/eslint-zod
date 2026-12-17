@@ -16,6 +16,7 @@ function reportedMethods(
   const methods: Array<unknown> = [];
   const context = {
     sourceCode,
+    settings: {},
     report: (descriptor: { data?: Record<string, unknown> }) => {
       methods.push(descriptor.data?.method);
     },

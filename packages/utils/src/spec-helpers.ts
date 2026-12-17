@@ -2,7 +2,7 @@ import { parseCode } from '@eslint-zod/tooling/vitest/parse-code';
 import type { ParsedCode } from '@eslint-zod/tooling/vitest/parse-code';
 import type { TSESTree } from '@typescript-eslint/types';
 
-import type { SourceCode } from './rule-types.js';
+import type { Settings, SourceCode } from './rule-types.js';
 import type { ZodSchemaImportTracker, ZodTrackerOptions } from './track-zod-schema-imports.js';
 import { zodImportScope } from './zod-import-scope.js';
 import type { ZodImportScope } from './zod-import-scope.js';
@@ -16,11 +16,12 @@ export function track(
   {
     scope = zodImportScope,
     kind = 'value',
-  }: { scope?: ZodImportScope; kind?: ZodTrackerOptions['kind'] } = {},
+    settings = {},
+  }: { scope?: ZodImportScope; kind?: ZodTrackerOptions['kind']; settings?: Settings } = {},
 ): Omit<ParsedCode, 'sourceCode'> & { sourceCode: SourceCode; tracker: ZodSchemaImportTracker } {
   const parsed = parseCode(code);
   const sourceCode = parsed.sourceCode as unknown as SourceCode;
-  const tracker = scope.createTracker({ kind, sourceCode });
+  const tracker = scope.createTracker({ kind, settings, sourceCode });
   for (const declaration of parsed.findAll<TSESTree.ImportDeclaration>('ImportDeclaration')) {
     tracker.importDeclarationListener(declaration);
   }

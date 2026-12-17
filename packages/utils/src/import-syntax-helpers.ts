@@ -22,14 +22,22 @@ export function getImportSyntax(specifier: TSESTree.ImportClause): ImportSyntax 
   return imported.type === AST_NODE_TYPES.Identifier && imported.name === 'z' ? 'named' : null;
 }
 
+/** The export a specifier binds: `'default'` for a default import, `null` for a namespace import. */
+export function getImportedName(specifier: TSESTree.ImportClause): string | null {
+  switch (specifier.type) {
+    case AST_NODE_TYPES.ImportDefaultSpecifier:
+      return 'default';
+    case AST_NODE_TYPES.ImportSpecifier:
+      return 'name' in specifier.imported ? specifier.imported.name : specifier.imported.value;
+    default:
+      return null;
+  }
+}
+
 /** Whether a specifier binds the whole module: `* as X`, `X`, `{ z as X }` or `{ default as X }`. */
 export function bindsWholeModule(specifier: TSESTree.ImportClause): boolean {
-  if (specifier.type !== AST_NODE_TYPES.ImportSpecifier) {
-    return true;
-  }
-  const { imported } = specifier;
-  const name = imported.type === AST_NODE_TYPES.Identifier ? imported.name : imported.value;
-  return name === 'z' || name === 'default';
+  const name = getImportedName(specifier);
+  return name === null || name === 'z' || name === 'default';
 }
 
 /**

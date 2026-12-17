@@ -1008,6 +1008,22 @@ ruleTester.run(preferValidate.name, preferValidate, {
         z.validate(schema, data);
       `,
     ),
+    {
+      ...suggest(
+        'source configured with an export',
+        dedent`
+          import { z } from '@hono/zod-openapi';
+          const schema = z.string();
+          schema.safeParse(data).success;
+        `,
+        dedent`
+          import { z } from '@hono/zod-openapi';
+          const schema = z.string();
+          schema.validate(data);
+        `,
+      ),
+      settings: { zod: { importSources: [{ source: '@hono/zod-openapi', export: 'z' }] } },
+    },
     suggest(
       'shadowed validation import',
       dedent`

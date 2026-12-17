@@ -214,7 +214,11 @@ export function buildNoConflictingChecksCreate(
       collectZodChainConstraints,
       getZodSchemaChainEnd,
       isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value', sourceCode: context.sourceCode });
+    } = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+      sourceCode: context.sourceCode,
+    });
 
     function describe(check: AnalyzedCheck): string {
       const args = check.node.arguments

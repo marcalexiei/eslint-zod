@@ -75,7 +75,7 @@ export function buildPreferDedicatedFactoryCreate<TMessageIds extends string>(
 
   return function create(context) {
     const { createSchemaVisitor, collectZodChainMethods, getZodChainFactory, restoresZodMetadata } =
-      scope.createTracker({ kind: 'value' });
+      scope.createTracker({ kind: 'value', settings: context.settings });
 
     return createSchemaVisitor({
       schemaType: factoryName,

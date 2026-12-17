@@ -45,6 +45,7 @@ export const noNumberSchemaWithSafe = createZodPluginRule({
 
     const { createSchemaVisitor, findZodChainedMethod } = zodImportScope.createTracker({
       kind: 'value',
+      settings: context.settings,
     });
 
     // No top-level factory coerces, so a coerced number keeps its factory and takes `.int()`.

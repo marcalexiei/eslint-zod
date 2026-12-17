@@ -25,7 +25,9 @@ describe('createTracker', () => {
   it('each createTracker() call returns an independent instance', () => {
     const { tracker } = track("import * as z from 'zod';");
     expect(tracker.isZodNamespace('z')).toBe(true);
-    expect(zodImportScope.createTracker({ kind: 'value' }).isZodNamespace('z')).toBe(false);
+    expect(zodImportScope.createTracker({ kind: 'value', settings: {} }).isZodNamespace('z')).toBe(
+      false,
+    );
   });
 });
 
@@ -44,9 +46,9 @@ describe('importDeclarationListener', () => {
     expect(tracker.getNamedImportLocal('number')).toBe('zodNumber');
   });
 
-  it('falls back to the local name for a string-literal import name', () => {
+  it('reads a string-literal import name', () => {
     const { tracker } = track("import { 'string' as s } from 'zod';");
-    expect(tracker.getNamedImportOriginal('s')).toBe('s');
+    expect(tracker.getNamedImportOriginal('s')).toBe('string');
   });
 
   it('ignores sources outside the scope', () => {
@@ -54,6 +56,78 @@ describe('importDeclarationListener', () => {
     const mini = { scope: zodMiniImportScope };
     expect(track("import * as z from 'zod';", mini).tracker.isZodNamespace('z')).toBe(false);
     expect(track("import * as z from 'zod/mini';", mini).tracker.isZodNamespace('z')).toBe(true);
+  });
+});
+
+describe('configured import sources', () => {
+  const settings = {
+    zod: {
+      importSources: [
+        '~/lib/zod',
+        { source: '@hono/zod-openapi', export: 'z' },
+        { source: '~/lib/default', export: 'default' },
+      ],
+    },
+  };
+
+  it.each([
+    ["import * as z from '~/lib/zod';", 'z'],
+    ["import { z as zod } from '~/lib/zod';", 'zod'],
+  ])('tracks a mirror namespace like zod itself: %s', (code, local) => {
+    expect(track(code, { settings }).tracker.isZodNamespace(local)).toBe(true);
+  });
+
+  it('tracks a mirror named import like zod itself', () => {
+    const { tracker } = track("import { string as s } from '~/lib/zod';", { settings });
+    expect(tracker.getNamedImportOriginal('s')).toBe('string');
+  });
+
+  it.each([
+    ["import { z } from '@hono/zod-openapi';", 'z'],
+    ["import { z as zod } from '@hono/zod-openapi';", 'zod'],
+    ["import { createRoute, z } from '@hono/zod-openapi';", 'z'],
+    ["import z from '~/lib/default';", 'z'],
+    ["import { default as zod } from '~/lib/default';", 'zod'],
+  ])('tracks the configured export as the namespace: %s', (code, local) => {
+    const { tracker } = track(code, { settings });
+    expect(tracker.isZodNamespace(local)).toBe(true);
+    expect(tracker.getZodImportBindings().map((binding) => binding.name)).toStrictEqual(['*']);
+  });
+
+  it.each([
+    "import * as z from '@hono/zod-openapi';",
+    "import { createRoute } from '@hono/zod-openapi';",
+    "import * as z from '~/lib/default';",
+    "import { z } from '~/lib/default';",
+  ])('ignores the other specifiers of an export source: %s', (code) => {
+    expect(track(code, { settings }).tracker.getZodImportBindings()).toStrictEqual([]);
+  });
+
+  it('records a type-only namespace export by tracker kind', () => {
+    const code = "import { type z } from '@hono/zod-openapi';";
+    expect(track(code, { settings }).tracker.isZodNamespace('z')).toBe(false);
+    expect(track(code, { settings, kind: 'all' }).tracker.isZodNamespace('z')).toBe(true);
+  });
+
+  it('ignores configured sources without the settings', () => {
+    expect(track("import { z } from '@hono/zod-openapi';").tracker.isZodNamespace('z')).toBe(false);
+  });
+
+  it('tells which declarations accept a named zod export', () => {
+    const { tracker, findAll } = track(
+      [
+        "import * as a from 'zod';",
+        "import * as b from '~/lib/zod';",
+        "import { z } from '@hono/zod-openapi';",
+        "import d from '~/lib/default';",
+      ].join('\n'),
+      { settings },
+    );
+    expect(
+      findAll<TSESTree.ImportDeclaration>('ImportDeclaration').map((declaration) =>
+        tracker.acceptsNamedZodImports(declaration),
+      ),
+    ).toStrictEqual([true, true, false, false]);
   });
 });
 
@@ -188,7 +262,7 @@ describe('createSchemaVisitor', () => {
   ): Array<string> {
     const { findAll } = parseCode(code);
     const seen: Array<string> = [];
-    const visitor = scope.createTracker({ kind: 'value' }).createSchemaVisitor({
+    const visitor = scope.createTracker({ kind: 'value', settings: {} }).createSchemaVisitor({
       schemaType,
       onSchema: (_node, meta) => {
         seen.push(meta.schemaType);
@@ -206,7 +280,7 @@ describe('createSchemaVisitor', () => {
   const CODE = "import * as z from 'zod'; z.string(); z.boolean(); z.number(); lodash.map();";
 
   it('throws for localSchemas when the tracker was built without a sourceCode', () => {
-    const tracker = zodImportScope.createTracker({ kind: 'value' });
+    const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
     expect(() => tracker.createSchemaVisitor({ localSchemas: true, onSchema: () => {} })).toThrow(
       /sourceCode/,
     );
@@ -280,7 +354,7 @@ describe('createTracker kind', () => {
 describe('resolveZodImport', () => {
   it('throws when the tracker was built without a sourceCode', () => {
     const { find } = parseCode('z;');
-    const tracker = zodImportScope.createTracker({ kind: 'value' });
+    const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
     expect(() => tracker.resolveZodImport(find('Identifier'))).toThrow(/sourceCode/);
   });
 
@@ -315,7 +389,7 @@ describe('resolveZodSchema', () => {
 
   it('throws when the tracker was built without a sourceCode', () => {
     const { find } = parseCode('z.string();');
-    const tracker = zodImportScope.createTracker({ kind: 'value' });
+    const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
     expect(() => tracker.resolveZodSchema(find(LAST_CALL))).toThrow(/sourceCode/);
   });
 
@@ -387,7 +461,11 @@ describe('resolveZodSchema', () => {
         },
       },
     }) as SourceCode;
-    const tracker = zodImportScope.createTracker({ kind: 'value', sourceCode: counting });
+    const tracker = zodImportScope.createTracker({
+      kind: 'value',
+      settings: {},
+      sourceCode: counting,
+    });
     tracker.importDeclarationListener(find('ImportDeclaration'));
     const identifier = find('ExpressionStatement > Identifier');
 
@@ -411,7 +489,7 @@ describe('collectZodSchemaChain', () => {
 
   it('throws when the tracker was built without a sourceCode', () => {
     const { find } = parseCode('z.string();');
-    const tracker = zodImportScope.createTracker({ kind: 'value' });
+    const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
     expect(() => tracker.collectZodSchemaChain(find(LAST_CALL))).toThrow(/sourceCode/);
   });
 

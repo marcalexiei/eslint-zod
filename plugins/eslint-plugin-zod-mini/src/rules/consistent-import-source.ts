@@ -21,10 +21,10 @@ export const consistentImportSource = createZodMiniPluginRule({
         properties: {
           sources: {
             type: 'array',
-            description: 'An array of allowed Zod import sources.',
+            description:
+              'Allowed Zod import sources: built-in ones, or ones configured in settings.',
             items: {
               type: 'string',
-              enum: [...zodMiniImportScope.sources],
             },
             minItems: 1,
             uniqueItems: true,

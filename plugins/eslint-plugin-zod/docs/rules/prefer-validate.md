@@ -80,6 +80,8 @@ Imported schemas, parameter schemas, reassigned bindings, dynamic property names
 Stored parse results are ignored when they escape, are exported, are reassigned, have an explicit type annotation, or are used beyond reading `success`.
 Destructuring with defaults, rest properties, or additional properties is ignored.
 Explicit `zod/v3` imports are ignored; the installed Zod version is not detected automatically.
+`zod/v3` is recognized by its import path only,
+so a re-export of it added through the [`importSources` setting](../../README.md#importsources) is still reported.
 
 ## Conflict with `@typescript-eslint/no-unnecessary-condition`
 

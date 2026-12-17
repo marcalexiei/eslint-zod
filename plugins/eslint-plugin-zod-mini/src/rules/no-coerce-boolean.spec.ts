@@ -9,6 +9,16 @@ const { suggest, report } = createSuggestionCases(noCoerceBoolean, {
   suggestionMessageId: 'useStringbool',
 });
 
+const SETTINGS = {
+  'zod-mini': {
+    importSources: [
+      '~/lib/zod-mini',
+      { source: '~/lib/schemas', export: 'z' },
+      { source: '~/lib/zod-mini-default', export: 'default' },
+    ],
+  },
+};
+
 const ruleTester = new RuleTester();
 
 ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
@@ -57,6 +67,14 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
         import * as z from 'zod';
         z.coerce.boolean();
       `,
+    },
+    {
+      name: 'configured source under another plugin key',
+      code: dedent`
+        import * as z from '~/lib/zod-mini';
+        z.coerce.boolean();
+      `,
+      settings: { zod: { importSources: ['~/lib/zod-mini'] } },
     },
   ],
   invalid: [
@@ -132,5 +150,47 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
         z.coerce /* keep */ .boolean();
       `,
     ),
+    ...[
+      suggest(
+        'source configured with an export',
+        dedent`
+          import { z } from '~/lib/schemas';
+          z.coerce.boolean();
+        `,
+        dedent`
+          import { z } from '~/lib/schemas';
+          z.stringbool();
+        `,
+      ),
+      suggest(
+        'mirror source',
+        dedent`
+          import * as z from '~/lib/zod-mini';
+          z.coerce.boolean();
+        `,
+        dedent`
+          import * as z from '~/lib/zod-mini';
+          z.stringbool();
+        `,
+      ),
+      report(
+        'mirror source, named coerce import (no suggestion)',
+        dedent`
+          import { coerce } from '~/lib/zod-mini';
+          coerce.boolean();
+        `,
+      ),
+      suggest(
+        'source configured with a default export',
+        dedent`
+          import z from '~/lib/zod-mini-default';
+          z.coerce.boolean();
+        `,
+        dedent`
+          import z from '~/lib/zod-mini-default';
+          z.stringbool();
+        `,
+      ),
+    ].map((it) => ({ ...it, settings: SETTINGS })),
   ],
 });

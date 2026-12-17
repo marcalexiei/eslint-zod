@@ -37,33 +37,56 @@ export const METADATA_DROPPING_METHODS: ReadonlySet<string> = new Set<ZodMethodN
   'strip',
 ]);
 
-const METADATA_WRITING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
-  'describe',
-  'meta',
-  'register',
+// `.openapi()` is added by `@hono/zod-openapi` and `zod-to-openapi`.
+const METADATA_WRITING_METHODS: ReadonlySet<string> = new Set([
+  ...(['describe', 'meta', 'register'] satisfies Array<ZodMethodName>),
+  'openapi',
 ]);
+
+/** Whether a method writes metadata. */
+export function isZodMetadataWritingMethod(name: string): boolean {
+  return METADATA_WRITING_METHODS.has(name);
+}
+
+/**
+ * The keys a metadata call writes, read from its inline object arguments.
+ * `null` when they cannot be read: no argument, a string, a registry, or a variable.
+ */
+export function getZodMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<string> | null {
+  if (call.arguments.length === 0) {
+    return null;
+  }
+  const keys = new Set<string>();
+  for (const argument of call.arguments) {
+    // Only an inline object: one held in a variable can gain a key later.
+    const value =
+      argument.type === AST_NODE_TYPES.SpreadElement ? null : skipTypeAssertions(argument);
+    if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
+      return null;
+    }
+    for (const property of value.properties) {
+      const key =
+        property.type === AST_NODE_TYPES.Property ? getStaticPropertyName(property) : null;
+      if (key === null) {
+        return null;
+      }
+      keys.add(key);
+    }
+  }
+  return keys;
+}
 
 /** Whether a call may replace the description. */
 export function mayWriteZodDescription(check: Pick<ZodSchemaConstraint, 'name' | 'node'>): boolean {
-  if (check.name !== 'meta') {
-    return METADATA_WRITING_METHODS.has(check.name);
+  if (!isZodMetadataWritingMethod(check.name)) {
+    return false;
   }
-  const argument = check.node.arguments.at(0);
-  if (!argument || argument.type === AST_NODE_TYPES.SpreadElement) {
+  // `.openapi()` returns a schema outside zod's registry, so a later `.describe()` is still read.
+  if (check.name === 'openapi') {
     return true;
   }
-  // Only an inline object: one held in a variable can gain a `description` later.
-  const value = skipTypeAssertions(argument);
-  return (
-    value.type !== AST_NODE_TYPES.ObjectExpression ||
-    value.properties.some((property) => {
-      if (property.type !== AST_NODE_TYPES.Property) {
-        return true;
-      }
-      const key = getStaticPropertyName(property);
-      return key === null || key === 'description';
-    })
-  );
+  const keys = getZodMetadataKeys(check.node);
+  return keys === null || keys.has('description');
 }
 
 function endsMetadata(name: string): boolean {
@@ -88,7 +111,7 @@ export function restoresZodMetadata(
     if (
       name === 'apply' ||
       opaqueIndexes.includes(index) ||
-      constraints.some((it) => it.chainIndex === index && METADATA_WRITING_METHODS.has(it.name))
+      constraints.some((it) => it.chainIndex === index && isZodMetadataWritingMethod(it.name))
     ) {
       return true;
     }

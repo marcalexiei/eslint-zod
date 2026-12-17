@@ -16,6 +16,7 @@ export { hasCommentInRange } from './has-comment-in-range.js';
 export { readsZodSchemaKind } from './reads-zod-schema-kind.js';
 export { hasParenthesizedReceiver } from './has-parenthesized-receiver.js';
 export { findVariable } from './find-variable.js';
+export { getZodMetadataKeys } from './zod-metadata.js';
 
 export { ZOD_NON_SCHEMA_PRODUCING_METHODS } from './zod-non-schema-producing-methods.js';
 export { ZOD_RECORD_FACTORY_NAMES } from './zod-record-factory-names.js';

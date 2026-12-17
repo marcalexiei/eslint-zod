@@ -27,11 +27,14 @@ A rule that overlaps an existing one keeps its own name and documents the overla
 
 ## 1. Rule builder (shared rules only)
 
-1. `packages/utils/src/rule-builders/<rule-name>.ts` — export `build<PascalCaseRuleName>Create(scope: ZodImportScope)`. Get the tracker from `scope.createTracker()` inside `create` and return `createSchemaVisitor(...)` (see below), and prefer `collectZodSchemaConstraints` so one builder handles both chained (`zod`) and `.check(...)` (`zod-mini`) styles.
+1. `packages/utils/src/rule-builders/<rule-name>.ts` — export `build<PascalCaseRuleName>Create(scope: ZodImportScope)`. Get the tracker from `scope.createTracker({ kind, settings: context.settings })` inside `create` and return `createSchemaVisitor(...)` (see below), and prefer `collectZodSchemaConstraints` so one builder handles both chained (`zod`) and `.check(...)` (`zod-mini`) styles.
 2. **Return `createSchemaVisitor`, don't hand-wire listeners.** It wires `ImportDeclaration`, detects the schema root and filters on `schemaType`, so the body starts at the interesting part:
 
    ```ts
-   const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker();
+   const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({
+     kind: 'value',
+     settings: context.settings,
+   });
 
    return createSchemaVisitor({
      schemaType: 'string', // omit for any schema; a readonly tuple narrows `meta.schemaType`

@@ -41,6 +41,19 @@ ruleTester.run(
     ],
     invalid: [
       {
+        name: 'configured source, type-only import',
+        code: dedent`
+          import type { core } from 'zod';
+          type SchemaType = core.infer<typeof Schema>;
+        `,
+        settings: { 'zod-core': { importSources: [{ source: 'zod', export: 'core' }] } },
+        errors: [{ messageId: 'useOutput' }],
+        output: dedent`
+          import type { core } from 'zod';
+          type SchemaType = core.output<typeof Schema>;
+        `,
+      },
+      {
         name: 'namespace import',
         code: dedent`
           import * as core from 'zod/v4/core';

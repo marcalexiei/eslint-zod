@@ -55,7 +55,7 @@ export function buildNoUnnecessaryReadonlyCreate(
       collectZodSchemaConstraints,
       getZodChainFactory,
       restoresZodMetadata,
-    } = scope.createTracker({ kind: 'value' });
+    } = scope.createTracker({ kind: 'value', settings: context.settings });
 
     /** Immutability of the schema `node` builds, up to `endIndex` of its chain. */
     function classify(node: TSESTree.Node | undefined, endIndex?: number): Immutability {

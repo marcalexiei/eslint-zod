@@ -385,6 +385,23 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
       ],
     },
     suggest(
+      'extend overwriting a key across openapi(), added by zod-to-openapi',
+      dedent`
+        import * as z from 'zod';
+        z.object({ a: z.string() })
+          .openapi('User')
+          .refine((value) => value.a !== '')
+          .extend({ a: z.string().min(1) });
+      `,
+      dedent`
+        import * as z from 'zod';
+        z.object({ a: z.string() })
+          .openapi('User')
+          .refine((value) => value.a !== '')
+          .safeExtend({ a: z.string().min(1) });
+      `,
+    ),
+    suggest(
       'an apply callback that overwrites a key',
       dedent`
         import * as z from 'zod';

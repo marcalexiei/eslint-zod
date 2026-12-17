@@ -66,6 +66,19 @@ ruleTester.run(noNumberSchemaWithSafe.name, noNumberSchemaWithSafe, {
   ],
   invalid: [
     {
+      name: 'coerced number from a configured source',
+      code: dedent`
+        import { z } from '@hono/zod-openapi';
+        export const PageSchema = z.coerce.number().safe();
+      `,
+      settings: { zod: { importSources: [{ source: '@hono/zod-openapi', export: 'z' }] } },
+      errors: [{ messageId: 'useIntMethod' }],
+      output: dedent`
+        import { z } from '@hono/zod-openapi';
+        export const PageSchema = z.coerce.number().int();
+      `,
+    },
+    {
       name: 'z.number().safe()',
       code: dedent`
         import * as z from 'zod';
