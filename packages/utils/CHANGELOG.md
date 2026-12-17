@@ -1,5 +1,11 @@
 # @eslint-zod/utils
 
+## 9.0.1
+
+### 🐛 Fixes
+
+- Keep the `prefer-strict-object` and `prefer-loose-object` autofix valid when `satisfies` or `as` follows the modifier. ([#663](https://github.com/marcalexiei/eslint-zod/pull/663) by [@sikhunit10](https://github.com/sikhunit10))
+
 ## 9.0.0
 
 ### 💥 Breaking changes
