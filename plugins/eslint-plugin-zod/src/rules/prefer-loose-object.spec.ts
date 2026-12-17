@@ -234,5 +234,28 @@ ruleTester.run(preferLooseObject.name, preferLooseObject, {
       ],
       output: null,
     },
+    {
+      name: 'modifier called through optional chaining',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ a: z.string() })?.loose();
+        z.object({ a: z.string() }).loose?.();
+      `,
+      errors: [{ messageId: 'preferLooseObject' }, { messageId: 'preferLooseObject' }],
+      output: dedent`
+        import * as z from 'zod';
+        z.looseObject({ a: z.string() });
+        z.looseObject({ a: z.string() });
+      `,
+    },
+    {
+      name: 'parenthesized receiver — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        (z.object({ a: z.string() })).loose();
+      `,
+      errors: [{ messageId: 'preferLooseObject' }],
+      output: null,
+    },
   ],
 });

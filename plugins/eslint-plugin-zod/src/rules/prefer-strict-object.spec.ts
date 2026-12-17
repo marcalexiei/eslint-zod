@@ -194,5 +194,28 @@ ruleTester.run(preferStrictObject.name, preferStrictObject, {
       ],
       output: null,
     },
+    {
+      name: 'modifier called through optional chaining',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ a: z.string() })?.strict();
+        z.object({ a: z.string() }).strict?.();
+      `,
+      errors: [{ messageId: 'preferStrictObject' }, { messageId: 'preferStrictObject' }],
+      output: dedent`
+        import * as z from 'zod';
+        z.strictObject({ a: z.string() });
+        z.strictObject({ a: z.string() });
+      `,
+    },
+    {
+      name: 'parenthesized receiver — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        (z.object({ a: z.string() })).strict();
+      `,
+      errors: [{ messageId: 'preferStrictObject' }],
+      output: null,
+    },
   ],
 });
