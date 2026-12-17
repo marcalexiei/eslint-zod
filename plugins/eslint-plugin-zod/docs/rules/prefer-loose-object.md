@@ -54,7 +54,8 @@ hoisting `.loose()` into the factory would let that method override it.
 
 It is also withheld when `.loose()` is called after a property access (`z.object({ a: z.object({}) }).shape.a.loose()`), where the factory to rename is out of reach.
 
-No fix is offered when it would bring back metadata the modifier dropped.
+No fix is offered when it would bring back metadata the modifier dropped,
+when a comment would be dropped, or when the receiver is parenthesized.
 
 ## Conflict with `zod/consistent-object-schema-type`
 
