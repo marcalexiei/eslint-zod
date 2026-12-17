@@ -1,5 +1,15 @@
 # eslint-plugin-zod
 
+## 5.6.1
+
+### 🐛 Fixes
+
+- Keep the `prefer-strict-object` and `prefer-loose-object` autofix valid when `satisfies` or `as` follows the modifier. ([#663](https://github.com/marcalexiei/eslint-zod/pull/663) by [@sikhunit10](https://github.com/sikhunit10))
+
+### 📦 Dependencies
+
+- [`@eslint-zod/utils@9.0.1`](https://github.com/marcalexiei/eslint-zod/releases/tag/%40eslint-zod%2Futils%409.0.1)
+
 ## 5.6.0
 
 ### ✨ Features

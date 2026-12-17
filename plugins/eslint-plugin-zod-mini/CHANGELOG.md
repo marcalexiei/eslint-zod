@@ -1,5 +1,11 @@
 # eslint-plugin-zod-mini
 
+## 2.5.1
+
+### 📦 Dependencies
+
+- [`@eslint-zod/utils@9.0.1`](https://github.com/marcalexiei/eslint-zod/releases/tag/%40eslint-zod%2Futils%409.0.1)
+
 ## 2.5.0
 
 ### ✨ Features
