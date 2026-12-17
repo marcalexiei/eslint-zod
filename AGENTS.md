@@ -345,6 +345,18 @@ This repo uses [Changesets](https://github.com/changesets/changesets) for versio
 
 **Summary style:** a conventional-commits title (`feat:`, `fix:`, `refactor:`, as `pnpm lint:changesets` checks) plus **at most one short sentence** of context — these become changelog entries, not documentation, so the rule doc carries the detail. One summary is shared by every package in the file, so write it in terms that hold for all of them: name the behavior, not the internal that implements it.
 
+## Releasing
+
+Releases use npm staged publishing (`stagedPublishing` in `.changeset/config.json`).
+A new version cannot be installed until a maintainer approves it on npm.
+
+- `release.yml` runs on every push to `main`. It opens the `chore: release` PR. After that PR merges, it builds the packages and stages them on npm.
+- `release-tags.yml` runs by hand, after the approval. It uses `changeset-tag-approved-releases` from `marcalexiei/github-actions`.
+  It creates a tag and a GitHub release on the commit each package was built from, then comments on the released PRs and issues.
+  It creates nothing while a version is still waiting for approval.
+
+On npm, the trusted publisher of each package allows only `npm stage publish`, from `release.yml` in the `release-npm` environment.
+
 ## Adding a new rule
 
 Follow the **`add-rule` skill** (`.agents/skills/add-rule/SKILL.md`) — it covers the full inventory: rule builder or rule pattern, per-plugin rule file, specs, index wiring, docs, changesets, and verification.
