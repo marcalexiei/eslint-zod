@@ -3,4 +3,4 @@
 '@eslint-zod/utils': patch
 ---
 
-fix(prefer-strict-object,prefer-loose-object): stop the autofix writing invalid code when `satisfies` or `as` follows a modifier on its own line.
+fix: keep the `prefer-strict-object` and `prefer-loose-object` autofix valid when `satisfies` or `as` follows the modifier.
