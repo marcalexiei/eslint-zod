@@ -114,7 +114,7 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
     },
     {
       name: 'an export source is suggested for an import of just its export',
-      code: 'import { z } from "zod/mini"',
+      code: 'import { z as zod } from "zod/mini"',
       options: [{ sources: ['~/lib/schemas', '~/lib/zod-mini'] }],
       settings: SETTINGS,
       errors: [
@@ -125,12 +125,12 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
             {
               messageId: 'replaceSource',
               data: { valid: '~/lib/schemas', invalid: 'zod/mini' },
-              output: 'import { z } from "~/lib/schemas"',
+              output: 'import { z as zod } from "~/lib/schemas"',
             },
             {
               messageId: 'replaceSource',
               data: { valid: '~/lib/zod-mini', invalid: 'zod/mini' },
-              output: 'import { z } from "~/lib/zod-mini"',
+              output: 'import { z as zod } from "~/lib/zod-mini"',
             },
           ],
         },
@@ -149,6 +149,11 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
     noSuggestion(
       'an export source is not suggested for an import with another specifier',
       'import { z, string } from "zod/mini"',
+      { sources: ['~/lib/schemas'] },
+    ),
+    noSuggestion(
+      'an export source is matched by imported name, not alias',
+      'import { string as z } from "zod/mini"',
       { sources: ['~/lib/schemas'] },
     ),
     noSuggestion(

@@ -152,7 +152,7 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
     },
     {
       name: 'an export source is suggested for an import of just its export',
-      code: 'import { z } from "zod"',
+      code: 'import { z as zod } from "zod"',
       options: [{ sources: ['@hono/zod-openapi', '~/lib/zod'] }],
       settings: SETTINGS,
       errors: [
@@ -163,12 +163,12 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
             {
               messageId: 'replaceSource',
               data: { valid: '@hono/zod-openapi', invalid: 'zod' },
-              output: 'import { z } from "@hono/zod-openapi"',
+              output: 'import { z as zod } from "@hono/zod-openapi"',
             },
             {
               messageId: 'replaceSource',
               data: { valid: '~/lib/zod', invalid: 'zod' },
-              output: 'import { z } from "~/lib/zod"',
+              output: 'import { z as zod } from "~/lib/zod"',
             },
           ],
         },
@@ -204,6 +204,11 @@ ruleTester.run(consistentImportSource.name, consistentImportSource, {
     noSuggestion(
       'an export source is not suggested for an import with another specifier',
       'import { z, string } from "zod"',
+      { sources: ['@hono/zod-openapi'] },
+    ),
+    noSuggestion(
+      'an export source is matched by imported name, not alias',
+      'import { string as z } from "zod"',
       { sources: ['@hono/zod-openapi'] },
     ),
     noSuggestion(
