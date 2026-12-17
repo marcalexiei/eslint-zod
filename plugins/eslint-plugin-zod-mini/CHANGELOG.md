@@ -1,5 +1,15 @@
 # eslint-plugin-zod-mini
 
+## 2.5.0
+
+### ✨ Features
+
+- Add the `importSources` setting, so rules also read Zod imported through a module that re-exports it. ([#658](https://github.com/marcalexiei/eslint-zod/pull/658) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 📦 Dependencies
+
+- [`@eslint-zod/utils@9.0.0`](https://github.com/marcalexiei/eslint-zod/releases/tag/%40eslint-zod%2Futils%409.0.0)
+
 ## 2.4.0
 
 ### ✨ Features

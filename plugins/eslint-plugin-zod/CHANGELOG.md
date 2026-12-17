@@ -1,5 +1,21 @@
 # eslint-plugin-zod
 
+## 5.6.0
+
+### ✨ Features
+
+- Add the `importSources` setting, so rules also read Zod imported through a module that re-exports it. ([#658](https://github.com/marcalexiei/eslint-zod/pull/658) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 🐛 Fixes
+
+- **prefer-meta-last:** Move `.meta()` past a `.describe()` it does not override, and withhold the fix on an `id`, keys that cannot be read, or `.openapi()`. ([#658](https://github.com/marcalexiei/eslint-zod/pull/658) by [@marcalexiei](https://github.com/marcalexiei))
+
+- Recognize `.openapi()` from `@hono/zod-openapi` and `zod-to-openapi` as a metadata method. ([#658](https://github.com/marcalexiei/eslint-zod/pull/658) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 📦 Dependencies
+
+- [`@eslint-zod/utils@9.0.0`](https://github.com/marcalexiei/eslint-zod/releases/tag/%40eslint-zod%2Futils%409.0.0)
+
 ## 5.5.0
 
 ### ✨ Features

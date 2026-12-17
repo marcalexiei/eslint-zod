@@ -1,5 +1,19 @@
 # @eslint-zod/utils
 
+## 9.0.0
+
+### 💥 Breaking changes
+
+- `createTracker` requires `settings`, the rule's `context.settings`, and `ConsistentImportSourceOptions` is no longer generic. ([#658](https://github.com/marcalexiei/eslint-zod/pull/658) by [@marcalexiei](https://github.com/marcalexiei))
+
+### ✨ Features
+
+- Export `getZodMetadataKeys`. ([#658](https://github.com/marcalexiei/eslint-zod/pull/658) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 🐛 Fixes
+
+- Recognize `.openapi()` from `@hono/zod-openapi` and `zod-to-openapi` as a metadata method. ([#658](https://github.com/marcalexiei/eslint-zod/pull/658) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 8.0.0
 
 ### 💥 Breaking changes
