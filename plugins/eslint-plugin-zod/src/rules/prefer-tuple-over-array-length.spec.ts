@@ -467,6 +467,90 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       `,
     },
     {
+      name: 'lazy() getter held in a variable — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        const getTag = () => z.string().meta({ id: 'Tag' });
+        z.array(z.lazy(getTag)).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'lazy() getter held in a variable without an id still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        const getTag = () => Tag;
+        z.array(z.lazy(getTag)).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        const getTag = () => Tag;
+        z.tuple([z.lazy(getTag), z.lazy(getTag)]);
+      `,
+    },
+    {
+      name: 'element registered without an id still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.string().register(z.globalRegistry, { title: 'Tag' })).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        z.tuple([z.string().register(z.globalRegistry, { title: 'Tag' }), z.string().register(z.globalRegistry, { title: 'Tag' })]);
+      `,
+    },
+    {
+      name: 'method on an imported schema still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        import { Tag } from './schemas';
+        z.array(Tag.optional()).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        import { Tag } from './schemas';
+        z.tuple([Tag.optional(), Tag.optional()]);
+      `,
+    },
+    {
+      name: 'global constructor in the element still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.string().regex(new RegExp('^a'))).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        z.tuple([z.string().regex(new RegExp('^a')), z.string().regex(new RegExp('^a'))]);
+      `,
+    },
+    {
+      name: 'shadowed global constructor — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        import { RegExp } from './patterns';
+        z.array(z.string().regex(new RegExp('^a'))).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'global builtin call in the element still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.enum(Object.values(Color))).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        z.tuple([z.enum(Object.values(Color)), z.enum(Object.values(Color))]);
+      `,
+    },
+    {
       name: 'length bound after a check that rewrites the array — reported without a fix',
       code: dedent`
         import * as z from 'zod';

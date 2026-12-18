@@ -48,6 +48,25 @@ export function isZodMetadataWritingMethod(name: string): boolean {
   return METADATA_WRITING_METHODS.has(name);
 }
 
+/** The keys of an inline object argument, `null` when they cannot be read. */
+function getObjectArgumentKeys(argument: TSESTree.CallExpressionArgument): Set<string> | null {
+  // Only an inline object: one held in a variable can gain a key later.
+  const value =
+    argument.type === AST_NODE_TYPES.SpreadElement ? null : skipTypeAssertions(argument);
+  if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
+    return null;
+  }
+  const keys = new Set<string>();
+  for (const property of value.properties) {
+    const key = property.type === AST_NODE_TYPES.Property ? getStaticPropertyName(property) : null;
+    if (key === null) {
+      return null;
+    }
+    keys.add(key);
+  }
+  return keys;
+}
+
 /**
  * The keys a metadata call writes, read from its inline object arguments.
  * `null` when they cannot be read: no argument, a string, a registry, or a variable.
@@ -58,22 +77,40 @@ export function getZodMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<s
   }
   const keys = new Set<string>();
   for (const argument of call.arguments) {
-    // Only an inline object: one held in a variable can gain a key later.
-    const value =
-      argument.type === AST_NODE_TYPES.SpreadElement ? null : skipTypeAssertions(argument);
-    if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
+    const argumentKeys = getObjectArgumentKeys(argument);
+    if (argumentKeys === null) {
       return null;
     }
-    for (const property of value.properties) {
-      const key =
-        property.type === AST_NODE_TYPES.Property ? getStaticPropertyName(property) : null;
-      if (key === null) {
-        return null;
-      }
+    for (const key of argumentKeys) {
       keys.add(key);
     }
   }
   return keys;
+}
+
+/** The keys `.register(registry, meta?)` writes: only its second argument is metadata. */
+function getRegisteredMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<string> | null {
+  const { arguments: args } = call;
+  if (args.length < 2) {
+    return new Set();
+  }
+  return args.length === 2 ? getObjectArgumentKeys(args[1]) : null;
+}
+
+/** Whether a call may register a metadata `id`. */
+export function mayWriteZodMetadataId(check: Pick<ZodSchemaConstraint, 'name' | 'node'>): boolean {
+  if (!isZodMetadataWritingMethod(check.name) || check.name === 'describe') {
+    return false;
+  }
+  // `.openapi()` may name a component, which its generators treat like an `id`.
+  if (check.name === 'openapi') {
+    return true;
+  }
+  const keys =
+    check.name === 'register'
+      ? getRegisteredMetadataKeys(check.node)
+      : getZodMetadataKeys(check.node);
+  return keys === null || keys.has('id');
 }
 
 /** Whether a call may replace the description. */

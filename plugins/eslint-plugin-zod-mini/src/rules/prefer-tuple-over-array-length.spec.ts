@@ -299,7 +299,7 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       name: 'element registering an id with an aliased meta() — reported without a fix',
       code: dedent`
         import * as z from 'zod/mini';
-import { meta as m } from 'zod/mini';
+        import { meta as m } from 'zod/mini';
         z.array(z.string().check(m({ id: 'Tag' }))).check(z.length(2));
       `,
       errors: [{ messageId: 'preferTuple' }],
@@ -399,6 +399,73 @@ import { meta as m } from 'zod/mini';
       output: dedent`
         import * as z from 'zod/mini';
         z.tuple([], z.string().check(z.meta({ id: 'Tag' })));
+      `,
+    },
+    {
+      name: 'lazy() getter held in a variable — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const getTag = () => z.string().check(z.meta({ id: 'Tag' }));
+        z.array(z.lazy(getTag)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'check held in a variable registering an id — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const tagMeta = z.meta({ id: 'Tag' });
+        z.array(z.string().check(tagMeta)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'spread checks — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().check(...checks)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'check held in a variable without an id still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const nonEmpty = z.minLength(1);
+        z.array(z.string().check(nonEmpty)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        const nonEmpty = z.minLength(1);
+        z.tuple([z.string().check(nonEmpty), z.string().check(nonEmpty)]);
+      `,
+    },
+    {
+      name: 'element registered without an id still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().register(z.globalRegistry, { title: 'Tag' })).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([z.string().register(z.globalRegistry, { title: 'Tag' }), z.string().register(z.globalRegistry, { title: 'Tag' })]);
+      `,
+    },
+    {
+      name: 'global constructor in the element still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().check(z.regex(new RegExp('^a')))).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([z.string().check(z.regex(new RegExp('^a'))), z.string().check(z.regex(new RegExp('^a')))]);
       `,
     },
     {
