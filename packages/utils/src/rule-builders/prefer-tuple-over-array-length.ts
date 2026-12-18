@@ -6,7 +6,7 @@ import { buildZodConstraintsRemoveFix } from '../build-zod-constraints-remove-fi
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
 import { findVariable } from '../find-variable.js';
-import { getIdentifierValue, skipTypeAssertions } from '../get-binding-initializer.js';
+import { getArgumentValue, getIdentifierValue } from '../get-binding-initializer.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
 import { hasOpaqueZodCheck } from '../has-opaque-zod-check.js';
 import { readIntegerLiteralValue } from '../read-integer-literal-value.js';
@@ -15,7 +15,11 @@ import type { RuleContext, RuleListener, SourceCode } from '../rule-types.js';
 import type { ZodSchemaImportTracker } from '../track-zod-schema-imports.js';
 import { canonicalizeZodConstraintName, isZodChainedCheckName } from '../zod-check-vocabulary.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
-import { METADATA_DROPPING_METHODS, mayWriteZodMetadataId } from '../zod-metadata.js';
+import {
+  METADATA_DROPPING_METHODS,
+  isZodMetadataWritingMethod,
+  mayWriteZodMetadataId,
+} from '../zod-metadata.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
 import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
 
@@ -67,16 +71,7 @@ const RECEIVER_METHODS: ReadonlySet<string> = new Set([
   ...METADATA_DROPPING_METHODS,
   ...ZOD_MUTATING_CHECK_NAMES,
   ...ZOD_TYPE_CHANGING_METHODS,
-  ...([
-    'brand',
-    'check',
-    'describe',
-    'meta',
-    'refine',
-    'register',
-    'superRefine',
-    'with',
-  ] satisfies Array<ZodMethodName>),
+  ...(['brand', 'refine', 'superRefine'] satisfies Array<ZodMethodName>),
 ]);
 
 /** zod/mini exports that copy the checks of the argument at this index, so they run again on each copy. */
@@ -103,18 +98,11 @@ function isNode(value: unknown): value is TSESTree.Node {
   );
 }
 
-function getChildNodes(node: TSESTree.Node): Array<TSESTree.Node> {
-  return Object.entries(node).flatMap(([key, value]: [string, unknown]) =>
-    // `parent` leads out of the expression.
-    key === 'parent' ? [] : (Array.isArray(value) ? value : [value]).filter(isNode),
-  );
-}
-
 /** Whether a callee names one of `names`, as an unshadowed global. */
 function isGlobalBuiltin(
   callee: TSESTree.Expression,
   names: ReadonlySet<string>,
-  { sourceCode }: ElementScope,
+  sourceCode: Readonly<SourceCode>,
 ): boolean {
   const root = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : callee;
   if (root.type !== AST_NODE_TYPES.Identifier) {
@@ -124,8 +112,11 @@ function isGlobalBuiltin(
     callee.type === AST_NODE_TYPES.MemberExpression
       ? `${root.name}.${getStaticPropertyName(callee) ?? ''}`
       : root.name;
+  if (!names.has(path)) {
+    return false;
+  }
   const variable = findVariable(sourceCode.getScope(root), root.name);
-  return names.has(path) && (variable === null || variable.defs.length === 0);
+  return variable === null || variable.defs.length === 0;
 }
 
 /** The zod export or schema method a call names, `null` for any other call. */
@@ -139,6 +130,8 @@ function getZodCallName(call: TSESTree.CallExpression, { tracker }: ElementScope
   return name !== null &&
     (RECEIVER_METHODS.has(name) ||
       isZodChainedCheckName(name) ||
+      isZodCheckMethodName(name) ||
+      isZodMetadataWritingMethod(name) ||
       tracker.resolveZodExport(callee) !== null ||
       tracker.resolveZodSchema(call) !== null)
     ? name
@@ -150,18 +143,15 @@ function resolveSharedValue(
   argument: TSESTree.CallExpressionArgument,
   sourceCode: Readonly<SourceCode>,
 ): TSESTree.Node | null {
-  if (argument.type === AST_NODE_TYPES.SpreadElement) {
-    return null;
-  }
   const seen = new Set<TSESTree.Node>();
-  let value: TSESTree.Node = skipTypeAssertions(argument);
-  while (value.type === AST_NODE_TYPES.Identifier) {
-    const next = getIdentifierValue(sourceCode, value);
-    if (next === null || seen.has(next)) {
+  let value = getArgumentValue(sourceCode, argument);
+  // `const alias = tagMeta` takes more than one step.
+  while (value?.type === AST_NODE_TYPES.Identifier) {
+    if (seen.has(value)) {
       return null;
     }
-    seen.add(next);
-    value = next;
+    seen.add(value);
+    value = getIdentifierValue(sourceCode, value);
   }
   return value;
 }
@@ -204,7 +194,7 @@ function isFunction(
 function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
   switch (node.type) {
     case AST_NODE_TYPES.CallExpression: {
-      if (isGlobalBuiltin(node.callee, GLOBAL_CALLS, scope)) {
+      if (isGlobalBuiltin(node.callee, GLOBAL_CALLS, scope.sourceCode)) {
         return node.arguments.every((it) => isRepeatable(it, scope));
       }
       const name = getZodCallName(node, scope);
@@ -222,18 +212,21 @@ function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
       ) {
         return false;
       }
-      const copiedIndex =
-        scope.tracker.resolveZodExport(node.callee) === null
-          ? undefined
-          : CHECK_COPYING_EXPORTS.get(name);
-      return node.arguments.every((argument, index) => {
-        // `z.lazy()` calls its getter once per copy.
-        if (name === ('lazy' satisfies ZodExportName)) {
-          return isSharedValueRepeatable(argument, scope, {
+      // `z.lazy()` calls its getter once per copy.
+      if (name === ('lazy' satisfies ZodExportName)) {
+        return node.arguments.every((argument) =>
+          isSharedValueRepeatable(argument, scope, {
             kind: 'getter',
             accept: (getter) => isFunction(getter) && isRepeatable(getter.body, scope),
-          });
-        }
+          }),
+        );
+      }
+      const copied = CHECK_COPYING_EXPORTS.get(name);
+      const copiedIndex =
+        copied !== undefined && scope.tracker.resolveZodExport(node.callee) !== null
+          ? copied
+          : undefined;
+      return node.arguments.every((argument, index) => {
         if (isZodCheckMethodName(name) || index === copiedIndex) {
           return isSharedValueRepeatable(argument, scope, {
             kind: 'shared',
@@ -249,7 +242,7 @@ function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
       // Without arguments, `new Date()` reads the clock.
       return (
         node.arguments.length > 0 &&
-        isGlobalBuiltin(node.callee, GLOBAL_CONSTRUCTORS, scope) &&
+        isGlobalBuiltin(node.callee, GLOBAL_CONSTRUCTORS, scope.sourceCode) &&
         node.arguments.every((it) => isRepeatable(it, scope))
       );
     case AST_NODE_TYPES.ArrowFunctionExpression:
@@ -278,7 +271,17 @@ function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
     default:
       break;
   }
-  return getChildNodes(node).every((child) => isRepeatable(child, scope));
+  for (const [key, value] of Object.entries(node) as Array<[string, unknown]>) {
+    // `parent` leads out of the expression.
+    if (key !== 'parent') {
+      for (const child of Array.isArray(value) ? value : [value]) {
+        if (isNode(child) && !isRepeatable(child, scope)) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
 }
 
 /**
@@ -451,6 +454,16 @@ export function buildPreferTupleOverArrayLengthCreate(
               return null;
             }
 
+            const removeFixes = buildZodConstraintsRemoveFix({
+              fixer,
+              methods,
+              constraints: removable,
+              sourceCode: context.sourceCode,
+            });
+            if (removeFixes === null) {
+              return null;
+            }
+
             // The tuple evaluates the element once per copy instead of once.
             const copies = kind === 'min' ? count + 1 : count;
             if (
@@ -462,16 +475,6 @@ export function buildPreferTupleOverArrayLengthCreate(
                 settled: { getter: new Map(), shared: new Map() },
               })
             ) {
-              return null;
-            }
-
-            const removeFixes = buildZodConstraintsRemoveFix({
-              fixer,
-              methods,
-              constraints: removable,
-              sourceCode: context.sourceCode,
-            });
-            if (removeFixes === null) {
               return null;
             }
 

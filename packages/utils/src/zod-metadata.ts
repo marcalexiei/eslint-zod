@@ -48,21 +48,26 @@ export function isZodMetadataWritingMethod(name: string): boolean {
   return METADATA_WRITING_METHODS.has(name);
 }
 
-/** The keys of an inline object argument, `null` when they cannot be read. */
-function getObjectArgumentKeys(argument: TSESTree.CallExpressionArgument): Set<string> | null {
-  // Only an inline object: one held in a variable can gain a key later.
-  const value =
-    argument.type === AST_NODE_TYPES.SpreadElement ? null : skipTypeAssertions(argument);
-  if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
-    return null;
-  }
+/** The keys written by inline object arguments, `null` when they cannot be read. */
+function getObjectArgumentsKeys(
+  args: ReadonlyArray<TSESTree.CallExpressionArgument>,
+): ReadonlySet<string> | null {
   const keys = new Set<string>();
-  for (const property of value.properties) {
-    const key = property.type === AST_NODE_TYPES.Property ? getStaticPropertyName(property) : null;
-    if (key === null) {
+  for (const argument of args) {
+    // Only an inline object: one held in a variable can gain a key later.
+    const value =
+      argument.type === AST_NODE_TYPES.SpreadElement ? null : skipTypeAssertions(argument);
+    if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
       return null;
     }
-    keys.add(key);
+    for (const property of value.properties) {
+      const key =
+        property.type === AST_NODE_TYPES.Property ? getStaticPropertyName(property) : null;
+      if (key === null) {
+        return null;
+      }
+      keys.add(key);
+    }
   }
   return keys;
 }
@@ -72,20 +77,7 @@ function getObjectArgumentKeys(argument: TSESTree.CallExpressionArgument): Set<s
  * `null` when they cannot be read: no argument, a string, a registry, or a variable.
  */
 export function getZodMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<string> | null {
-  if (call.arguments.length === 0) {
-    return null;
-  }
-  const keys = new Set<string>();
-  for (const argument of call.arguments) {
-    const argumentKeys = getObjectArgumentKeys(argument);
-    if (argumentKeys === null) {
-      return null;
-    }
-    for (const key of argumentKeys) {
-      keys.add(key);
-    }
-  }
-  return keys;
+  return call.arguments.length === 0 ? null : getObjectArgumentsKeys(call.arguments);
 }
 
 /** The keys `.register(registry, meta?)` writes: only its second argument is metadata. */
@@ -97,7 +89,7 @@ function getRegisteredMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<s
   if (args.length < 2) {
     return new Set();
   }
-  return args.length === 2 ? getObjectArgumentKeys(args[1]) : null;
+  return args.length === 2 ? getObjectArgumentsKeys(args.slice(1)) : null;
 }
 
 /** Whether a call may register a metadata `id`. */
