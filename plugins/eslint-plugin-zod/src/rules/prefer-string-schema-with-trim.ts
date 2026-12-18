@@ -46,14 +46,10 @@ export const preferStringSchemaWithTrim = createZodPluginRule({
             // and resumed at a later call after a property access (`z.string().safeParse(x).data.at(0)`) —
             // report it, just without a fix.
             const factoryCall = methods.at(0);
-            if (
-              zodSchemaMeta.schemaDecl === 'named' ||
+            return zodSchemaMeta.schemaDecl === 'named' ||
               factoryCall?.member?.object.type !== AST_NODE_TYPES.Identifier
-            ) {
-              return null;
-            }
-
-            return fixer.insertTextAfter(factoryCall.node, '.trim()');
+              ? null
+              : fixer.insertTextAfter(factoryCall.node, '.trim()');
           },
         });
       },

@@ -10,7 +10,7 @@ describe('createPluginConfig', () => {
 
     expect(
       createPluginConfig(plugin, { namespace: 'example', name: 'recommended', rules }),
-    ).toEqual({
+    ).toStrictEqual({
       name: 'eslint-plugin-example/recommended',
       files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
       plugins: { example: plugin },
@@ -27,12 +27,12 @@ describe('createPluginConfig', () => {
 
 describe('indexRulesByName', () => {
   it('keys each rule by its name, in array order', () => {
-    const a = { name: 'b-rule' };
-    const b = { name: 'a-rule' };
-    const rules = indexRulesByName([a, b]);
+    const bRule = { name: 'b-rule' };
+    const aRule = { name: 'a-rule' };
+    const rules = indexRulesByName([bRule, aRule]);
 
-    expect(Object.keys(rules)).toEqual(['b-rule', 'a-rule']);
-    expect(rules['b-rule']).toBe(a);
-    expect(rules['a-rule']).toBe(b);
+    expect(Object.keys(rules)).toStrictEqual(['b-rule', 'a-rule']);
+    expect(rules['b-rule']).toBe(bRule);
+    expect(rules['a-rule']).toBe(aRule);
   });
 });

@@ -8,13 +8,6 @@ import type { RuleContext, RuleFix, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 import type { ZodObjectMethod } from '../zod-object-methods.js';
 
-export const ZOD_OBJECT_PROPERTY_KEY_STYLES = Object.freeze(['camelCase', 'snake_case'] as const);
-
-export interface ConsistentObjectPropertyKeyStyleOptions {
-  style?: (typeof ZOD_OBJECT_PROPERTY_KEY_STYLES)[number];
-  allow?: ReadonlyArray<ZodObjectMethod>;
-}
-
 type MessageIds = 'invalidStyle' | 'renameKey';
 
 // Two words or more, so a one-word key fits both styles.
@@ -22,11 +15,18 @@ const CAMEL_CASE = /^[a-z][a-z0-9]*(?:[A-Z][a-z0-9]+)+$/u;
 const SNAKE_CASE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/u;
 
 function toCamelCase(name: string): string {
-  return name.replace(/_[a-z0-9]/gu, (match) => match.charAt(1).toUpperCase());
+  return name.replaceAll(/_[a-z0-9]/gu, (match) => match.charAt(1).toUpperCase());
 }
 
 function toSnakeCase(name: string): string {
-  return name.replace(/[A-Z]/gu, (char) => `_${char.toLowerCase()}`);
+  return name.replaceAll(/[A-Z]/gu, (char) => `_${char.toLowerCase()}`);
+}
+
+export const ZOD_OBJECT_PROPERTY_KEY_STYLES = Object.freeze(['camelCase', 'snake_case'] as const);
+
+export interface ConsistentObjectPropertyKeyStyleOptions {
+  style?: (typeof ZOD_OBJECT_PROPERTY_KEY_STYLES)[number];
+  allow?: ReadonlyArray<ZodObjectMethod>;
 }
 
 /**

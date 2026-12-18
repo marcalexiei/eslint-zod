@@ -15,23 +15,6 @@ import type { ZodImportScope } from '../zod-import-scope.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
 import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
 
-/** Domains with an exact check of the same name to collapse into; `value` has none. */
-export type CollapsibleBoundDomain = Extract<ZodCheckDomain, 'length' | 'size'>;
-
-/** Options for {@link buildCollapseEqualBoundsCreate}. */
-export interface CollapseEqualBoundsOptions<TMessageIds extends string> {
-  scope: ZodImportScope;
-
-  /** `getZodSchemaBaseType` values to apply to; `['string']` covers the top-level formats. */
-  baseTypes: ReadonlyArray<ZodSchemaBaseType>;
-
-  /** Which bounds pair up: string/array `length`, or set/map `size`. */
-  domain: CollapsibleBoundDomain;
-
-  /** Message reported on the schema. */
-  messageId: TMessageIds;
-}
-
 interface DomainBound {
   /** Position in the constraint list, i.e. source order. */
   index: number;
@@ -42,11 +25,7 @@ interface DomainBound {
 /** The bound's count, or `null` when it is not a literal or carries a message. */
 function readBoundValue(constraint: ZodSchemaConstraint): number | null {
   const { arguments: callArguments } = constraint.node;
-  if (callArguments.length !== 1) {
-    return null;
-  }
-
-  return readIntegerLiteralValue(callArguments[0]);
+  return callArguments.length === 1 ? readIntegerLiteralValue(callArguments[0]) : null;
 }
 
 /**
@@ -72,15 +51,11 @@ function buildBoundRenameFix(opts: {
 
   // Chained method or namespaced check — only the property name changes,
   // and a computed one (`z['minLength'](3)`) has no name to change.
-  if (
-    callee.type !== AST_NODE_TYPES.MemberExpression ||
+  return callee.type !== AST_NODE_TYPES.MemberExpression ||
     callee.computed ||
     callee.property.type !== AST_NODE_TYPES.Identifier
-  ) {
-    return null;
-  }
-
-  return fixer.replaceText(callee.property, exactCheckName);
+    ? null
+    : fixer.replaceText(callee.property, exactCheckName);
 }
 
 /**
@@ -118,6 +93,23 @@ function buildBoundRemoveFix(opts: {
   return hasCommentInRange(sourceCode, range) ? null : fixer.removeRange(range);
 }
 
+/** Domains with an exact check of the same name to collapse into; `value` has none. */
+export type CollapsibleBoundDomain = Extract<ZodCheckDomain, 'length' | 'size'>;
+
+/** Options for {@link buildCollapseEqualBoundsCreate}. */
+export interface CollapseEqualBoundsOptions<TMessageIds extends string> {
+  scope: ZodImportScope;
+
+  /** `getZodSchemaBaseType` values to apply to; `['string']` covers the top-level formats. */
+  baseTypes: ReadonlyArray<ZodSchemaBaseType>;
+
+  /** Which bounds pair up: string/array `length`, or set/map `size`. */
+  domain: CollapsibleBoundDomain;
+
+  /** Message reported on the schema. */
+  messageId: TMessageIds;
+}
+
 /**
  * Collapses an equal lower/upper bound pair into the exact check of the same domain:
  * `z.string().min(3).max(3)` → `z.string().length(3)`.
@@ -147,6 +139,7 @@ export function buildCollapseEqualBoundsCreate<TMessageIds extends string>(
     } = scope.createTracker({ kind: 'value', settings: context.settings });
 
     return createSchemaVisitor({
+      // eslint-disable-next-line max-statements -- predates the size limits
       onSchema(node, zodSchemaMeta): void {
         const baseType = getZodSchemaBaseType(zodSchemaMeta.schemaType);
         if (baseType === null || !baseTypes.includes(baseType)) {

@@ -18,20 +18,6 @@ interface JSONSchema4Object {
 
 type JSONSchema4Array = Array<JSONSchema4TypeExtended>;
 
-export type JSONSchema4 =
-  | JSONSchema4AllOfSchema
-  | JSONSchema4AnyOfSchema
-  | JSONSchema4AnySchema
-  | JSONSchema4ArraySchema
-  | JSONSchema4BooleanSchema
-  | JSONSchema4MultiSchema
-  | JSONSchema4NullSchema
-  | JSONSchema4NumberSchema
-  | JSONSchema4ObjectSchema
-  | JSONSchema4OneOfSchema
-  | JSONSchema4RefSchema
-  | JSONSchema4StringSchema;
-
 interface JSONSchema4Base {
   $defs?: Record<string, JSONSchema4> | undefined;
   $ref?: string | undefined;
@@ -151,3 +137,17 @@ interface JSONSchema4NullSchema extends JSONSchema4Base {
 interface JSONSchema4AnySchema extends JSONSchema4Base {
   type: 'any';
 }
+
+export type JSONSchema4 =
+  | JSONSchema4AllOfSchema
+  | JSONSchema4AnyOfSchema
+  | JSONSchema4AnySchema
+  | JSONSchema4ArraySchema
+  | JSONSchema4BooleanSchema
+  | JSONSchema4MultiSchema
+  | JSONSchema4NullSchema
+  | JSONSchema4NumberSchema
+  | JSONSchema4ObjectSchema
+  | JSONSchema4OneOfSchema
+  | JSONSchema4RefSchema
+  | JSONSchema4StringSchema;

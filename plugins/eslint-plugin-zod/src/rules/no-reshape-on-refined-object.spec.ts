@@ -576,11 +576,15 @@ ruleTester.run(noReshapeOnRefinedObject.name, noReshapeOnRefinedObject, {
       code: [
         "import * as z from 'zod';",
         'const s0 = z.object({ a: z.string() });',
-        ...Array.from({ length: 40 }, (_, i) => `const s${i + 1} = s${i}.extend(s${i}.shape);`),
+        ...Array.from(
+          { length: 40 },
+          (_, index) => `const s${index + 1} = s${index}.extend(s${index}.shape);`,
+        ),
         "const f0 = (schema: z.ZodObject): z.ZodObject => schema.describe('user');",
         ...Array.from(
           { length: 10 },
-          (_, i) => `const f${i + 1} = (schema: z.ZodObject): z.ZodObject => f${i}(f${i}(schema));`,
+          (_, index) =>
+            `const f${index + 1} = (schema: z.ZodObject): z.ZodObject => f${index}(f${index}(schema));`,
         ),
         'f10(s40.refine(() => true)).pick({ a: true });',
       ].join('\n'),

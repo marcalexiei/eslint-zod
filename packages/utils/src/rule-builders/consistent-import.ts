@@ -12,11 +12,11 @@ import type { ImportSyntax } from '../import-syntax-helpers.js';
 import type { RuleContext, RuleFix, RuleFixer, RuleListener, Scope } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 
+type MessageIds = 'changeImportSyntax' | 'removeDuplicate' | 'convertUsage';
+
 export interface ConsistentImportOptions<TSyntax extends ImportSyntax = ImportSyntax> {
   syntax: TSyntax;
 }
-
-type MessageIds = 'changeImportSyntax' | 'removeDuplicate' | 'convertUsage';
 
 /**
  * Builds `consistent-import`: one import per source, written in `syntax`, every usage rewritten against it.
@@ -48,7 +48,7 @@ export function buildConsistentImportCreate<TSyntax extends ImportSyntax = Impor
       const isTypeOnly = imports.every((it) => it.importKind === 'type');
 
       const aliasSpecifier = specifiers.find(bindsWholeModule);
-      const ownVariables = specifiers.flatMap((it) => sourceCode.getDeclaredVariables(it));
+      const ownVariables = new Set(specifiers.flatMap((it) => sourceCode.getDeclaredVariables(it)));
       const references = specifiers
         .filter((it) => it !== aliasSpecifier)
         .flatMap((specifier) =>
@@ -61,9 +61,13 @@ export function buildConsistentImportCreate<TSyntax extends ImportSyntax = Impor
       // Whether `name` reaches this source's imports from every node the fix writes it at
       const isNameFree = (name: string): boolean =>
         [first, ...references.map((it) => it.identifier)].every((node) => {
-          for (let s: Scope | null = sourceCode.getScope(node); s; s = s.upper) {
-            const variable = s.set.get(name);
-            if (variable && !ownVariables.includes(variable)) {
+          for (
+            let current: Scope | null = sourceCode.getScope(node);
+            current;
+            current = current.upper
+          ) {
+            const variable = current.set.get(name);
+            if (variable && !ownVariables.has(variable)) {
               return false;
             }
           }
@@ -142,7 +146,7 @@ export function buildConsistentImportCreate<TSyntax extends ImportSyntax = Impor
       },
 
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      'Program:exit': function (): void {
+      'Program:exit': function onProgramExit(): void {
         const takenAliases = new Set<string>();
         for (const imports of importGroups.values()) {
           checkGroup(imports, takenAliases);

@@ -115,10 +115,14 @@ describe('followIdentifierValue', () => {
 
   it('is null on a cycle or a name with no binding', () => {
     const { find, sourceCode } = parseCode('var a = b; var b = a; a; c;');
-    const [a, c] = find<TSESTree.Program>('Program').body.slice(
+    const [aStatement, cStatement] = find<TSESTree.Program>('Program').body.slice(
       2,
     ) as Array<TSESTree.ExpressionStatement>;
-    expect(followIdentifierValue(sourceCode as unknown as SourceCode, a.expression)).toBeNull();
-    expect(followIdentifierValue(sourceCode as unknown as SourceCode, c.expression)).toBeNull();
+    expect(
+      followIdentifierValue(sourceCode as unknown as SourceCode, aStatement.expression),
+    ).toBeNull();
+    expect(
+      followIdentifierValue(sourceCode as unknown as SourceCode, cStatement.expression),
+    ).toBeNull();
   });
 });

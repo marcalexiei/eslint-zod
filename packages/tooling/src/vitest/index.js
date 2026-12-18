@@ -12,7 +12,7 @@ import { defineProject } from 'vitest/config';
  */
 
 /** Setup files go through Vite, so this one may stay TypeScript. */
-const RULE_TESTER_SETUP_FILE = fileURLToPath(new URL('./rule-tester-setup.ts', import.meta.url));
+const RULE_TESTER_SETUP_FILE = fileURLToPath(new URL('rule-tester-setup.ts', import.meta.url));
 
 const SOURCE_CONDITIONS = ['@eslint-zod/source'];
 

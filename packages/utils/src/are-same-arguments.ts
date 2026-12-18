@@ -19,8 +19,8 @@ function isConstantText(node: TSESTree.Node): boolean {
  * A property read is not compared, since the object may change in between.
  */
 export function areSameArguments(
-  a: ReadonlyArray<TSESTree.Node | null>,
-  b: ReadonlyArray<TSESTree.Node | null>,
+  leftArguments: ReadonlyArray<TSESTree.Node | null>,
+  rightArguments: ReadonlyArray<TSESTree.Node | null>,
   sourceCode: Readonly<SourceCode>,
 ): boolean {
   const isSame = (first: TSESTree.Node | null, second: TSESTree.Node | null): boolean => {
@@ -53,5 +53,8 @@ export function areSameArguments(
     }
     return isConstantText(left) && sourceCode.getText(left) === sourceCode.getText(right);
   };
-  return a.length === b.length && a.every((it, index) => isSame(it, b[index]));
+  return (
+    leftArguments.length === rightArguments.length &&
+    leftArguments.every((it, index) => isSame(it, rightArguments[index]))
+  );
 }

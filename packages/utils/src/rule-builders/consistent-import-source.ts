@@ -31,7 +31,7 @@ export function buildConsistentImportSourceCreate(
       );
     }
     // Written between quotes as is, so a quote, backslash or line break would change it.
-    const writable = sources.filter((it) => !/['"\\\n\r\u2028\u2029]/u.test(it));
+    const writable = sources.filter((it) => !/['"\\\n\r\u{2028}\u{2029}]/u.test(it));
 
     return {
       ImportDeclaration(node): void {
@@ -45,7 +45,7 @@ export function buildConsistentImportSourceCreate(
           messageId: 'sourceNotAllowed',
           data: {
             source: sourceValue,
-            sources: sources.map((s) => `"${s}"`).join(', '),
+            sources: sources.map((source) => `"${source}"`).join(', '),
           },
           suggest: writable
             .filter((it) => {

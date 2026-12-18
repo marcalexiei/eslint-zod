@@ -8,7 +8,7 @@ import type { ScopeVariable, SourceCode } from './rule-types.js';
 const initializerCache = new WeakMap<ScopeVariable, TSESTree.Expression | null>();
 
 /** Whether every write to `variable` is its declaration. */
-export function isNeverReassigned(variable: ScopeVariable): boolean {
+function isNeverReassigned(variable: ScopeVariable): boolean {
   return variable.references.every((it) => !it.isWrite() || it.init);
 }
 
@@ -99,3 +99,5 @@ export function getArgumentValue(
   const value = skipTypeAssertions(argument);
   return value.type === AST_NODE_TYPES.Identifier ? getIdentifierValue(sourceCode, value) : value;
 }
+
+export { isNeverReassigned };

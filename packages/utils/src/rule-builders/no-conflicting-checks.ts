@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- predates the size limits */
 import type { ZodExportName, ZodIsoMemberName } from '@eslint-zod/zod-api';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
@@ -13,24 +14,6 @@ import type { ZodCheckBound, ZodCheckDescriptor, ZodCheckDomain } from '../zod-c
 import { canonicalizeZodConstraintName, getZodCheckDescriptor } from '../zod-check-vocabulary.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
-
-/** Options contract implemented by each plugin's rule. */
-export interface NoConflictingChecksOptions {
-  /** Provably unsatisfiable combinations — the checks can never all pass. */
-  checkImpossibleCases?: boolean;
-  /** Technically valid but almost certainly a mistake: redundant / no-op combinations. */
-  checkConfusingCases?: boolean;
-  /** Checks that don't apply to the schema's base type (only reachable via `.check()`). */
-  checkInapplicableChecks?: boolean;
-}
-
-/** Message ids reported by the rule; implemented by each plugin's `messages`. */
-export type NoConflictingChecksMessageIds =
-  | 'impossibleCase'
-  | 'redundantCheck'
-  | 'confusingCombination'
-  | 'pointlessCheck'
-  | 'inapplicableCheck';
 
 /** Length range `[min, max]` of well-known fixed-shape formats. */
 const FORMAT_LENGTH_RANGES: ReadonlyMap<string, [number, number]> = new Map<
@@ -79,11 +62,11 @@ const FORMAT_SUPERSETS: ReadonlyMap<string, ReadonlyArray<string>> = new Map<
 ]);
 
 /** True when two format checks can both hold for the same value. */
-function areFormatsCompatible(a: string, b: string): boolean {
+function areFormatsCompatible(format: string, other: string): boolean {
   return (
-    a === b ||
-    (FORMAT_SUPERSETS.get(a)?.includes(b) ?? false) ||
-    (FORMAT_SUPERSETS.get(b)?.includes(a) ?? false)
+    format === other ||
+    (FORMAT_SUPERSETS.get(format)?.includes(other) ?? false) ||
+    (FORMAT_SUPERSETS.get(other)?.includes(format) ?? false)
   );
 }
 
@@ -122,28 +105,34 @@ function asNumeric(value: unknown): number | bigint | undefined {
  * Needed because the plugin lints plain JS,
  * where a schema's bounds can mix literal types (`z.bigint().gt(5n).lte(5)`).
  */
-function numericEqual(a: number | bigint, b: number | bigint): boolean {
-  return !(a < b) && !(a > b);
+function numericEqual(left: number | bigint, right: number | bigint): boolean {
+  return !(left < right) && !(left > right);
 }
 
 /** `lower`/`upper` bounds that cannot both hold leave the range empty. */
 function boundsConflict(lower: Bound, upper: Bound): boolean {
-  if (lower.value > upper.value) {
-    return true;
-  }
-  return numericEqual(lower.value, upper.value) && !(lower.inclusive && upper.inclusive);
+  return (
+    lower.value > upper.value ||
+    (numericEqual(lower.value, upper.value) && !(lower.inclusive && upper.inclusive))
+  );
 }
 
 /** The tightest bound: the highest lower or the lowest upper one, an exclusive one winning a tie. */
 function findStrongestBound(bounds: Array<Bound>, kind: 'lower' | 'upper'): Bound | undefined {
-  return bounds.reduce<Bound | undefined>((best, bound) => {
-    if (!best) {
-      return bound;
+  let best: Bound | undefined;
+  for (const bound of bounds) {
+    const tighter =
+      !best || (kind === 'lower' ? bound.value > best.value : bound.value < best.value);
+    const tie =
+      best !== undefined &&
+      numericEqual(bound.value, best.value) &&
+      !bound.inclusive &&
+      best.inclusive;
+    if (tighter || tie) {
+      best = bound;
     }
-    const tighter = kind === 'lower' ? bound.value > best.value : bound.value < best.value;
-    const tie = numericEqual(bound.value, best.value) && !bound.inclusive && best.inclusive;
-    return tighter || tie ? bound : best;
-  }, undefined);
+  }
+  return best;
 }
 
 /** The bounds `checks` impose in `domain`, by kind; a check whose value is unknown has none. */
@@ -189,6 +178,63 @@ function readLiteralArgument(node: TSESTree.CallExpression): LiteralValue | unde
   return typeof value === 'string' || typeof value === 'boolean' ? value : asNumeric(value);
 }
 
+/** Evaluates a check against a literal value: `true`, `false`, or not decidable. */
+function evaluateOnLiteral(check: AnalyzedCheck, literal: LiteralValue): boolean | undefined {
+  const { bound, content, casing, multipleOf, intMarker } = check.descriptor;
+
+  if (bound) {
+    const lengthOf = typeof literal === 'string' ? literal.length : undefined;
+    const subject = bound.domain === 'length' ? lengthOf : asNumeric(literal);
+    const value = bound.fixedValue ?? asNumeric(check.literalValue);
+    if (subject === undefined || value === undefined) {
+      return undefined;
+    }
+    if (bound.kind === 'exact') {
+      return numericEqual(subject, value);
+    }
+    if (bound.kind === 'lower') {
+      return subject > value || (numericEqual(subject, value) && (bound.inclusive ?? true));
+    }
+    return subject < value || (numericEqual(subject, value) && (bound.inclusive ?? true));
+  }
+
+  if (content && typeof literal === 'string' && typeof check.literalValue === 'string') {
+    return literal[content](check.literalValue);
+  }
+  if (casing && typeof literal === 'string') {
+    return casing === 'lowercase'
+      ? literal === literal.toLowerCase()
+      : literal === literal.toUpperCase();
+  }
+  if (multipleOf) {
+    const value = asNumeric(literal);
+    const divisor = asNumeric(check.literalValue);
+    return value === undefined || divisor === undefined ? undefined : isMultipleOf(value, divisor);
+  }
+  if (intMarker) {
+    return typeof literal === 'number' ? Number.isInteger(literal) : undefined;
+  }
+  return undefined; // formats, regex — not evaluated
+}
+
+/** Options contract implemented by each plugin's rule. */
+export interface NoConflictingChecksOptions {
+  /** Provably unsatisfiable combinations — the checks can never all pass. */
+  checkImpossibleCases?: boolean;
+  /** Technically valid but almost certainly a mistake: redundant / no-op combinations. */
+  checkConfusingCases?: boolean;
+  /** Checks that don't apply to the schema's base type (only reachable via `.check()`). */
+  checkInapplicableChecks?: boolean;
+}
+
+/** Message ids reported by the rule; implemented by each plugin's `messages`. */
+export type NoConflictingChecksMessageIds =
+  | 'impossibleCase'
+  | 'redundantCheck'
+  | 'confusingCombination'
+  | 'pointlessCheck'
+  | 'inapplicableCheck';
+
 /**
  * Builds the `create` function for the `no-conflicting-checks` rule.
  *
@@ -201,12 +247,14 @@ function readLiteralArgument(node: TSESTree.CallExpression): LiteralValue | unde
  * A chain continuing from a local schema is analyzed whole,
  * but only a finding on a check written at that chain is reported.
  */
+// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function buildNoConflictingChecksCreate(
   scope: ZodImportScope,
 ): (
   context: Readonly<RuleContext<NoConflictingChecksMessageIds, [NoConflictingChecksOptions]>>,
   options: Readonly<OptionsWithDefaults<[NoConflictingChecksOptions]>>,
 ) => RuleListener {
+  // eslint-disable-next-line max-lines-per-function -- predates the size limits
   return function create(context, [options]) {
     const {
       createSchemaVisitor,
@@ -242,16 +290,16 @@ export function buildNoConflictingChecksCreate(
     /** Reports a pair on its later check. */
     function reportPair(
       messageId: 'impossibleCase' | 'confusingCombination',
-      a: AnalyzedCheck,
-      b: AnalyzedCheck,
+      check: AnalyzedCheck,
+      other: AnalyzedCheck,
     ): void {
-      const [first, second] = a.index <= b.index ? [a, b] : [b, a];
+      const [first, second] = check.index <= other.index ? [check, other] : [other, check];
       report(second, messageId, { first: describe(first), second: describe(second) });
     }
 
-    function reportImpossiblePair(a: AnalyzedCheck, b: AnalyzedCheck): void {
+    function reportImpossiblePair(check: AnalyzedCheck, other: AnalyzedCheck): void {
       if (options.checkImpossibleCases) {
-        reportPair('impossibleCase', a, b);
+        reportPair('impossibleCase', check, other);
       }
     }
 
@@ -274,6 +322,7 @@ export function buildNoConflictingChecksCreate(
     }
 
     /** Bounds reasoning: empty ranges (impossible) and implied bounds (redundant). */
+    // eslint-disable-next-line complexity, max-statements -- predates the size limits
     function analyzeBounds(checks: Array<AnalyzedCheck>, domain: ZodCheckDomain): void {
       const { lower: lowers, upper: uppers, exact: exacts } = collectBounds(checks, domain);
       // Lower/upper length bounds implied by content and format checks.
@@ -398,10 +447,10 @@ export function buildNoConflictingChecksCreate(
       entries: ReadonlyArray<AnalyzedCheck>,
       holds: (stronger: AnalyzedCheck, weaker: AnalyzedCheck) => boolean,
     ): void {
-      for (const [index, a] of entries.entries()) {
-        for (const b of entries.slice(index + 1)) {
-          if (!b.binding && !holds(a, b) && !holds(b, a)) {
-            reportImpossiblePair(a, b);
+      for (const [index, check] of entries.entries()) {
+        for (const other of entries.slice(index + 1)) {
+          if (!other.binding && !holds(check, other) && !holds(other, check)) {
+            reportImpossiblePair(check, other);
           }
         }
       }
@@ -459,74 +508,31 @@ export function buildNoConflictingChecksCreate(
 
     /** `multipleOf` values where one implies the other, and `int` + `multipleOf(1)`. */
     function analyzeMultiples(checks: Array<AnalyzedCheck>): void {
-      const multiples = checks.filter(
-        (check) => check.descriptor.multipleOf && asNumeric(check.literalValue) !== undefined,
-      );
+      // Both sides are numeric; only their types may differ.
+      const multiples = checks.flatMap((check) => {
+        const value = check.descriptor.multipleOf ? asNumeric(check.literalValue) : undefined;
+        return value === undefined ? [] : [{ check, value }];
+      });
       const intMarker = checks.find((check) => check.descriptor.intMarker);
 
-      for (const [index, a] of multiples.entries()) {
-        // `multiples` is filtered on `asNumeric(...) !== undefined`,
-        // so both sides are numeric here; only their types may differ.
-        const left = asNumeric(a.literalValue)!;
-        for (const b of multiples.slice(index + 1)) {
-          const right = asNumeric(b.literalValue)!;
+      for (const [index, { check, value: left }] of multiples.entries()) {
+        for (const { check: other, value: right } of multiples.slice(index + 1)) {
           // A zero divisor never divides anything.
           if (!left || !right) {
             continue;
           }
           if (left === right) {
-            reportRedundant(b, a);
+            reportRedundant(other, check);
           } else if (isMultipleOf(right, left)) {
-            reportRedundant(a, b);
+            reportRedundant(check, other);
           } else if (isMultipleOf(left, right)) {
-            reportRedundant(b, a);
+            reportRedundant(other, check);
           }
         }
         if (intMarker && (left === 1 || left === BigInt(1))) {
-          reportRedundant(a, intMarker);
+          reportRedundant(check, intMarker);
         }
       }
-    }
-
-    /** Evaluates a check against a literal value: `true`, `false`, or not decidable. */
-    function evaluateOnLiteral(check: AnalyzedCheck, literal: LiteralValue): boolean | undefined {
-      const { bound, content, casing, multipleOf, intMarker } = check.descriptor;
-
-      if (bound) {
-        const lengthOf = typeof literal === 'string' ? literal.length : undefined;
-        const subject = bound.domain === 'length' ? lengthOf : asNumeric(literal);
-        const value = bound.fixedValue ?? asNumeric(check.literalValue);
-        if (subject === undefined || value === undefined) {
-          return undefined;
-        }
-        if (bound.kind === 'exact') {
-          return numericEqual(subject, value);
-        }
-        if (bound.kind === 'lower') {
-          return subject > value || (numericEqual(subject, value) && (bound.inclusive ?? true));
-        }
-        return subject < value || (numericEqual(subject, value) && (bound.inclusive ?? true));
-      }
-
-      if (content && typeof literal === 'string' && typeof check.literalValue === 'string') {
-        return literal[content](check.literalValue);
-      }
-      if (casing && typeof literal === 'string') {
-        return casing === 'lowercase'
-          ? literal === literal.toLowerCase()
-          : literal === literal.toUpperCase();
-      }
-      if (multipleOf) {
-        const value = asNumeric(literal);
-        const divisor = asNumeric(check.literalValue);
-        return value === undefined || divisor === undefined
-          ? undefined
-          : isMultipleOf(value, divisor);
-      }
-      if (intMarker) {
-        return typeof literal === 'number' ? Number.isInteger(literal) : undefined;
-      }
-      return undefined; // formats, regex — not evaluated
     }
 
     /** A literal either already satisfies a check (pointless) or never can (impossible). */
@@ -570,6 +576,7 @@ export function buildNoConflictingChecksCreate(
 
     return createSchemaVisitor({
       localSchemas: true,
+      // eslint-disable-next-line max-statements -- predates the size limits
       onSchema(node, zodSchemaMeta): void {
         const { methods: chain, localStart, binding } = collectZodSchemaChain(node);
         // `detectZodSchemaRootNode` resolves computed-member factories (`z['uuid']()`) that `collectZodChainMethods` cannot navigate,

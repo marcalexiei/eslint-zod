@@ -49,7 +49,7 @@ export function buildPreferEnumOverLiteralUnionCreate(
           return;
         }
 
-        const zodLiteralStrings = unionArgument.elements.map(literalText);
+        const zodLiteralStrings = unionArgument.elements.map((element) => literalText(element));
         if (zodLiteralStrings.some((it) => it === null)) {
           return;
         }

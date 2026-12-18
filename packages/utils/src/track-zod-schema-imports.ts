@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- predates the size limits */
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
@@ -47,32 +48,6 @@ interface ZodImportBinding {
  * - `all` — both, for a rule reading a type position, which either form reaches.
  */
 type ZodImportKind = 'value' | 'type' | 'all';
-
-/** Options for {@link ZodImportScope.createTracker}. */
-export interface ZodTrackerOptions {
-  /**
-   * Required, because both wrong answers fail silently.
-   * A call-site rule wants `'value'`; see {@link ZodImportKind}.
-   */
-  kind: ZodImportKind;
-  /** The rule's `context.settings`, read for `importSources`. */
-  settings: Readonly<Settings>;
-  /** Enables the scope-aware `resolveZodImport` / `resolveZodExport` / `resolveZodSchema`. */
-  sourceCode?: SourceCode;
-}
-
-/** The callee of a chain call written as a member: `z.string` or `<schema>.min`. */
-export type ZodChainMember = TSESTree.MemberExpressionNonComputedName & {
-  property: TSESTree.Identifier;
-};
-
-/** One call in a zod chain: the method's name and the call expression carrying it. */
-export interface ZodChainItem {
-  name: string;
-  node: TSESTree.CallExpression;
-  /** The call's callee; `null` only for a bare named-import factory (`string()`), so never past index 0. */
-  member: ZodChainMember | null;
-}
 
 /** What {@link ZodSchemaImportTracker.findZodChainedMethod} found. */
 interface ZodChainedMethodMatch {
@@ -132,6 +107,32 @@ interface ZodSchemaVisitorOptions<TSchemaType extends string> {
     node: TSESTree.CallExpression,
     meta: ZodSchemaMeta & { schemaType: TSchemaType },
   ) => void;
+}
+
+/** Options for {@link ZodImportScope.createTracker}. */
+export interface ZodTrackerOptions {
+  /**
+   * Required, because both wrong answers fail silently.
+   * A call-site rule wants `'value'`; see {@link ZodImportKind}.
+   */
+  kind: ZodImportKind;
+  /** The rule's `context.settings`, read for `importSources`. */
+  settings: Readonly<Settings>;
+  /** Enables the scope-aware `resolveZodImport` / `resolveZodExport` / `resolveZodSchema`. */
+  sourceCode?: SourceCode;
+}
+
+/** The callee of a chain call written as a member: `z.string` or `<schema>.min`. */
+export type ZodChainMember = TSESTree.MemberExpressionNonComputedName & {
+  property: TSESTree.Identifier;
+};
+
+/** One call in a zod chain: the method's name and the call expression carrying it. */
+export interface ZodChainItem {
+  name: string;
+  node: TSESTree.CallExpression;
+  /** The call's callee; `null` only for a bare named-import factory (`string()`), so never past index 0. */
+  member: ZodChainMember | null;
 }
 
 export interface ZodSchemaImportTracker {
@@ -325,6 +326,7 @@ export interface ZodSchemaImportTracker {
  * Creates a tracker for one file, scoped to `importScope`.
  * Rules normally reach it through {@link ZodImportScope.createTracker}.
  */
+// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function trackZodSchemaImports(
   scope: ZodImportScope,
   { kind, settings, sourceCode }: ZodTrackerOptions,
@@ -401,7 +403,7 @@ export function trackZodSchemaImports(
 
     const methods = collectZodChainMethods(node);
     // Skip index 0: the factory, which shares the name only by coincidence (`z.finite()`).
-    const index = methods.findIndex((it, i) => i > 0 && it.name === name);
+    const index = methods.findIndex((it, position) => position > 0 && it.name === name);
 
     return { name, methods, index, member: methods[index]?.member ?? null };
   }

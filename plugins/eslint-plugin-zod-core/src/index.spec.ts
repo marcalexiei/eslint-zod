@@ -25,7 +25,7 @@ describe('plugin export', async () => {
   });
 
   it('should register exactly the rules created inside `src/rules` folder', () => {
-    expect(getRegisteredRuleNames(plugin)).toEqual(ruleFileNames);
+    expect(getRegisteredRuleNames(plugin)).toStrictEqual(ruleFileNames);
   });
 
   /**
@@ -39,11 +39,11 @@ describe('plugin export', async () => {
   });
 
   it('every file inside `docs/rules` must match a registered rule', async () => {
-    await expect(getDocFileNames(dirname)).resolves.toEqual(ruleFileNames);
+    await expect(getDocFileNames(dirname)).resolves.toStrictEqual(ruleFileNames);
   });
 
   it('every rule but `consistent-import` reads `settings.zod-core`', () => {
-    expect(getRuleNamesIgnoringSettings(plugin, 'zod-core')).toEqual(['consistent-import']);
+    expect(getRuleNamesIgnoringSettings(plugin, 'zod-core')).toStrictEqual(['consistent-import']);
   });
 });
 
@@ -103,7 +103,7 @@ describe('config usage', () => {
       messages
         .filter((message) => message.ruleId === 'zod-core/prefer-validate')
         .map((message) => message.line),
-    ).toEqual([2]);
+    ).toStrictEqual([2]);
   });
 
   // `named` would rewrite to `import { z }`, which `zod/v4/core` does not export.

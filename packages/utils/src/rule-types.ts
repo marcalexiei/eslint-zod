@@ -2,8 +2,6 @@ import type { TSESTree } from '@typescript-eslint/types';
 
 import type { JSONSchema4 } from './json-schema.js';
 
-export type { JSONSchema4 } from './json-schema.js';
-
 /**
  * The slice of the linter's rule API this package reads, declared structurally
  * so that no linter has to be installed for the types to resolve.
@@ -11,6 +9,27 @@ export type { JSONSchema4 } from './json-schema.js';
  */
 
 type NodeOrToken = TSESTree.Node | TSESTree.Token;
+
+type ReportLocation = Readonly<TSESTree.Position> | Readonly<TSESTree.SourceLocation>;
+
+interface ScopeDefinitionOf<TType extends string, TNode, TParent> {
+  readonly type: TType;
+  readonly name: TSESTree.Node;
+  readonly node: TNode;
+  readonly parent: TParent;
+}
+
+type RuleFunction<TNode = never> = (node: TNode) => void;
+
+type RuleListenerEnterSelectors = {
+  [TNode in TSESTree.Node as `${TNode['type']}`]?: RuleFunction<TNode>;
+};
+
+type RuleListenerExitSelectors = {
+  [TNode in TSESTree.Node as `${TNode['type']}:exit`]?: RuleFunction<TNode>;
+};
+
+export type { JSONSchema4 } from './json-schema.js';
 
 export interface RuleFix {
   range: Readonly<TSESTree.Range>;
@@ -42,8 +61,6 @@ export type ReportSuggestionArray<TMessageIds extends string> = Array<
   SuggestionReportDescriptor<TMessageIds>
 >;
 
-type ReportLocation = Readonly<TSESTree.Position> | Readonly<TSESTree.SourceLocation>;
-
 export type ReportDescriptor<TMessageIds extends string> = {
   readonly messageId: TMessageIds;
   readonly data?: Readonly<Record<string, unknown>>;
@@ -52,13 +69,6 @@ export type ReportDescriptor<TMessageIds extends string> = {
 } & (
   { readonly node: NodeOrToken; readonly loc?: ReportLocation } | { readonly loc: ReportLocation }
 );
-
-interface ScopeDefinitionOf<TType extends string, TNode, TParent> {
-  readonly type: TType;
-  readonly name: TSESTree.Node;
-  readonly node: TNode;
-  readonly parent: TParent;
-}
 
 /** Only the definition kinds the rules tell apart are narrowed; the rest share one member. */
 export type ScopeDefinition =
@@ -139,16 +149,6 @@ export interface RuleContext<
   readonly sourceCode: Readonly<SourceCode>;
   report: (descriptor: ReportDescriptor<TMessageIds>) => void;
 }
-
-type RuleFunction<TNode = never> = (node: TNode) => void;
-
-type RuleListenerEnterSelectors = {
-  [TNode in TSESTree.Node as `${TNode['type']}`]?: RuleFunction<TNode>;
-};
-
-type RuleListenerExitSelectors = {
-  [TNode in TSESTree.Node as `${TNode['type']}:exit`]?: RuleFunction<TNode>;
-};
 
 /** Node listeners by type, `:exit` variants, and any other selector as a catch-all. */
 export type RuleListener = RuleListenerEnterSelectors &

@@ -107,15 +107,12 @@ function isGlobalBuiltin(
   names: ReadonlySet<string>,
   sourceCode: Readonly<SourceCode>,
 ): boolean {
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    return names.has(callee.name) && isUnshadowedGlobal(callee, sourceCode);
-  }
-  return (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    callee.object.type === AST_NODE_TYPES.Identifier &&
-    names.has(`${callee.object.name}.${getStaticPropertyName(callee) ?? ''}`) &&
-    isUnshadowedGlobal(callee.object, sourceCode)
-  );
+  return callee.type === AST_NODE_TYPES.Identifier
+    ? names.has(callee.name) && isUnshadowedGlobal(callee, sourceCode)
+    : callee.type === AST_NODE_TYPES.MemberExpression &&
+        callee.object.type === AST_NODE_TYPES.Identifier &&
+        names.has(`${callee.object.name}.${getStaticPropertyName(callee) ?? ''}`) &&
+        isUnshadowedGlobal(callee.object, sourceCode);
 }
 
 /** The zod export or schema method a call names, `null` for any other call. */
@@ -176,6 +173,7 @@ function isFunction(
  * False when a copy may register a metadata `id` again, which `z.toJSONSchema()` rejects,
  * or calls code the rule cannot see.
  */
+// eslint-disable-next-line complexity -- predates the size limits
 function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
   switch (node.type) {
     case AST_NODE_TYPES.CallExpression: {
@@ -282,6 +280,7 @@ function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
  * and standalone checks passed to `.check(...)` (`z.length()` / `z.minLength()` / `z.maxLength()`, `zod/mini`)
  * are recognized by the same logic, whichever style the plugin's API uses.
  */
+// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function buildPreferTupleOverArrayLengthCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
@@ -300,6 +299,7 @@ export function buildPreferTupleOverArrayLengthCreate(
 
     return createSchemaVisitor({
       schemaType: 'array',
+      // eslint-disable-next-line max-statements -- predates the size limits
       onSchema(node, zodSchemaMeta): void {
         const methods = collectZodChainMethods(node);
         // After a property access (`z.array(x).element.length(2)`) the checks are another schema's.
@@ -353,7 +353,7 @@ export function buildPreferTupleOverArrayLengthCreate(
           // `length(n)` sole → fixed-length tuple.
           const [only] = lengthCandidates;
           kind = 'length';
-          countArgument = only.countArgument;
+          ({ countArgument } = only);
           removable = [only.constraint];
         } else if (
           candidates.length === 2 &&
@@ -368,20 +368,19 @@ export function buildPreferTupleOverArrayLengthCreate(
           const maxValue = readIntegerLiteralValue(max.countArgument);
 
           kind = 'length';
-          countArgument = min.countArgument;
+          ({ countArgument } = min);
           removable =
             minValue !== null && minValue === maxValue ? [min.constraint, max.constraint] : null;
         } else if (candidates.length === 1 && minCandidates.length === 1 && !hasNonempty) {
           // `min(n)` sole → rest tuple.
           const [only] = minCandidates;
           kind = 'min';
-          countArgument = only.countArgument;
+          ({ countArgument } = only);
           removable = [only.constraint];
         } else {
           // `max()` alone, several constraints, or a `nonempty()` companion → report-only.
           const chosen = lengthCandidates.at(0) ?? candidates[0];
-          kind = chosen.kind;
-          countArgument = chosen.countArgument;
+          ({ kind, countArgument } = chosen);
           removable = null;
         }
 

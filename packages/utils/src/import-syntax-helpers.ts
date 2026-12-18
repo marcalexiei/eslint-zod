@@ -1,6 +1,11 @@
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
+interface UsageReplacement {
+  node: TSESTree.Node;
+  text: string;
+}
+
 /**
  * Import syntaxes the `consistent-import` builder can enforce; each plugin offers its own subset:
  * - `'namespace'` → `import * as z from 'zod'`
@@ -50,11 +55,6 @@ export function getUsageText(specifier: TSESTree.ImportClause, alias: string): s
   }
   const { imported } = specifier as TSESTree.ImportSpecifier;
   return imported.type === AST_NODE_TYPES.Identifier ? `${alias}.${imported.name}` : null;
-}
-
-interface UsageReplacement {
-  node: TSESTree.Node;
-  text: string;
 }
 
 /**

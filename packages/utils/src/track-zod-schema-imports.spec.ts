@@ -2,6 +2,7 @@ import { parseCode } from '@eslint-zod/tooling/vitest/parse-code';
 import type { TSESTree } from '@typescript-eslint/types';
 import { describe, expect, it } from 'vitest';
 
+import type { ZodSchemaMeta } from './detect-zod-schema-root-node.js';
 import type { SourceCode } from './rule-types.js';
 import { LAST_CALL, track } from './spec-helpers.js';
 import type { ZodSchemaImportTracker, ZodTrackerOptions } from './track-zod-schema-imports.js';
@@ -19,6 +20,14 @@ function chainOf(code: string): {
   const { tracker, find } = track(code);
   const call = find<Call>(LAST_CALL);
   return { tracker, call, names: tracker.collectZodChainMethods(call).map((item) => item.name) };
+}
+
+function rootOf(tracker: ZodSchemaImportTracker, call: Call): ZodSchemaMeta {
+  const meta = tracker.detectZodSchemaRootNode(call);
+  if (meta === null) {
+    throw new Error('the call is not a zod schema');
+  }
+  return meta;
 }
 
 describe('createTracker', () => {
@@ -208,21 +217,19 @@ describe('getZodSchemaChainEnd', () => {
   });
 });
 
-describe('findZodChainedMethod', () => {
-  function find(code: string, methodName: string | Array<string>): unknown {
-    const { tracker, call } = chainOf(code);
-    return tracker.findZodChainedMethod(call, tracker.detectZodSchemaRootNode(call)!, methodName);
-  }
+function findChainedMethod(code: string, methodName: string | Array<string>): unknown {
+  const { tracker, call } = chainOf(code);
+  return tracker.findZodChainedMethod(call, rootOf(tracker, call), methodName);
+}
 
+describe('findZodChainedMethod', () => {
   it('returns null when the method is not chained: z.number().min(0)', () => {
-    expect(find("import * as z from 'zod'; z.number().min(0);", 'finite')).toBeNull();
+    expect(findChainedMethod("import * as z from 'zod'; z.number().min(0);", 'finite')).toBeNull();
   });
 
   it('finds a chained method with its callee: z.number().min(0).finite()', () => {
     const { tracker, call } = chainOf("import * as z from 'zod'; z.number().min(0).finite();");
-    expect(
-      tracker.findZodChainedMethod(call, tracker.detectZodSchemaRootNode(call)!, 'finite'),
-    ).toStrictEqual({
+    expect(tracker.findZodChainedMethod(call, rootOf(tracker, call), 'finite')).toStrictEqual({
       name: 'finite',
       methods: tracker.collectZodChainMethods(call),
       index: 2,
@@ -232,7 +239,7 @@ describe('findZodChainedMethod', () => {
 
   it('takes the first chained of several names: z.number().safe().int()', () => {
     expect(
-      find("import * as z from 'zod'; z.number().safe().int();", ['int', 'safe']),
+      findChainedMethod("import * as z from 'zod'; z.number().safe().int();", ['int', 'safe']),
     ).toMatchObject({ name: 'safe', index: 1 });
   });
 
@@ -240,11 +247,13 @@ describe('findZodChainedMethod', () => {
     const code = "import { number as finite } from 'zod'; finite().min(0);";
     // The head carries the export name, not the local alias.
     expect(chainOf(code).names).toStrictEqual(['number', 'min']);
-    expect(find(code, 'finite')).toBeNull();
+    expect(findChainedMethod(code, 'finite')).toBeNull();
   });
 
   it("matches without a callee when the chain is unnameable: z['number']().finite()", () => {
-    expect(find("import * as z from 'zod'; z['number']().finite();", 'finite')).toStrictEqual({
+    expect(
+      findChainedMethod("import * as z from 'zod'; z['number']().finite();", 'finite'),
+    ).toStrictEqual({
       name: 'finite',
       methods: [],
       index: -1,
@@ -253,30 +262,30 @@ describe('findZodChainedMethod', () => {
   });
 });
 
-describe('createSchemaVisitor', () => {
-  /** The schema types `onSchema` sees over `code`, with the given filter. */
-  function visit(
-    code: string,
-    schemaType?: string | Array<string>,
-    scope: ZodImportScope = zodImportScope,
-  ): Array<string> {
-    const { findAll } = parseCode(code);
-    const seen: Array<string> = [];
-    const visitor = scope.createTracker({ kind: 'value', settings: {} }).createSchemaVisitor({
-      schemaType,
-      onSchema: (_node, meta) => {
-        seen.push(meta.schemaType);
-      },
-    });
-    for (const node of findAll('ImportDeclaration')) {
-      visitor.ImportDeclaration?.(node as TSESTree.ImportDeclaration);
-    }
-    for (const node of findAll<Call>('CallExpression')) {
-      visitor.CallExpression?.(node);
-    }
-    return seen;
+/** The schema types `onSchema` sees over `code`, with the given filter. */
+function visit(
+  code: string,
+  schemaType?: string | Array<string>,
+  scope: ZodImportScope = zodImportScope,
+): Array<string> {
+  const { findAll } = parseCode(code);
+  const seen: Array<string> = [];
+  const visitor = scope.createTracker({ kind: 'value', settings: {} }).createSchemaVisitor({
+    schemaType,
+    onSchema: (_node, meta) => {
+      seen.push(meta.schemaType);
+    },
+  });
+  for (const node of findAll('ImportDeclaration')) {
+    visitor.ImportDeclaration?.(node as TSESTree.ImportDeclaration);
   }
+  for (const node of findAll<Call>('CallExpression')) {
+    visitor.CallExpression?.(node);
+  }
+  return seen;
+}
 
+describe('createSchemaVisitor', () => {
   const CODE = "import * as z from 'zod'; z.string(); z.boolean(); z.number(); lodash.map();";
 
   it('throws for localSchemas when the tracker was built without a sourceCode', () => {
@@ -378,15 +387,15 @@ describe('resolveZodImport', () => {
   });
 });
 
-describe('resolveZodSchema', () => {
-  /** Resolves each top-level expression statement after `code`'s declarations. */
-  function resolveAll(code: string): Array<unknown> {
-    const { tracker, findAll } = track(`import * as z from 'zod';\n${code}`);
-    return findAll<TSESTree.ExpressionStatement>('Program > ExpressionStatement').map((item) =>
-      tracker.resolveZodSchema(item.expression),
-    );
-  }
+/** Resolves each top-level expression statement after `code`'s declarations. */
+function resolveAll(code: string): Array<unknown> {
+  const { tracker, findAll } = track(`import * as z from 'zod';\n${code}`);
+  return findAll<TSESTree.ExpressionStatement>('Program > ExpressionStatement').map((item) =>
+    tracker.resolveZodSchema(item.expression),
+  );
+}
 
+describe('resolveZodSchema', () => {
   it('throws when the tracker was built without a sourceCode', () => {
     const { find } = parseCode('z.string();');
     const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
@@ -475,18 +484,18 @@ describe('resolveZodSchema', () => {
   });
 });
 
-describe('collectZodSchemaChain', () => {
-  /** The chain of `code`'s last call, as names, with where its local part starts. */
-  function namesOf(code: string): { names: Array<string>; localStart: number; binding?: string } {
-    const { tracker, find } = track(`import * as z from 'zod';\n${code}`);
-    const chain = tracker.collectZodSchemaChain(find(LAST_CALL));
-    return {
-      names: chain.methods.map((item) => item.name),
-      localStart: chain.localStart,
-      ...(chain.binding && { binding: chain.binding.name }),
-    };
-  }
+/** The chain of `code`'s last call, as names, with where its local part starts. */
+function namesOf(code: string): { names: Array<string>; localStart: number; binding?: string } {
+  const { tracker, find } = track(`import * as z from 'zod';\n${code}`);
+  const chain = tracker.collectZodSchemaChain(find(LAST_CALL));
+  return {
+    names: chain.methods.map((item) => item.name),
+    localStart: chain.localStart,
+    ...(chain.binding && { binding: chain.binding.name }),
+  };
+}
 
+describe('collectZodSchemaChain', () => {
   it('throws when the tracker was built without a sourceCode', () => {
     const { find } = parseCode('z.string();');
     const tracker = zodImportScope.createTracker({ kind: 'value', settings: {} });
@@ -494,7 +503,10 @@ describe('collectZodSchemaChain', () => {
   });
 
   it('is the local chain when it starts at a zod import', () => {
-    expect(namesOf('z.string().min(1);')).toEqual({ names: ['string', 'min'], localStart: 0 });
+    expect(namesOf('z.string().min(1);')).toStrictEqual({
+      names: ['string', 'min'],
+      localStart: 0,
+    });
   });
 
   it('prepends the chain behind each binding', () => {
@@ -502,11 +514,11 @@ describe('collectZodSchemaChain', () => {
       namesOf(
         'const a = z.string().min(5);\nconst b = a as z.ZodString;\nconst c = b.trim();\nc.max(3);',
       ),
-    ).toEqual({ names: ['string', 'min', 'trim', 'max'], localStart: 3, binding: 'c' });
+    ).toStrictEqual({ names: ['string', 'min', 'trim', 'max'], localStart: 3, binding: 'c' });
   });
 
   it('reads through an asserted receiver', () => {
-    expect(namesOf('const a = z.string().min(5);\n(a as z.ZodString).max(3);')).toEqual({
+    expect(namesOf('const a = z.string().min(5);\n(a as z.ZodString).max(3);')).toStrictEqual({
       names: ['string', 'min', 'max'],
       localStart: 2,
       binding: 'a',
@@ -520,7 +532,7 @@ describe('collectZodSchemaChain', () => {
     );
     const { methods } = tracker.collectZodSchemaChain(find(LAST_CALL));
     const constraints = tracker.collectZodChainConstraints(methods);
-    expect(constraints.map((item) => [item.name, item.chainIndex])).toEqual([
+    expect(constraints.map((item) => [item.name, item.chainIndex])).toStrictEqual([
       ['minLength', 1],
       ['maxLength', 2],
     ]);
@@ -533,14 +545,14 @@ describe('collectZodSchemaChain', () => {
   });
 
   it('stops at a binding that is not provably a schema', () => {
-    expect(namesOf('let a = z.string();\na = z.number();\na.min(1);')).toEqual({
+    expect(namesOf('let a = z.string();\na = z.number();\na.min(1);')).toStrictEqual({
       names: ['min'],
       localStart: 0,
     });
   });
 
   it('is empty when the chain behind the binding is unnameable', () => {
-    expect(namesOf("const a = z['string']().min(5);\na.max(3);")).toEqual({
+    expect(namesOf("const a = z['string']().min(5);\na.max(3);")).toStrictEqual({
       names: [],
       localStart: 0,
       binding: 'a',

@@ -85,13 +85,13 @@ const FACTORY_NAMES: ReadonlySet<string> = new Set([
   ...FACTORIES_WITHOUT_BASE_TYPE,
 ]);
 
+/** Namespaces on `z` that are never called themselves — their members are the factories. */
+const FACTORY_NAMESPACES: ReadonlySet<string> = new Set<ZodExportName>(['iso', 'coerce']);
+
 /** True when `name` is a top-level Zod factory whose call evaluates to a schema. */
 export function isZodSchemaFactoryName(name: string): boolean {
   return FACTORY_NAMES.has(name);
 }
-
-/** Namespaces on `z` that are never called themselves — their members are the factories. */
-const FACTORY_NAMESPACES: ReadonlySet<string> = new Set<ZodExportName>(['iso', 'coerce']);
 
 /**
  * True when a detected chain evaluates to a schema, i.e. its factory builds one.
