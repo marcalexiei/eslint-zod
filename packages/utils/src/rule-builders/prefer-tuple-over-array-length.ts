@@ -1,15 +1,18 @@
-import type { ZodExportName } from '@eslint-zod/zod-api';
+import type { ZodExportName, ZodMethodName } from '@eslint-zod/zod-api';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { buildZodConstraintsRemoveFix } from '../build-zod-constraints-remove-fix.js';
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
+import { getStaticPropertyName } from '../get-static-property-name.js';
 import { hasOpaqueZodCheck } from '../has-opaque-zod-check.js';
 import { readIntegerLiteralValue } from '../read-integer-literal-value.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
+import type { ZodSchemaImportTracker } from '../track-zod-schema-imports.js';
 import { canonicalizeZodConstraintName } from '../zod-check-vocabulary.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
+import { getZodMetadataKeys } from '../zod-metadata.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
 import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
 
@@ -44,6 +47,99 @@ interface LengthCandidate {
   countArgument: TSESTree.Node | null;
 }
 
+type ElementTracker = Pick<ZodSchemaImportTracker, 'resolveZodExport' | 'resolveZodSchema'>;
+
+function isNode(value: unknown): value is TSESTree.Node {
+  return (
+    typeof value === 'object' && value !== null && typeof Reflect.get(value, 'type') === 'string'
+  );
+}
+
+function getChildNodes(node: TSESTree.Node): Array<TSESTree.Node> {
+  return Object.entries(node).flatMap(([key, value]: [string, unknown]) =>
+    // `parent` leads out of the expression.
+    key === 'parent' ? [] : (Array.isArray(value) ? value : [value]).filter(isNode),
+  );
+}
+
+/** The zod export or schema method a call names, `null` for any other call. */
+function getZodCallName(call: TSESTree.CallExpression, tracker: ElementTracker): string | null {
+  const { callee } = call;
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return tracker.resolveZodExport(callee)?.name ?? null;
+  }
+  if (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    (tracker.resolveZodExport(callee) !== null || tracker.resolveZodSchema(call) !== null)
+  ) {
+    return getStaticPropertyName(callee);
+  }
+  return null;
+}
+
+/**
+ * Whether copies of an expression build schemas that convert like a single one.
+ * False when a copy may register a metadata `id` again, which `z.toJSONSchema()` rejects,
+ * or calls code the rule cannot see.
+ */
+function isRepeatable(node: TSESTree.Node, tracker: ElementTracker): boolean {
+  switch (node.type) {
+    case AST_NODE_TYPES.CallExpression: {
+      const name = getZodCallName(node, tracker);
+      // `.apply()` hands the schema to a function, and `.openapi()` may name a component.
+      if (name === null || name === ('apply' satisfies ZodMethodName) || name === 'openapi') {
+        return false;
+      }
+      if (
+        name === ('meta' satisfies ZodMethodName) ||
+        name === ('register' satisfies ZodMethodName)
+      ) {
+        const keys = getZodMetadataKeys(node);
+        if (keys === null || keys.has('id')) {
+          return false;
+        }
+      }
+      const receiver =
+        node.callee.type === AST_NODE_TYPES.MemberExpression ? [node.callee.object] : [];
+      return [...receiver, ...node.arguments].every((it) =>
+        // `z.lazy()` calls its getter once per copy.
+        name === ('lazy' satisfies ZodExportName) &&
+        (it.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+          it.type === AST_NODE_TYPES.FunctionExpression)
+          ? isRepeatable(it.body, tracker)
+          : isRepeatable(it, tracker),
+      );
+    }
+    case AST_NODE_TYPES.ArrowFunctionExpression:
+    case AST_NODE_TYPES.FunctionExpression:
+      // A callback runs when parsing, not when the schema is built.
+      return true;
+    case AST_NODE_TYPES.Property:
+      // A getter runs once per copy (`get child() { … }`).
+      if (node.kind === 'get') {
+        return isRepeatable(node.value.body, tracker);
+      }
+      break;
+    case AST_NODE_TYPES.UnaryExpression:
+      if (node.operator === 'delete') {
+        return false;
+      }
+      break;
+    case AST_NODE_TYPES.AssignmentExpression:
+    case AST_NODE_TYPES.AwaitExpression:
+    case AST_NODE_TYPES.ClassExpression:
+    case AST_NODE_TYPES.ImportExpression:
+    case AST_NODE_TYPES.NewExpression:
+    case AST_NODE_TYPES.TaggedTemplateExpression:
+    case AST_NODE_TYPES.UpdateExpression:
+    case AST_NODE_TYPES.YieldExpression:
+      return false;
+    default:
+      break;
+  }
+  return getChildNodes(node).every((child) => isRepeatable(child, tracker));
+}
+
 /**
  * Builds the `create` function for the `prefer-tuple-over-array-length` rule.
  *
@@ -57,12 +153,17 @@ export function buildPreferTupleOverArrayLengthCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
+    const tracker = scope.createTracker({
+      kind: 'value',
+      settings: context.settings,
+      sourceCode: context.sourceCode,
+    });
     const {
       createSchemaVisitor,
       collectZodChainMethods,
       collectZodSchemaConstraints,
       isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value', settings: context.settings });
+    } = tracker;
 
     return createSchemaVisitor({
       schemaType: 'array',
@@ -206,6 +307,12 @@ export function buildPreferTupleOverArrayLengthCreate(
 
             const [element] = head.node.arguments;
             if (element.type === AST_NODE_TYPES.SpreadElement) {
+              return null;
+            }
+
+            // The tuple evaluates the element once per copy instead of once.
+            const copies = kind === 'min' ? count + 1 : count;
+            if (copies !== 1 && !isRepeatable(element, tracker)) {
               return null;
             }
 
