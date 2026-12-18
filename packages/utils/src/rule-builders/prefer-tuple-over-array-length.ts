@@ -6,7 +6,7 @@ import { buildZodConstraintsRemoveFix } from '../build-zod-constraints-remove-fi
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
 import { findVariable } from '../find-variable.js';
-import { getArgumentValue, getIdentifierValue } from '../get-binding-initializer.js';
+import { followIdentifierValue, getArgumentValue } from '../get-binding-initializer.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
 import { hasOpaqueZodCheck } from '../has-opaque-zod-check.js';
 import { readIntegerLiteralValue } from '../read-integer-literal-value.js';
@@ -54,17 +54,12 @@ interface LengthCandidate {
   countArgument: TSESTree.Node | null;
 }
 
-interface ElementScope {
+interface RepeatState {
   tracker: Pick<ZodSchemaImportTracker, 'resolveZodExport' | 'resolveZodSchema'>;
   sourceCode: Readonly<SourceCode>;
-  /** Shared values being checked, so a recursive getter ends. */
-  visiting: Set<TSESTree.Node>;
-  /** Verdicts on shared values, so a value used twice is walked once. */
-  settled: Record<SharedValueKind, Map<TSESTree.Node, boolean>>;
+  /** Verdicts on nodes every copy shares, so one used twice is walked once. */
+  settled: Map<TSESTree.Node, boolean>;
 }
-
-/** A getter `z.lazy()` calls, or a schema or check every copy shares. */
-type SharedValueKind = 'getter' | 'shared';
 
 /** Schema methods trusted on a receiver the tracker cannot resolve, such as an imported schema. */
 const RECEIVER_METHODS: ReadonlySet<string> = new Set([
@@ -98,29 +93,33 @@ function isNode(value: unknown): value is TSESTree.Node {
   );
 }
 
-/** Whether a callee names one of `names`, as an unshadowed global. */
+function isUnshadowedGlobal(
+  identifier: TSESTree.Identifier,
+  sourceCode: Readonly<SourceCode>,
+): boolean {
+  const variable = findVariable(sourceCode.getScope(identifier), identifier.name);
+  return variable === null || variable.defs.length === 0;
+}
+
+/** Whether a callee names one of `names` (`RegExp`, `Object.values`), as an unshadowed global. */
 function isGlobalBuiltin(
   callee: TSESTree.Expression,
   names: ReadonlySet<string>,
   sourceCode: Readonly<SourceCode>,
 ): boolean {
-  const root = callee.type === AST_NODE_TYPES.MemberExpression ? callee.object : callee;
-  if (root.type !== AST_NODE_TYPES.Identifier) {
-    return false;
+  if (callee.type === AST_NODE_TYPES.Identifier) {
+    return names.has(callee.name) && isUnshadowedGlobal(callee, sourceCode);
   }
-  const path =
-    callee.type === AST_NODE_TYPES.MemberExpression
-      ? `${root.name}.${getStaticPropertyName(callee) ?? ''}`
-      : root.name;
-  if (!names.has(path)) {
-    return false;
-  }
-  const variable = findVariable(sourceCode.getScope(root), root.name);
-  return variable === null || variable.defs.length === 0;
+  return (
+    callee.type === AST_NODE_TYPES.MemberExpression &&
+    callee.object.type === AST_NODE_TYPES.Identifier &&
+    names.has(`${callee.object.name}.${getStaticPropertyName(callee) ?? ''}`) &&
+    isUnshadowedGlobal(callee.object, sourceCode)
+  );
 }
 
 /** The zod export or schema method a call names, `null` for any other call. */
-function getZodCallName(call: TSESTree.CallExpression, { tracker }: ElementScope): string | null {
+function getZodCallName(call: TSESTree.CallExpression, { tracker }: RepeatState): string | null {
   const { callee } = call;
   if (callee.type === AST_NODE_TYPES.Identifier) {
     return tracker.resolveZodExport(callee)?.name ?? null;
@@ -139,41 +138,27 @@ function getZodCallName(call: TSESTree.CallExpression, { tracker }: ElementScope
 }
 
 /** The value an argument holds, followed through variables; `null` when unknown. */
-function resolveSharedValue(
+function getSharedValue(
   argument: TSESTree.CallExpressionArgument,
   sourceCode: Readonly<SourceCode>,
-): TSESTree.Node | null {
-  const seen = new Set<TSESTree.Node>();
-  let value = getArgumentValue(sourceCode, argument);
-  // `const alias = tagMeta` takes more than one step.
-  while (value?.type === AST_NODE_TYPES.Identifier) {
-    if (seen.has(value)) {
-      return null;
-    }
-    seen.add(value);
-    value = getIdentifierValue(sourceCode, value);
-  }
-  return value;
+): TSESTree.Expression | null {
+  return followIdentifierValue(sourceCode, getArgumentValue(sourceCode, argument));
 }
 
-/** Whether a value every copy shares, such as a check held in a variable, passes `accept`. */
-function isSharedValueRepeatable(
-  argument: TSESTree.CallExpressionArgument,
-  scope: ElementScope,
-  { kind, accept }: { kind: SharedValueKind; accept: (value: TSESTree.Node) => boolean },
+/** Whether a node every copy shares passes `walk`, settled once per fix. */
+function isSharedNodeRepeatable(
+  node: TSESTree.Node,
+  state: RepeatState,
+  walk: (node: TSESTree.Node) => boolean,
 ): boolean {
-  const value = resolveSharedValue(argument, scope.sourceCode);
-  if (value === null || scope.visiting.has(value)) {
-    return false;
-  }
-  const settled = scope.settled[kind].get(value);
+  const settled = state.settled.get(node);
   if (settled !== undefined) {
     return settled;
   }
-  scope.visiting.add(value);
-  const result = accept(value);
-  scope.visiting.delete(value);
-  scope.settled[kind].set(value, result);
+  // A node reached again while it is walked is a recursive getter.
+  state.settled.set(node, false);
+  const result = walk(node);
+  state.settled.set(node, result);
   return result;
 }
 
@@ -191,13 +176,13 @@ function isFunction(
  * False when a copy may register a metadata `id` again, which `z.toJSONSchema()` rejects,
  * or calls code the rule cannot see.
  */
-function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
+function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
   switch (node.type) {
     case AST_NODE_TYPES.CallExpression: {
-      if (isGlobalBuiltin(node.callee, GLOBAL_CALLS, scope.sourceCode)) {
-        return node.arguments.every((it) => isRepeatable(it, scope));
+      if (isGlobalBuiltin(node.callee, GLOBAL_CALLS, state.sourceCode)) {
+        return node.arguments.every((it) => isRepeatable(it, state));
       }
-      const name = getZodCallName(node, scope);
+      const name = getZodCallName(node, state);
       // `.apply()` hands the schema to a function.
       if (
         name === null ||
@@ -208,42 +193,45 @@ function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
       }
       if (
         node.callee.type === AST_NODE_TYPES.MemberExpression &&
-        !isRepeatable(node.callee.object, scope)
+        !isRepeatable(node.callee.object, state)
       ) {
         return false;
       }
+      const walk = (it: TSESTree.Node): boolean => isRepeatable(it, state);
       // `z.lazy()` calls its getter once per copy.
       if (name === ('lazy' satisfies ZodExportName)) {
-        return node.arguments.every((argument) =>
-          isSharedValueRepeatable(argument, scope, {
-            kind: 'getter',
-            accept: (getter) => isFunction(getter) && isRepeatable(getter.body, scope),
-          }),
-        );
+        return node.arguments.every((argument) => {
+          const getter = getSharedValue(argument, state.sourceCode);
+          return (
+            getter !== null &&
+            isFunction(getter) &&
+            isSharedNodeRepeatable(getter.body, state, walk)
+          );
+        });
       }
-      const copied = CHECK_COPYING_EXPORTS.get(name);
-      const copiedIndex =
-        copied !== undefined && scope.tracker.resolveZodExport(node.callee) !== null
-          ? copied
-          : undefined;
+      const copiedIndex = CHECK_COPYING_EXPORTS.get(name);
       return node.arguments.every((argument, index) => {
-        if (isZodCheckMethodName(name) || index === copiedIndex) {
-          return isSharedValueRepeatable(argument, scope, {
-            kind: 'shared',
-            accept: (value) =>
-              (value.type === AST_NODE_TYPES.CallExpression || isFunction(value)) &&
-              isRepeatable(value, scope),
-          });
+        if (
+          isZodCheckMethodName(name) ||
+          (index === copiedIndex && state.tracker.resolveZodExport(node.callee) !== null)
+        ) {
+          const value = getSharedValue(argument, state.sourceCode);
+          return (
+            value !== null &&
+            (isFunction(value) ||
+              (value.type === AST_NODE_TYPES.CallExpression &&
+                isSharedNodeRepeatable(value, state, walk)))
+          );
         }
-        return isRepeatable(argument, scope);
+        return isRepeatable(argument, state);
       });
     }
     case AST_NODE_TYPES.NewExpression:
       // Without arguments, `new Date()` reads the clock.
       return (
         node.arguments.length > 0 &&
-        isGlobalBuiltin(node.callee, GLOBAL_CONSTRUCTORS, scope.sourceCode) &&
-        node.arguments.every((it) => isRepeatable(it, scope))
+        isGlobalBuiltin(node.callee, GLOBAL_CONSTRUCTORS, state.sourceCode) &&
+        node.arguments.every((it) => isRepeatable(it, state))
       );
     case AST_NODE_TYPES.ArrowFunctionExpression:
     case AST_NODE_TYPES.FunctionExpression:
@@ -252,7 +240,7 @@ function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
     case AST_NODE_TYPES.Property:
       // A getter runs once per copy (`get child() { … }`).
       if (node.kind === 'get') {
-        return isRepeatable(node.value.body, scope);
+        return isRepeatable(node.value.body, state);
       }
       break;
     case AST_NODE_TYPES.UnaryExpression:
@@ -275,7 +263,7 @@ function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
     // `parent` leads out of the expression.
     if (key !== 'parent') {
       for (const child of Array.isArray(value) ? value : [value]) {
-        if (isNode(child) && !isRepeatable(child, scope)) {
+        if (isNode(child) && !isRepeatable(child, state)) {
           return false;
         }
       }
@@ -471,8 +459,7 @@ export function buildPreferTupleOverArrayLengthCreate(
               !isRepeatable(element, {
                 tracker,
                 sourceCode: context.sourceCode,
-                visiting: new Set(),
-                settled: { getter: new Map(), shared: new Map() },
+                settled: new Map(),
               })
             ) {
               return null;

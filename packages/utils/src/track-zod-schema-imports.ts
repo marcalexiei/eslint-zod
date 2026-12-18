@@ -11,6 +11,7 @@ import {
 import type { ZodImports, ZodSchemaMeta } from './detect-zod-schema-root-node.js';
 import { findVariable } from './find-variable.js';
 import {
+  followIdentifierValue,
   getIdentifierValue,
   isTypeAssertion,
   skipTypeAssertions,
@@ -537,10 +538,7 @@ export function trackZodSchemaImports(
     if (cached) {
       return cached;
     }
-    let value: TSESTree.Expression | null = receiver;
-    while (value?.type === AST_NODE_TYPES.Identifier) {
-      value = getIdentifierValue(sourceCode, value);
-    }
+    const value = followIdentifierValue(sourceCode, receiver);
     const behind =
       value?.type === AST_NODE_TYPES.CallExpression ? collectZodSchemaChain(value).methods : [];
     // All-or-nothing, as `collectZodChainMethods` is: an unnameable base leaves no chain.

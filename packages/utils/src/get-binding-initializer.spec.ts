@@ -4,6 +4,7 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { describe, expect, it } from 'vitest';
 
 import {
+  followIdentifierValue,
   getArgumentValue,
   getBindingInitializer,
   getIdentifierValue,
@@ -98,5 +99,26 @@ describe('getArgumentValue', () => {
     const call = find<TSESTree.CallExpression>('CallExpression');
     expect(getArgumentValue(sourceCode as unknown as SourceCode, call.arguments[0])).toBeNull();
     expect(getArgumentValue(sourceCode as unknown as SourceCode, undefined)).toBeNull();
+  });
+});
+
+describe('followIdentifierValue', () => {
+  it('follows a chain of variables to its value', () => {
+    const { find, sourceCode } = parseCode('const a = { b: 1 }; const c = a; c;');
+    expect(
+      followIdentifierValue(
+        sourceCode as unknown as SourceCode,
+        find('ExpressionStatement > Identifier'),
+      ),
+    ).toBe(find('ObjectExpression'));
+  });
+
+  it('is null on a cycle or a name with no binding', () => {
+    const { find, sourceCode } = parseCode('var a = b; var b = a; a; c;');
+    const [a, c] = find<TSESTree.Program>('Program').body.slice(
+      2,
+    ) as Array<TSESTree.ExpressionStatement>;
+    expect(followIdentifierValue(sourceCode as unknown as SourceCode, a.expression)).toBeNull();
+    expect(followIdentifierValue(sourceCode as unknown as SourceCode, c.expression)).toBeNull();
   });
 });

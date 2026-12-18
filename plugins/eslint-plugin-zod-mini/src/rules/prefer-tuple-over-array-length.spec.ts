@@ -315,11 +315,55 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       output: null,
     },
     {
-      name: 'element built by a helper call — reported without a fix',
+      name: 'element with metadata that has no id still autofixes',
       code: dedent`
         import * as z from 'zod/mini';
-        const makeTag = () => z.string().check(z.meta({ id: 'Tag' }));
-        z.array(makeTag()).check(z.length(2));
+        z.array(z.string().check(z.meta({ description: 'A tag' }))).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([z.string().check(z.meta({ description: 'A tag' })), z.string().check(z.meta({ description: 'A tag' }))]);
+      `,
+    },
+    {
+      name: 'element registering an id written once still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().check(z.meta({ id: 'Tag' }))).check(z.minLength(0));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([], z.string().check(z.meta({ id: 'Tag' })));
+      `,
+    },
+    {
+      name: 'element registered without an id still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().register(z.globalRegistry, { title: 'Tag' })).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([z.string().register(z.globalRegistry, { title: 'Tag' }), z.string().register(z.globalRegistry, { title: 'Tag' })]);
+      `,
+    },
+    {
+      name: 'element registering an id with z.meta() through a variable — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().check(z.meta(tagMeta))).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'element registering an id with register() and spread arguments — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().register(...registration)).check(z.length(2));
       `,
       errors: [{ messageId: 'preferTuple' }],
       output: null,
@@ -343,65 +387,6 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       output: null,
     },
     {
-      name: 'element handed to a function by apply() — reported without a fix',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.string().apply(withTagId)).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: null,
-    },
-    {
-      name: 'element with metadata that has no id still autofixes',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.string().check(z.meta({ description: 'A tag' }))).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: dedent`
-        import * as z from 'zod/mini';
-        z.tuple([z.string().check(z.meta({ description: 'A tag' })), z.string().check(z.meta({ description: 'A tag' }))]);
-      `,
-    },
-    {
-      name: 'variable holding a schema with an id still autofixes',
-      code: dedent`
-        import * as z from 'zod/mini';
-        const Tag = z.string().check(z.meta({ id: 'Tag' }));
-        z.array(z.optional(Tag)).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: dedent`
-        import * as z from 'zod/mini';
-        const Tag = z.string().check(z.meta({ id: 'Tag' }));
-        z.tuple([z.optional(Tag), z.optional(Tag)]);
-      `,
-    },
-    {
-      name: 'helper call inside a refinement still autofixes',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.string().check(z.refine((value) => isTag(value)))).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: dedent`
-        import * as z from 'zod/mini';
-        z.tuple([z.string().check(z.refine((value) => isTag(value))), z.string().check(z.refine((value) => isTag(value)))]);
-      `,
-    },
-    {
-      name: 'element registering an id written once still autofixes',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.string().check(z.meta({ id: 'Tag' }))).check(z.minLength(0));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: dedent`
-        import * as z from 'zod/mini';
-        z.tuple([], z.string().check(z.meta({ id: 'Tag' })));
-      `,
-    },
-    {
       name: 'lazy() getter held in a variable — reported without a fix',
       code: dedent`
         import * as z from 'zod/mini';
@@ -410,6 +395,32 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       `,
       errors: [{ messageId: 'preferTuple' }],
       output: null,
+    },
+    {
+      name: 'lazy() getter returning a variable still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.lazy(() => Tag)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([z.lazy(() => Tag), z.lazy(() => Tag)]);
+      `,
+    },
+    {
+      name: 'lazy() getter used twice in the element still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const getA = () => A;
+        z.array(z.object({ a: z.lazy(getA), b: z.lazy(getA) })).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        const getA = () => A;
+        z.tuple([z.object({ a: z.lazy(getA), b: z.lazy(getA) }), z.object({ a: z.lazy(getA), b: z.lazy(getA) })]);
+      `,
     },
     {
       name: 'check held in a variable registering an id — reported without a fix',
@@ -442,74 +453,6 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
         import * as z from 'zod/mini';
         const nonEmpty = z.minLength(1);
         z.tuple([z.string().check(nonEmpty), z.string().check(nonEmpty)]);
-      `,
-    },
-    {
-      name: 'element registered without an id still autofixes',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.string().register(z.globalRegistry, { title: 'Tag' })).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: dedent`
-        import * as z from 'zod/mini';
-        z.tuple([z.string().register(z.globalRegistry, { title: 'Tag' }), z.string().register(z.globalRegistry, { title: 'Tag' })]);
-      `,
-    },
-    {
-      name: 'global constructor in the element still autofixes',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.string().check(z.regex(new RegExp('^a')))).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: dedent`
-        import * as z from 'zod/mini';
-        z.tuple([z.string().check(z.regex(new RegExp('^a'))), z.string().check(z.regex(new RegExp('^a')))]);
-      `,
-    },
-    {
-      name: 'element registering an id with z.meta() through a variable — reported without a fix',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.string().check(z.meta(tagMeta))).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: null,
-    },
-    {
-      name: 'element registering an id with register() and spread arguments — reported without a fix',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.string().register(...registration)).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: null,
-    },
-    {
-      name: 'lazy() getter returning a variable still autofixes',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.lazy(() => Tag)).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: dedent`
-        import * as z from 'zod/mini';
-        z.tuple([z.lazy(() => Tag), z.lazy(() => Tag)]);
-      `,
-    },
-    {
-      name: 'lazy() getter used twice in the element still autofixes',
-      code: dedent`
-        import * as z from 'zod/mini';
-        const getA = () => A;
-        z.array(z.object({ a: z.lazy(getA), b: z.lazy(getA) })).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: dedent`
-        import * as z from 'zod/mini';
-        const getA = () => A;
-        z.tuple([z.object({ a: z.lazy(getA), b: z.lazy(getA) }), z.object({ a: z.lazy(getA), b: z.lazy(getA) })]);
       `,
     },
     {
@@ -558,6 +501,85 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       output: null,
     },
     {
+      name: 'element built by a helper call — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const makeTag = () => z.string().check(z.meta({ id: 'Tag' }));
+        z.array(makeTag()).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'element handed to a function by apply() — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().apply(withTagId)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'helper call inside a refinement still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().check(z.refine((value) => isTag(value)))).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([z.string().check(z.refine((value) => isTag(value))), z.string().check(z.refine((value) => isTag(value)))]);
+      `,
+    },
+    {
+      name: 'global constructor in the element still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.string().check(z.regex(new RegExp('^a')))).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([z.string().check(z.regex(new RegExp('^a'))), z.string().check(z.regex(new RegExp('^a')))]);
+      `,
+    },
+    {
+      name: 'shadowed global constructor — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import { RegExp } from './patterns';
+        z.array(z.string().check(z.regex(new RegExp('^a')))).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'global builtin call in the element still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.enum(Object.values(Color))).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([z.enum(Object.values(Color)), z.enum(Object.values(Color))]);
+      `,
+    },
+    {
+      name: 'variable holding a schema with an id still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const Tag = z.string().check(z.meta({ id: 'Tag' }));
+        z.array(z.optional(Tag)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        const Tag = z.string().check(z.meta({ id: 'Tag' }));
+        z.tuple([z.optional(Tag), z.optional(Tag)]);
+      `,
+    },
+    {
       name: 'extend() of a schema registering an id — reported without a fix',
       code: dedent`
         import * as z from 'zod/mini';
@@ -603,28 +625,6 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
         import * as z from 'zod/mini';
         import { Tag } from './schemas';
         z.tuple([z.optional(Tag), z.optional(Tag)]);
-      `,
-    },
-    {
-      name: 'shadowed global constructor — reported without a fix',
-      code: dedent`
-        import * as z from 'zod/mini';
-        import { RegExp } from './patterns';
-        z.array(z.string().check(z.regex(new RegExp('^a')))).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: null,
-    },
-    {
-      name: 'global builtin call in the element still autofixes',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z.array(z.enum(Object.values(Color))).check(z.length(2));
-      `,
-      errors: [{ messageId: 'preferTuple' }],
-      output: dedent`
-        import * as z from 'zod/mini';
-        z.tuple([z.enum(Object.values(Color)), z.enum(Object.values(Color))]);
       `,
     },
     {

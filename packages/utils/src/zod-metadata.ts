@@ -92,20 +92,23 @@ function getRegisteredMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<s
   return args.length === 2 ? getObjectArgumentsKeys(args.slice(1)) : null;
 }
 
+function mayHoldId(keys: ReadonlySet<string> | null): boolean {
+  return keys === null || keys.has('id');
+}
+
 /** Whether a call may register a metadata `id`. */
 export function mayWriteZodMetadataId(check: Pick<ZodSchemaConstraint, 'name' | 'node'>): boolean {
-  if (!isZodMetadataWritingMethod(check.name) || check.name === 'describe') {
-    return false;
+  switch (check.name) {
+    // `.openapi()` may name a component, which its generators treat like an `id`.
+    case 'openapi':
+      return true;
+    case 'meta':
+      return mayHoldId(getZodMetadataKeys(check.node));
+    case 'register':
+      return mayHoldId(getRegisteredMetadataKeys(check.node));
+    default:
+      return false;
   }
-  // `.openapi()` may name a component, which its generators treat like an `id`.
-  if (check.name === 'openapi') {
-    return true;
-  }
-  const keys =
-    check.name === 'register'
-      ? getRegisteredMetadataKeys(check.node)
-      : getZodMetadataKeys(check.node);
-  return keys === null || keys.has('id');
 }
 
 /** Whether a call may replace the description. */
