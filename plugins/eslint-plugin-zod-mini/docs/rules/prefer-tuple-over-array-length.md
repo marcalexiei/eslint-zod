@@ -97,7 +97,7 @@ Autofix is also **not applied** when:
 - The `z.array()` call does not have exactly one element-schema argument
 - The length check carries a custom error (e.g. `z.array(x).check(z.length(2, 'two'))`), which a tuple has no place for
 - The count is above 10 (e.g. `.check(z.length(11))`), since the fix repeats the element schema once per item
-- Copies of the element may not build the same schema (e.g. `z.array(x.check(z.meta({ id: 'Item' }))).check(z.length(2))`, or `z.array(makeItem()).check(z.length(2))`): each copy would register a metadata `id` again, which `z.toJSONSchema()` rejects, or run a helper once per item
+- The element registers a metadata `id` (e.g. `.check(z.meta({ id: 'Item' }))`) or calls a helper (e.g. `makeItem()`), which each copy would repeat
 - A check that rewrites the array comes before the length check (e.g. `.check(z.overwrite(fn)).check(z.length(2))`), since the tuple would check the length first
 
 In these cases the rule still reports but leaves the code unchanged.

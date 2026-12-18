@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { ZodSchemaConstraint } from './collect-zod-schema-constraints.js';
 import { trackChain } from './spec-helpers.js';
-import { canonicalizeZodConstraintName, getZodCheckDescriptor } from './zod-check-vocabulary.js';
+import {
+  canonicalizeZodConstraintName,
+  getZodCheckDescriptor,
+  isZodChainedCheckName,
+} from './zod-check-vocabulary.js';
 import { ZOD_IMMUTABLE_SCHEMA_TYPES } from './zod-immutable-schema-types.js';
 import { zodMiniImportScope } from './zod-import-scope.js';
 import { ZOD_MUTATING_CHECK_NAMES } from './zod-mutating-check-names.js';
@@ -129,5 +133,18 @@ describe('vocabulary tables agree with each other', () => {
     for (const formatName of ZOD_STRING_FORMAT_NAMES) {
       expect(ZOD_IMMUTABLE_SCHEMA_TYPES).toContain(formatName);
     }
+  });
+});
+
+describe('isZodChainedCheckName', () => {
+  it.each([
+    ['min', true],
+    ['size', true],
+    ['email', true],
+    ['regex', true],
+    ['optional', false],
+    ['meta', false],
+  ])('%s', (name, expected) => {
+    expect(isZodChainedCheckName(name)).toBe(expected);
   });
 });

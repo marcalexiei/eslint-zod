@@ -119,6 +119,7 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
   declared once, with a plain name, and never reassigned, whether `const`, `let` or `var`; a type of the same name does not count.
   `getIdentifierValue(sourceCode, identifier)` in the same file is that initializer with `as`, `satisfies` and `!` skipped,
   and `getArgumentValue(sourceCode, argument)` is a call argument's value read the same way (`null` for a spread).
+  `followIdentifierValue(sourceCode, value)` follows a chain of such variables (`const alias = base`), `null` on a cycle.
   `isTypeAssertion(node)` beside `skipTypeAssertions` tells those three nodes apart; use it rather than listing them, unless `<T>x` counts too.
   `prefer-validate`, `no-dynamic-schema-value`, `no-reshape-on-refined-object`, `consistent-object-property-key-style` and `no-duplicate-schema-methods` follow variables through them too, so all rules agree.
 - `collectZodSchemaChain(node)` (tracker method) — the chain of the schema `node` builds, followed through the same bindings as `resolveZodSchema`, with `localStart` (the first call written at `node`) and `binding` (the variable it continues from).
@@ -152,6 +153,8 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
   `@hono/zod-openapi` and `zod-to-openapi` add `.openapi()` to Zod's prototype, so it is the one non-Zod name the rules know.
 - `getZodMetadataKeys(call)` — the keys a `.meta()` call writes, `null` when they cannot be read.
   A fixer moving `.meta()` withholds its fix past `.register()`, in any chain with `.openapi()`, and past `.describe()` when `.meta()` may write `description`
+- `mayWriteZodMetadataId(call)` (internal) — whether a metadata call may register an `id`, which `z.toJSONSchema()` rejects when two schemas share it.
+  A fixer that copies a schema's text withholds its fix on it (`prefer-tuple-over-array-length`)
 - `hasParenthesizedReceiver(member)` — whether a member's object is parenthesized (`(z.string()).min(1)`). A fixer that cuts at `member.object.range[1]` must check it and withhold the fix, or it leaves the closing parenthesis behind; both helpers above already do
 - `buildZodConstraintsRemoveFix` — removes a set of `ZodSchemaConstraint`s from a chain, whatever their origin: chained constraints are removed as methods; check-argument constraints remove the whole containing `.check(...)`, but only when every argument of that call is targeted (never orphans an unrelated check). Returns `null` when removal is unsafe, so callers report without fixing.
 - `buildZodWrapperUnwrapFix` — replaces a single-argument wrapper call with its argument (e.g. `z.readonly(z.string())` → `z.string()`), preserving any chain on the wrapper; returns `null` when the call doesn't have exactly one non-spread argument, when that argument is not an identifier, member or call and the wrapper is not itself an argument (it could need parentheses), or when a comment would be dropped.
@@ -169,6 +172,7 @@ AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path
 - `ZOD_STRING_FORMAT_NAMES` — array of top-level string-format factory names (`email`, `uuid`, `ipv4`, …) that all parse to `string`; single source of truth shared by `getZodSchemaBaseType`, `ZOD_IMMUTABLE_SCHEMA_TYPES` and format-aware rules (the `iso.*` member formats are intentionally absent)
 
 `canonicalizeZodConstraintName(constraint, baseType)` / `getZodCheckDescriptor(name)` (`zod-check-vocabulary.ts`) — **the single source of truth for what a check is called and what it means.** Chained spellings are type-dependent (`.min()` is `minLength` on a string, `gte` on a number, `minSize` on a set) and deprecated chained formats reduce to their top-level replacement (`.datetime()` → `iso.datetime`). Rules must canonicalize through this rather than keeping a private spelling table — that duplication is what the module exists to prevent.
+`isZodChainedCheckName(name)` in the same module tells whether a chained method is one of those checks on any base type.
 
 Four conventions the utils package holds to:
 
