@@ -6,14 +6,14 @@ import { buildZodConstraintsRemoveFix } from '../build-zod-constraints-remove-fi
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
 import { findVariable } from '../find-variable.js';
-import { getIdentifierValue } from '../get-binding-initializer.js';
+import { getIdentifierValue, skipTypeAssertions } from '../get-binding-initializer.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
 import { hasOpaqueZodCheck } from '../has-opaque-zod-check.js';
 import { readIntegerLiteralValue } from '../read-integer-literal-value.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
 import type { RuleContext, RuleListener, SourceCode } from '../rule-types.js';
 import type { ZodSchemaImportTracker } from '../track-zod-schema-imports.js';
-import { canonicalizeZodConstraintName } from '../zod-check-vocabulary.js';
+import { canonicalizeZodConstraintName, isZodChainedCheckName } from '../zod-check-vocabulary.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 import { METADATA_DROPPING_METHODS, mayWriteZodMetadataId } from '../zod-metadata.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
@@ -53,8 +53,8 @@ interface LengthCandidate {
 interface ElementScope {
   tracker: Pick<ZodSchemaImportTracker, 'resolveZodExport' | 'resolveZodSchema'>;
   sourceCode: Readonly<SourceCode>;
-  /** Initializers already followed, so a recursive getter ends. */
-  followed: Set<TSESTree.Node>;
+  /** Shared values being checked, so a recursive getter ends. */
+  visiting: Set<TSESTree.Node>;
 }
 
 /** Schema methods trusted on a receiver the tracker cannot resolve, such as an imported schema. */
@@ -73,11 +73,24 @@ const RECEIVER_METHODS: ReadonlySet<string> = new Set([
   ] satisfies Array<ZodMethodName>),
 ]);
 
+/** zod/mini exports that clone their schema argument, so its checks run again on each copy. */
+const SCHEMA_CLONING_EXPORTS: ReadonlySet<string> = new Set<ZodExportName>([
+  'catchall',
+  'extend',
+  'merge',
+  'omit',
+  'partial',
+  'pick',
+  'required',
+  'safeExtend',
+]);
+
 /** Builtins that build a plain value, never a schema. */
 const GLOBAL_CALLS: ReadonlySet<string> = new Set([
   'Object.entries',
   'Object.keys',
   'Object.values',
+  'RegExp',
 ]);
 const GLOBAL_CONSTRUCTORS: ReadonlySet<string> = new Set(['Date', 'RegExp']);
 
@@ -122,23 +135,57 @@ function getZodCallName(call: TSESTree.CallExpression, { tracker }: ElementScope
     callee.type === AST_NODE_TYPES.MemberExpression ? getStaticPropertyName(callee) : null;
   return name !== null &&
     (RECEIVER_METHODS.has(name) ||
+      isZodChainedCheckName(name) ||
       tracker.resolveZodExport(callee) !== null ||
       tracker.resolveZodSchema(call) !== null)
     ? name
     : null;
 }
 
-/** The value an identifier holds, `null` when unknown or already followed. */
-function followIdentifier(node: TSESTree.Node, scope: ElementScope): TSESTree.Node | null {
-  if (node.type !== AST_NODE_TYPES.Identifier) {
-    return node;
-  }
-  const value = getIdentifierValue(scope.sourceCode, node);
-  if (value === null || scope.followed.has(value)) {
+/** The value an argument holds, followed through variables; `null` when unknown. */
+function resolveSharedValue(
+  argument: TSESTree.CallExpressionArgument,
+  sourceCode: Readonly<SourceCode>,
+): TSESTree.Node | null {
+  if (argument.type === AST_NODE_TYPES.SpreadElement) {
     return null;
   }
-  scope.followed.add(value);
+  const seen = new Set<TSESTree.Node>();
+  let value: TSESTree.Node = skipTypeAssertions(argument);
+  while (value.type === AST_NODE_TYPES.Identifier) {
+    const next = getIdentifierValue(sourceCode, value);
+    if (next === null || seen.has(next)) {
+      return null;
+    }
+    seen.add(next);
+    value = next;
+  }
   return value;
+}
+
+/** Whether a value every copy shares, such as a check held in a variable, passes `accept`. */
+function isSharedValueRepeatable(
+  argument: TSESTree.CallExpressionArgument,
+  scope: ElementScope,
+  accept: (value: TSESTree.Node) => boolean,
+): boolean {
+  const value = resolveSharedValue(argument, scope.sourceCode);
+  if (value === null || scope.visiting.has(value)) {
+    return false;
+  }
+  scope.visiting.add(value);
+  const result = accept(value);
+  scope.visiting.delete(value);
+  return result;
+}
+
+function isFunction(
+  node: TSESTree.Node,
+): node is TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression {
+  return (
+    node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+    node.type === AST_NODE_TYPES.FunctionExpression
+  );
 }
 
 /**
@@ -167,30 +214,33 @@ function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
       ) {
         return false;
       }
-      return node.arguments.every((argument) => {
+      const clones =
+        SCHEMA_CLONING_EXPORTS.has(name) && scope.tracker.resolveZodExport(node.callee) !== null;
+      return node.arguments.every((argument, index) => {
         if (name === ('lazy' satisfies ZodExportName)) {
           // `z.lazy()` calls its getter once per copy.
-          const getter = followIdentifier(argument, scope);
-          return (
-            (getter?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-              getter?.type === AST_NODE_TYPES.FunctionExpression) &&
-            isRepeatable(getter.body, scope)
+          return isSharedValueRepeatable(
+            argument,
+            scope,
+            (getter) => isFunction(getter) && isRepeatable(getter.body, scope),
           );
         }
-        if (isZodCheckMethodName(name)) {
-          // A check held in a variable is shared by every copy.
-          const check = followIdentifier(argument, scope);
-          return (
-            check !== null &&
-            check.type !== AST_NODE_TYPES.SpreadElement &&
-            isRepeatable(check, scope)
+        if (isZodCheckMethodName(name) || (clones && index === 0)) {
+          return isSharedValueRepeatable(
+            argument,
+            scope,
+            (value) =>
+              (value.type === AST_NODE_TYPES.CallExpression || isFunction(value)) &&
+              isRepeatable(value, scope),
           );
         }
         return isRepeatable(argument, scope);
       });
     }
     case AST_NODE_TYPES.NewExpression:
+      // Without arguments, `new Date()` reads the clock.
       return (
+        node.arguments.length > 0 &&
         isGlobalBuiltin(node.callee, GLOBAL_CONSTRUCTORS, scope) &&
         node.arguments.every((it) => isRepeatable(it, scope))
       );
@@ -400,7 +450,7 @@ export function buildPreferTupleOverArrayLengthCreate(
               !isRepeatable(element, {
                 tracker,
                 sourceCode: context.sourceCode,
-                followed: new Set(),
+                visiting: new Set(),
               })
             ) {
               return null;

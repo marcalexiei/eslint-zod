@@ -212,6 +212,15 @@ const CHAINED_CANONICAL = new Map<ZodSchemaBaseType, ReadonlyMap<string, string>
   ['map', new Map([...CHAINED_COMMON, ...SIZE_BOUNDS])],
 ]);
 
+const CHAINED_CHECK_NAMES: ReadonlySet<string> = new Set(
+  [...CHAINED_CANONICAL.values()].flatMap((spellings) => [...spellings.keys()]),
+);
+
+/** Whether a chained method is a check the vocabulary models on some base type (`.min()`, `.email()`). */
+export function isZodChainedCheckName(name: string): boolean {
+  return CHAINED_CHECK_NAMES.has(name);
+}
+
 /** `zod/mini` exports these as second names for `gte` and `lte`. */
 const CHECK_ARGUMENT_ALIASES: ReadonlyMap<string, string> = new Map<
   ZodExportName,

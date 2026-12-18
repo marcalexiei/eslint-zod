@@ -34,6 +34,7 @@ describe('mayWriteZodMetadataId', () => {
     ['register', "schema.register(registry, { title: 'Name' })", false],
     ['register', 'schema.register(registry)', false],
     ['register', 'schema.register(registry, extra)', true],
+    ['register', 'schema.register(...args)', true],
     ['openapi', "schema.openapi({ example: 'x' })", true],
     ['describe', "schema.describe('Name')", false],
     ['min', 'schema.min(1)', false],

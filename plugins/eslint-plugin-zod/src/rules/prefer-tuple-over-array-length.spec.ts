@@ -551,6 +551,76 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       `,
     },
     {
+      name: 'element registering an id with register() and spread arguments — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.string().register(...registration)).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'lazy() getter used twice in the element still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        const getA = () => A;
+        z.array(z.object({ a: z.lazy(getA), b: z.lazy(getA) })).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        const getA = () => A;
+        z.tuple([z.object({ a: z.lazy(getA), b: z.lazy(getA) }), z.object({ a: z.lazy(getA), b: z.lazy(getA) })]);
+      `,
+    },
+    {
+      name: 'check method on an imported schema still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        import { Tag } from './schemas';
+        z.array(Tag.min(1)).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        import { Tag } from './schemas';
+        z.tuple([Tag.min(1), Tag.min(1)]);
+      `,
+    },
+    {
+      name: 'new Date() without arguments — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.date().min(new Date())).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'new Date() with an argument still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.date().min(new Date('2020-01-01'))).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        z.tuple([z.date().min(new Date('2020-01-01')), z.date().min(new Date('2020-01-01'))]);
+      `,
+    },
+    {
+      name: 'RegExp() called without new still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.string().regex(RegExp('^a'))).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        z.tuple([z.string().regex(RegExp('^a')), z.string().regex(RegExp('^a'))]);
+      `,
+    },
+    {
       name: 'length bound after a check that rewrites the array — reported without a fix',
       code: dedent`
         import * as z from 'zod';
