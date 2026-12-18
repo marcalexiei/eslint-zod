@@ -83,13 +83,9 @@ export function getZodMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<s
 /** The keys `.register(registry, meta?)` writes: only its second argument is metadata. */
 function getRegisteredMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<string> | null {
   const { arguments: args } = call;
-  if (args.some((it) => it.type === AST_NODE_TYPES.SpreadElement)) {
-    return null;
-  }
-  if (args.length < 2) {
-    return new Set();
-  }
-  return args.length === 2 ? getObjectArgumentsKeys(args.slice(1)) : null;
+  return args.length > 2 || args.some((it) => it.type === AST_NODE_TYPES.SpreadElement)
+    ? null
+    : getObjectArgumentsKeys(args.slice(1));
 }
 
 function mayHoldId(keys: ReadonlySet<string> | null): boolean {

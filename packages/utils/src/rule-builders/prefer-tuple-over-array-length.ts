@@ -209,10 +209,11 @@ function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
           );
         });
       }
+      const checks = isZodCheckMethodName(name);
       const copiedIndex = CHECK_COPYING_EXPORTS.get(name);
       return node.arguments.every((argument, index) => {
         if (
-          isZodCheckMethodName(name) ||
+          checks ||
           (index === copiedIndex && state.tracker.resolveZodExport(node.callee) !== null)
         ) {
           const value = getSharedValue(argument, state.sourceCode);
