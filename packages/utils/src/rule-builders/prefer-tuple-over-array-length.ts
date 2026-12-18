@@ -55,11 +55,17 @@ interface ElementScope {
   sourceCode: Readonly<SourceCode>;
   /** Shared values being checked, so a recursive getter ends. */
   visiting: Set<TSESTree.Node>;
+  /** Verdicts on shared values, so a value used twice is walked once. */
+  settled: Record<SharedValueKind, Map<TSESTree.Node, boolean>>;
 }
+
+/** A getter `z.lazy()` calls, or a schema or check every copy shares. */
+type SharedValueKind = 'getter' | 'shared';
 
 /** Schema methods trusted on a receiver the tracker cannot resolve, such as an imported schema. */
 const RECEIVER_METHODS: ReadonlySet<string> = new Set([
   ...METADATA_DROPPING_METHODS,
+  ...ZOD_MUTATING_CHECK_NAMES,
   ...ZOD_TYPE_CHANGING_METHODS,
   ...([
     'brand',
@@ -73,16 +79,13 @@ const RECEIVER_METHODS: ReadonlySet<string> = new Set([
   ] satisfies Array<ZodMethodName>),
 ]);
 
-/** zod/mini exports that clone their schema argument, so its checks run again on each copy. */
-const SCHEMA_CLONING_EXPORTS: ReadonlySet<string> = new Set<ZodExportName>([
-  'catchall',
-  'extend',
-  'merge',
-  'omit',
-  'partial',
-  'pick',
-  'required',
-  'safeExtend',
+/** zod/mini exports that copy the checks of the argument at this index, so they run again on each copy. */
+const CHECK_COPYING_EXPORTS: ReadonlyMap<string, number> = new Map<ZodExportName, number>([
+  ['catchall', 0],
+  ['extend', 0],
+  ['merge', 1],
+  ['required', 0],
+  ['safeExtend', 0],
 ]);
 
 /** Builtins that build a plain value, never a schema. */
@@ -167,15 +170,20 @@ function resolveSharedValue(
 function isSharedValueRepeatable(
   argument: TSESTree.CallExpressionArgument,
   scope: ElementScope,
-  accept: (value: TSESTree.Node) => boolean,
+  { kind, accept }: { kind: SharedValueKind; accept: (value: TSESTree.Node) => boolean },
 ): boolean {
   const value = resolveSharedValue(argument, scope.sourceCode);
   if (value === null || scope.visiting.has(value)) {
     return false;
   }
+  const settled = scope.settled[kind].get(value);
+  if (settled !== undefined) {
+    return settled;
+  }
   scope.visiting.add(value);
   const result = accept(value);
   scope.visiting.delete(value);
+  scope.settled[kind].set(value, result);
   return result;
 }
 
@@ -214,25 +222,25 @@ function isRepeatable(node: TSESTree.Node, scope: ElementScope): boolean {
       ) {
         return false;
       }
-      const clones =
-        SCHEMA_CLONING_EXPORTS.has(name) && scope.tracker.resolveZodExport(node.callee) !== null;
+      const copiedIndex =
+        scope.tracker.resolveZodExport(node.callee) === null
+          ? undefined
+          : CHECK_COPYING_EXPORTS.get(name);
       return node.arguments.every((argument, index) => {
+        // `z.lazy()` calls its getter once per copy.
         if (name === ('lazy' satisfies ZodExportName)) {
-          // `z.lazy()` calls its getter once per copy.
-          return isSharedValueRepeatable(
-            argument,
-            scope,
-            (getter) => isFunction(getter) && isRepeatable(getter.body, scope),
-          );
+          return isSharedValueRepeatable(argument, scope, {
+            kind: 'getter',
+            accept: (getter) => isFunction(getter) && isRepeatable(getter.body, scope),
+          });
         }
-        if (isZodCheckMethodName(name) || (clones && index === 0)) {
-          return isSharedValueRepeatable(
-            argument,
-            scope,
-            (value) =>
+        if (isZodCheckMethodName(name) || index === copiedIndex) {
+          return isSharedValueRepeatable(argument, scope, {
+            kind: 'shared',
+            accept: (value) =>
               (value.type === AST_NODE_TYPES.CallExpression || isFunction(value)) &&
               isRepeatable(value, scope),
-          );
+          });
         }
         return isRepeatable(argument, scope);
       });
@@ -451,6 +459,7 @@ export function buildPreferTupleOverArrayLengthCreate(
                 tracker,
                 sourceCode: context.sourceCode,
                 visiting: new Set(),
+                settled: { getter: new Map(), shared: new Map() },
               })
             ) {
               return null;

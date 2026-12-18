@@ -621,6 +621,20 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       `,
     },
     {
+      name: 'value-rewriting check on an imported schema still autofixes',
+      code: dedent`
+        import * as z from 'zod';
+        import { Tag } from './schemas';
+        z.array(Tag.trim()).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod';
+        import { Tag } from './schemas';
+        z.tuple([Tag.trim(), Tag.trim()]);
+      `,
+    },
+    {
       name: 'length bound after a check that rewrites the array — reported without a fix',
       code: dedent`
         import * as z from 'zod';

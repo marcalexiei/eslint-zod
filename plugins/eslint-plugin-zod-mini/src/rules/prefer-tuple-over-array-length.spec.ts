@@ -628,6 +628,58 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       `,
     },
     {
+      name: 'merge() with a second schema registering an id — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const A = z.object({ a: z.string() });
+        const B = z.object({ b: z.string() }).check(z.meta({ id: 'B' }));
+        z.array(z.merge(A, B)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'merge() with an imported second schema — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import { B } from './schemas';
+        const A = z.object({ a: z.string() });
+        z.array(z.merge(A, B)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'merge() of schemas without an id still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const A = z.object({ a: z.string() });
+        const B = z.object({ b: z.string() });
+        z.array(z.merge(A, B)).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        const A = z.object({ a: z.string() });
+        const B = z.object({ b: z.string() });
+        z.tuple([z.merge(A, B), z.merge(A, B)]);
+      `,
+    },
+    {
+      name: 'pick() of an imported schema still autofixes',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import { User } from './schemas';
+        z.array(z.pick(User, { a: true })).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        import { User } from './schemas';
+        z.tuple([z.pick(User, { a: true }), z.pick(User, { a: true })]);
+      `,
+    },
+    {
       name: 'length check after a check that rewrites the array — reported without a fix',
       code: dedent`
         import * as z from 'zod/mini';
