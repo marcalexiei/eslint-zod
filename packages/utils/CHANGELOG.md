@@ -1,5 +1,11 @@
 # @eslint-zod/utils
 
+## 9.0.2
+
+### 🐛 Fixes
+
+- Skip the `prefer-tuple-over-array-length` autofix when copies of the element may not build the same schema, such as one registering a metadata `id`. ([#668](https://github.com/marcalexiei/eslint-zod/pull/668) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 9.0.1
 
 ### 🐛 Fixes
