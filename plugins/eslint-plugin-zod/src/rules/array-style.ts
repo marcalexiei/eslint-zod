@@ -75,7 +75,7 @@ export const arrayStyle = createZodPluginRule<[Options], MessageIds>({
                 }
                 // extract inner schema from the call chain (handles chained calls like `.optional()`)
                 const chain = collectZodChainMethods(node);
-                const arrayCall = chain.find((c) => c.name === 'array');
+                const arrayCall = chain.find((method) => method.name === 'array');
                 // a custom array error, explicit type arguments or optional chaining have no method spelling
                 if (
                   arrayCall?.node.arguments.length !== 1 ||

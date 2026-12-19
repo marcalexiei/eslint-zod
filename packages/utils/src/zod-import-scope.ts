@@ -10,7 +10,10 @@ function parseSourceSetting(entry: unknown): [string, string | null] | null {
     source,
     export: name,
     ...rest
-  } = (typeof entry === 'string' ? { source: entry } : Object(entry)) as Record<string, unknown>;
+  } = (typeof entry === 'string' ? { source: entry } : new Object(entry)) as Record<
+    string,
+    unknown
+  >;
   // An unknown key is likely a typo of `export`, which would turn the entry into a mirror.
   return isName(source) && (name === undefined || isName(name)) && Object.keys(rest).length === 0
     ? [source, name ?? null]

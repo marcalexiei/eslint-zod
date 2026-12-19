@@ -6,6 +6,17 @@ import tseslint from 'typescript-eslint';
 
 type Range = readonly [number, number];
 
+const fixer: SpecFixer = {
+  insertTextAfter: (node, text) => fixer.insertTextAfterRange(node.range, text),
+  insertTextAfterRange: ([, end], text) => ({ range: [end, end], text }),
+  insertTextBefore: (node, text) => fixer.insertTextBeforeRange(node.range, text),
+  insertTextBeforeRange: ([start], text) => ({ range: [start, start], text }),
+  remove: (node) => fixer.removeRange(node.range),
+  removeRange: (range) => ({ range, text: '' }),
+  replaceText: (node, text) => ({ range: node.range, text }),
+  replaceTextRange: (range, text) => ({ range, text }),
+};
+
 /** A text edit, as a rule's fix returns it. */
 export interface SpecFix {
   range: Range;
@@ -23,17 +34,6 @@ export interface SpecFixer {
   replaceText: (node: { range: Range }, text: string) => SpecFix;
   replaceTextRange: (range: Range, text: string) => SpecFix;
 }
-
-const fixer: SpecFixer = {
-  insertTextAfter: (node, text) => fixer.insertTextAfterRange(node.range, text),
-  insertTextAfterRange: ([, end], text) => ({ range: [end, end], text }),
-  insertTextBefore: (node, text) => fixer.insertTextBeforeRange(node.range, text),
-  insertTextBeforeRange: ([start], text) => ({ range: [start, start], text }),
-  remove: (node) => fixer.removeRange(node.range),
-  removeRange: (range) => ({ range, text: '' }),
-  replaceText: (node, text) => ({ range: node.range, text }),
-  replaceTextRange: (range, text) => ({ range, text }),
-};
 
 /** A parsed file as a rule sees it: parents and scopes set. */
 export interface ParsedCode {
@@ -90,7 +90,7 @@ export function parseCode(code: string): ParsedCode {
       return null;
     }
     const fixes = ('range' in result ? [result] : [...result]).toSorted(
-      (a, b) => b.range[0] - a.range[0],
+      (left, right) => right.range[0] - left.range[0],
     );
     let output = code;
     let limit = Infinity;
@@ -99,7 +99,7 @@ export function parseCode(code: string): ParsedCode {
         throw new Error(`overlapping fixes at ${range.join('-')}`);
       }
       output = output.slice(0, range[0]) + text + output.slice(range[1]);
-      limit = range[0];
+      [limit] = range;
     }
     return output;
   };

@@ -26,7 +26,7 @@ describe('plugin export', async () => {
   });
 
   it('should register exactly the rules created inside `src/rules` folder', () => {
-    expect(getRegisteredRuleNames(plugin)).toEqual(ruleFileNames);
+    expect(getRegisteredRuleNames(plugin)).toStrictEqual(ruleFileNames);
   });
 
   /**
@@ -40,11 +40,11 @@ describe('plugin export', async () => {
   });
 
   it('every file inside `docs/rules` must match a registered rule', async () => {
-    await expect(getDocFileNames(dirname)).resolves.toEqual(ruleFileNames);
+    await expect(getDocFileNames(dirname)).resolves.toStrictEqual(ruleFileNames);
   });
 
   it('every rule but `consistent-import` reads `settings.zod`', () => {
-    expect(getRuleNamesIgnoringSettings(plugin, 'zod')).toEqual(['consistent-import']);
+    expect(getRuleNamesIgnoringSettings(plugin, 'zod')).toStrictEqual(['consistent-import']);
   });
 });
 
@@ -53,7 +53,7 @@ const CONFIG_NAMES = ['recommended', 'strict', 'stylistic', 'all'] as const;
 function getConfigRuleNames(configName: string): Array<string> {
   return getConfigRuleEntries(plugin, configName)
     .map((entry) => entry.configRuleName)
-    .sort();
+    .toSorted();
 }
 
 describe.each(CONFIG_NAMES)('%s config', (configName) => {
@@ -85,26 +85,29 @@ describe('config composition', () => {
   const all = getConfigRuleNames('all');
 
   it('`strict` is a superset of `recommended`', () => {
-    expect(strict).toEqual(expect.arrayContaining(recommended));
+    expect(strict).toStrictEqual(expect.arrayContaining(recommended));
   });
 
   it('`strict` and `stylistic` do not overlap', () => {
-    expect(strict.filter((ruleName) => stylistic.includes(ruleName))).toEqual([]);
+    expect(strict.filter((ruleName) => stylistic.includes(ruleName))).toStrictEqual([]);
   });
 
   it('`all` is a superset of `strict` and `stylistic`', () => {
-    expect(all).toEqual(expect.arrayContaining([...strict, ...stylistic]));
+    expect(all).toStrictEqual(expect.arrayContaining([...strict, ...stylistic]));
   });
 
   it('only `all` carries the naming and overlapping rules', () => {
     expect(
       all.filter((ruleName) => !strict.includes(ruleName) && !stylistic.includes(ruleName)),
-    ).toEqual(['zod/consistent-object-property-key-style', 'zod/consistent-object-schema-type']);
+    ).toStrictEqual([
+      'zod/consistent-object-property-key-style',
+      'zod/consistent-object-schema-type',
+    ]);
   });
 
   it('`all` contains every non-deprecated rule', () => {
     const nonDeprecated = getNonDeprecatedRuleNames(plugin).map((ruleName) => `zod/${ruleName}`);
-    expect(all).toEqual(nonDeprecated);
+    expect(all).toStrictEqual(nonDeprecated);
   });
 
   it('has correct type shape', () => {
@@ -148,7 +151,7 @@ describe('config usage', () => {
       messages
         .filter((message) => message.ruleId === 'zod/consistent-schema-var-name')
         .map((message) => message.message),
-    ).toEqual(['Rename this Zod schema to "user_schema"']);
+    ).toStrictEqual(['Rename this Zod schema to "user_schema"']);
   });
 
   it('registers the plugin object that is exported', () => {

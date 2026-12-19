@@ -23,7 +23,9 @@ export function buildNoThrowInRefineCreate(
           context.report({ node, messageId: 'noThrowInRefine' });
           break;
         case AST_NODE_TYPES.BlockStatement:
-          node.body.forEach(checkNode);
+          for (const element of node.body) {
+            checkNode(element);
+          }
           break;
         case AST_NODE_TYPES.IfStatement:
           checkNode(node.consequent);
@@ -48,9 +50,11 @@ export function buildNoThrowInRefineCreate(
           }
           break;
         case AST_NODE_TYPES.SwitchStatement:
-          node.cases.forEach((switchCase) => {
-            switchCase.consequent.forEach(checkNode);
-          });
+          for (const switchCase of node.cases) {
+            for (const element of switchCase.consequent) {
+              checkNode(element);
+            }
+          }
           break;
         case AST_NODE_TYPES.LabeledStatement:
           checkNode(node.body);

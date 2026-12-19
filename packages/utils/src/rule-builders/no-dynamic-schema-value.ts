@@ -46,10 +46,9 @@ export function buildNoDynamicSchemaValueCreate(
     // A check (`z.refine(fn)`) counts as a schema; a parse result or a helper call is a value.
     function isNestedSchema(node: TSESTree.CallExpression): boolean {
       const meta = detectZodSchemaRootNode(node);
-      if (meta) {
-        return !isZodNonSchemaHelperCall(meta) && !chainsZodNonSchemaMethod(meta);
-      }
-      return resolveZodSchema(node) !== null;
+      return meta
+        ? !isZodNonSchemaHelperCall(meta) && !chainsZodNonSchemaMethod(meta)
+        : resolveZodSchema(node) !== null;
     }
 
     /**

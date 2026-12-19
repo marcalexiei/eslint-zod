@@ -2,11 +2,6 @@ import { readFileSync } from 'node:fs';
 
 import type { RuleContext, RuleListener, RuleMeta, RuleModule } from './rule-types.js';
 
-/** Options once merged over `defaultOptions`, which sets every field, so none is optional. */
-export type OptionsWithDefaults<TOptions extends ReadonlyArray<unknown>> = {
-  [K in keyof TOptions]: Required<TOptions[K]>;
-};
-
 /** What a rule passes to a {@link RuleCreator}. */
 interface RuleDefinition<TOptions extends ReadonlyArray<unknown>, TMessageIds extends string> {
   name: string;
@@ -17,10 +12,6 @@ interface RuleDefinition<TOptions extends ReadonlyArray<unknown>, TMessageIds ex
     optionsWithDefault: Readonly<OptionsWithDefaults<TOptions>>,
   ) => RuleListener;
 }
-
-export type RuleCreator = <TOptions extends ReadonlyArray<unknown>, TMessageIds extends string>(
-  rule: Readonly<RuleDefinition<TOptions, TMessageIds>>,
-) => RuleModule<TMessageIds, TOptions>;
 
 /** A plugin's identity and rule factory, as {@link createPluginMeta} reads them. */
 interface PluginMeta {
@@ -54,6 +45,15 @@ function applyDefaultOptions<TOptions extends ReadonlyArray<unknown>>(
     userOptions[index] === undefined ? option : mergeOption(option, userOptions[index]),
   ) as unknown as TOptions;
 }
+
+/** Options once merged over `defaultOptions`, which sets every field, so none is optional. */
+export type OptionsWithDefaults<TOptions extends ReadonlyArray<unknown>> = {
+  [K in keyof TOptions]: Required<TOptions[K]>;
+};
+
+export type RuleCreator = <TOptions extends ReadonlyArray<unknown>, TMessageIds extends string>(
+  rule: Readonly<RuleDefinition<TOptions, TMessageIds>>,
+) => RuleModule<TMessageIds, TOptions>;
 
 /**
  * Builds a rule factory: each rule gets its docs URL from `getRuleURL`,

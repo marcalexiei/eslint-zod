@@ -12,13 +12,6 @@ import { isZodSchemaFactoryName } from '../zod-schema-factory-names.js';
 
 type MessageIds = 'preferValidate' | 'useValidate';
 
-/**
- * How a plugin's Zod entry point exposes validation.
- * `schema-method` (`zod`) has `.validate()` and the `.spa()` alias.
- * `standalone` (`zod/mini`, `zod/v4/core`) has only `validate(schema, data)`.
- */
-export type ZodValidateApiStyle = 'schema-method' | 'standalone';
-
 interface Edit {
   range: TSESTree.Range;
   text: string;
@@ -38,13 +31,22 @@ function isPropertyName(node: TSESTree.Identifier): boolean {
 }
 
 /**
+ * How a plugin's Zod entry point exposes validation.
+ * `schema-method` (`zod`) has `.validate()` and the `.spa()` alias.
+ * `standalone` (`zod/mini`, `zod/v4/core`) has only `validate(schema, data)`.
+ */
+export type ZodValidateApiStyle = 'schema-method' | 'standalone';
+
+/**
  * Finds success-only parse results using lexical bindings, without type services.
  * Suggestions are atomic across local result reads; escaping results are ignored.
  */
+// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function buildPreferValidateCreate(
   scope: ZodImportScope,
   api: ZodValidateApiStyle,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
+  // eslint-disable-next-line max-lines-per-function -- predates the size limits
   return function create(context) {
     const { sourceCode } = context;
     const tracker = scope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
@@ -93,19 +95,20 @@ export function buildPreferValidateCreate(
       const namespace =
         tracker.resolveZodExport(node.callee.object) ??
         tracker.resolveZodImport(node.callee.object);
-      if (namespace && (namespace.name === 'iso' || namespace.name === 'coerce')) {
-        return namespace.declaration;
-      }
-      return schemaSource(node.callee.object, seen);
+      return namespace && (namespace.name === 'iso' || namespace.name === 'coerce')
+        ? namespace.declaration
+        : schemaSource(node.callee.object, seen);
     }
 
     function accessorStart(node: TSESTree.MemberExpression): number {
       // Parentheses can surround both the receiver and a computed property.
-      return sourceCode.getTokenAfter(node.object, {
-        filter: (token) => token.value === (node.computed ? '[' : '.'),
-      })!.range[0];
+      const token = sourceCode.getTokenAfter(node.object, {
+        filter: (it) => it.value === (node.computed ? '[' : '.'),
+      });
+      return (token ?? node.property).range[0];
     }
 
+    // eslint-disable-next-line complexity -- predates the size limits
     function isSuccessRead(
       node: TSESTree.Identifier | TSESTree.CallExpression | TSESTree.AwaitExpression,
     ): TSESTree.MemberExpression | undefined {
@@ -136,8 +139,7 @@ export function buildPreferValidateCreate(
         target = target.parent;
       }
       const usage = target.parent;
-      if (
-        (usage.type === AST_NODE_TYPES.AssignmentExpression && usage.left === target) ||
+      return (usage.type === AST_NODE_TYPES.AssignmentExpression && usage.left === target) ||
         usage.type === AST_NODE_TYPES.UpdateExpression ||
         ((usage.type === AST_NODE_TYPES.ForOfStatement ||
           usage.type === AST_NODE_TYPES.ForInStatement) &&
@@ -146,10 +148,8 @@ export function buildPreferValidateCreate(
         (usage.type === AST_NODE_TYPES.UnaryExpression && usage.operator === 'delete') ||
         (usage.type === AST_NODE_TYPES.CallExpression && usage.callee === target) ||
         (usage.type === AST_NODE_TYPES.TaggedTemplateExpression && usage.tag === target)
-      ) {
-        return undefined;
-      }
-      return parent;
+        ? undefined
+        : parent;
     }
 
     function validationTarget(
@@ -195,6 +195,7 @@ export function buildPreferValidateCreate(
       };
     }
 
+    // eslint-disable-next-line complexity, max-statements -- predates the size limits
     function check(call: TSESTree.CallExpression): void {
       if (call.optional) {
         return;
@@ -265,7 +266,7 @@ export function buildPreferValidateCreate(
             return;
           }
           const reads = found.references.filter((reference) => reference.isRead());
-          if (!reads.length) {
+          if (reads.length === 0) {
             return;
           }
           for (const reference of reads) {
@@ -307,11 +308,13 @@ export function buildPreferValidateCreate(
           if (!member || opening?.value !== '(' || call.typeArguments) {
             unsupported = true;
           } else {
-            edits.push({ range: [call.range[0], call.range[0]], text: `${target.text}(` });
-            edits.push({
-              range: [accessorStart(member), opening.range[1]],
-              text: ', ',
-            });
+            edits.push(
+              { range: [call.range[0], call.range[0]], text: `${target.text}(` },
+              {
+                range: [accessorStart(member), opening.range[1]],
+                text: ', ',
+              },
+            );
           }
         }
       }
@@ -353,7 +356,9 @@ export function buildPreferValidateCreate(
       },
       // eslint-disable-next-line @typescript-eslint/naming-convention
       'Program:exit': (): void => {
-        calls.forEach(check);
+        for (const call of calls) {
+          check(call);
+        }
       },
     };
   };

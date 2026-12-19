@@ -180,9 +180,11 @@ function findThrow(name: string, receiver: Schema, argument: Value | null): stri
  * A local function that throws on the schema passed to it is reported at the call.
  * Bails on any step it cannot follow.
  */
+// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function buildNoReshapeOnRefinedObjectCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
+  // eslint-disable-next-line max-lines-per-function -- predates the size limits
   return function create(context) {
     const { sourceCode } = context;
     const {
@@ -302,7 +304,7 @@ export function buildNoReshapeOnRefinedObjectCreate(
     ): Value | null {
       if (REFINING_METHODS.has(name)) {
         // `check` and `with` add as many checks as they are given.
-        if (isZodCheckMethodName(name) && args.every(isSpread)) {
+        if (isZodCheckMethodName(name) && args.every((arg) => isSpread(arg))) {
           return args.length === 0 ? receiver : null;
         }
         return { ...receiver, refined: true };
@@ -388,7 +390,7 @@ export function buildNoReshapeOnRefinedObjectCreate(
         return callFunction(
           fn,
           // After a spread the positions are unknown.
-          call.arguments.some(isSpread)
+          call.arguments.some((element) => isSpread(element))
             ? []
             : call.arguments.map((argument) => evaluateNode(argument, env)),
         );

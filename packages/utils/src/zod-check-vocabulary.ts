@@ -6,37 +6,6 @@ import type { ZodSchemaBaseType } from './get-zod-schema-base-type.js';
 import { ZOD_STRING_FORMAT_METHODS } from './zod-string-format-methods.js';
 import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
 
-/** What a bound constrains: a string/array length, a set/map size, or a value. */
-export type ZodCheckDomain = 'length' | 'size' | 'value';
-
-/** The ordering constraint a check imposes, when it imposes one. */
-export interface ZodCheckBound {
-  kind: 'lower' | 'upper' | 'exact';
-  domain: ZodCheckDomain;
-  /** Whether the bound includes its value; irrelevant for `exact`. */
-  inclusive?: boolean;
-  /** Bound value implied by the check itself (e.g. `positive()` = `> 0`). */
-  fixedValue?: number;
-}
-
-/**
- * What a Zod check means, independently of how it is spelled: which base types
- * accept it and what it constrains. Keyed by canonical name — see
- * {@link canonicalizeZodConstraintName}.
- */
-export interface ZodCheckDescriptor {
-  /** Base types the check applies to; anything else is a no-op or a mistake. */
-  appliesTo: ReadonlyArray<ZodSchemaBaseType>;
-  bound?: ZodCheckBound;
-  /** A string format assertion (`email`, `uuid`, `iso.date`, …). */
-  format?: boolean;
-  content?: 'includes' | 'startsWith' | 'endsWith';
-  casing?: 'lowercase' | 'uppercase';
-  multipleOf?: boolean;
-  /** Marks the value as an integer (`int`). */
-  intMarker?: boolean;
-}
-
 const STRING = ['string'] as const;
 const STRING_OR_ARRAY = ['string', 'array'] as const;
 const NUMERIC = ['number', 'bigint'] as const;
@@ -216,11 +185,6 @@ const CHAINED_CHECK_NAMES: ReadonlySet<string> = new Set(
   [...CHAINED_CANONICAL.values()].flatMap((spellings) => [...spellings.keys()]),
 );
 
-/** Whether a chained method is a check the vocabulary models on some base type (`.min()`, `.email()`). */
-export function isZodChainedCheckName(name: string): boolean {
-  return CHAINED_CHECK_NAMES.has(name);
-}
-
 /** `zod/mini` exports these as second names for `gte` and `lte`. */
 const CHECK_ARGUMENT_ALIASES: ReadonlyMap<string, string> = new Map<
   ZodExportName,
@@ -229,6 +193,42 @@ const CHECK_ARGUMENT_ALIASES: ReadonlyMap<string, string> = new Map<
   ['minimum', 'gte'],
   ['maximum', 'lte'],
 ]);
+
+/** What a bound constrains: a string/array length, a set/map size, or a value. */
+export type ZodCheckDomain = 'length' | 'size' | 'value';
+
+/** The ordering constraint a check imposes, when it imposes one. */
+export interface ZodCheckBound {
+  kind: 'lower' | 'upper' | 'exact';
+  domain: ZodCheckDomain;
+  /** Whether the bound includes its value; irrelevant for `exact`. */
+  inclusive?: boolean;
+  /** Bound value implied by the check itself (e.g. `positive()` = `> 0`). */
+  fixedValue?: number;
+}
+
+/**
+ * What a Zod check means, independently of how it is spelled: which base types
+ * accept it and what it constrains. Keyed by canonical name — see
+ * {@link canonicalizeZodConstraintName}.
+ */
+export interface ZodCheckDescriptor {
+  /** Base types the check applies to; anything else is a no-op or a mistake. */
+  appliesTo: ReadonlyArray<ZodSchemaBaseType>;
+  bound?: ZodCheckBound;
+  /** A string format assertion (`email`, `uuid`, `iso.date`, …). */
+  format?: boolean;
+  content?: 'includes' | 'startsWith' | 'endsWith';
+  casing?: 'lowercase' | 'uppercase';
+  multipleOf?: boolean;
+  /** Marks the value as an integer (`int`). */
+  intMarker?: boolean;
+}
+
+/** Whether a chained method is a check the vocabulary models on some base type (`.min()`, `.email()`). */
+export function isZodChainedCheckName(name: string): boolean {
+  return CHAINED_CHECK_NAMES.has(name);
+}
 
 /**
  * Looks up what a check means by its canonical name (see
@@ -271,14 +271,10 @@ export function canonicalizeZodConstraintName(
     // `z.iso.date()` detects as `iso`; read the member name to tell the ISO
     // formats apart.
     const { callee } = constraint.node;
-    if (
-      callee.type === AST_NODE_TYPES.MemberExpression &&
+    return callee.type === AST_NODE_TYPES.MemberExpression &&
       callee.property.type === AST_NODE_TYPES.Identifier
-    ) {
-      return `iso.${callee.property.name}`;
-    }
-
-    return null;
+      ? `iso.${callee.property.name}`
+      : null;
   }
 
   return CHAINED_CANONICAL.get(baseType)?.get(constraint.name) ?? null;

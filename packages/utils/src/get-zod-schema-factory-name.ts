@@ -8,8 +8,7 @@ import { getZodChainedMethodNames } from './get-zod-chained-method-names.js';
  * `null` for a bare `z.coerce` member chain with nothing called on it.
  */
 export function getZodSchemaFactoryName(meta: ZodSchemaMeta): string | null {
-  if (meta.schemaType !== 'coerce') {
-    return meta.schemaType;
-  }
-  return getZodChainedMethodNames(meta).at(0) ?? null;
+  return meta.schemaType === 'coerce'
+    ? (getZodChainedMethodNames(meta).at(0) ?? null)
+    : meta.schemaType;
 }

@@ -23,7 +23,7 @@ describe('getZodMetadataKeys', () => {
     ['schema.meta({ [key]: 1 })', null],
     ['schema.meta(...extra)', null],
   ])('%s', (code, expected) => {
-    expect(keysOf(code)).toEqual(expected);
+    expect(keysOf(code)).toStrictEqual(expected);
   });
 });
 

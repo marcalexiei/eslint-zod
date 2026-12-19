@@ -6,13 +6,13 @@ import type { ZodImportScope } from '../zod-import-scope.js';
 import { ZOD_OBJECT_METHODS } from '../zod-object-methods.js';
 import type { ZodObjectMethod } from '../zod-object-methods.js';
 
-export { ZOD_OBJECT_METHODS };
+type MessageIds = 'consistentMethod' | 'useMethod';
+
+export { ZOD_OBJECT_METHODS } from '../zod-object-methods.js';
 
 export interface ConsistentObjectSchemaTypeOptions {
   allow: Array<ZodObjectMethod>;
 }
-
-type MessageIds = 'consistentMethod' | 'useMethod';
 
 export function buildConsistentObjectSchemaTypeCreate(
   scope: ZodImportScope,

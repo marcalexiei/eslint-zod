@@ -18,6 +18,12 @@ export default defineConfig(
     rules: {
       ...configBase.rules,
       'no-continue': 'off',
+      // `import.meta.dirname` is still experimental on Node 20
+      'unicorn/prefer-import-meta-properties': 'off',
+      // bigint literals need an ES2020 target
+      'unicorn/prefer-bigint-literals': 'off',
+      // a fixer's guard clauses read better as commented `if` conditions
+      'unicorn/prefer-ternary': ['error', 'only-single-line'],
     },
   },
   {
@@ -45,7 +51,7 @@ export default defineConfig(
     files: ['packages/utils/src/**/*.ts', 'plugins/*/src/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     rules: {
-      '@typescript-eslint/no-restricted-imports': [
+      'no-restricted-imports': [
         'error',
         {
           paths: [
@@ -66,7 +72,23 @@ export default defineConfig(
       ],
     },
   },
-  configVitest,
+  {
+    ...configVitest,
+    rules: {
+      ...configVitest.rules,
+      'vitest/require-hook': [
+        'error',
+        { allowedFunctionCalls: ['ruleTester.run', 'jsRuleTester.run'] },
+      ],
+    },
+  },
+  {
+    // the plugin entry imports every rule
+    files: ['plugins/*/src/index.ts'],
+    rules: {
+      'import-x/max-dependencies': 'off',
+    },
+  },
   {
     ...pluginEslintPlugin.configs.recommended,
     rules: {

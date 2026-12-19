@@ -77,12 +77,12 @@ describe('canonicalizeZodConstraintName', () => {
 
 describe('getZodCheckDescriptor', () => {
   it('describes bounds with their domain and inclusivity', () => {
-    expect(getZodCheckDescriptor('minLength')?.bound).toEqual({
+    expect(getZodCheckDescriptor('minLength')?.bound).toStrictEqual({
       kind: 'lower',
       domain: 'length',
       inclusive: true,
     });
-    expect(getZodCheckDescriptor('gt')?.bound).toEqual({
+    expect(getZodCheckDescriptor('gt')?.bound).toStrictEqual({
       kind: 'lower',
       domain: 'value',
       inclusive: false,
@@ -100,7 +100,7 @@ describe('getZodCheckDescriptor', () => {
     );
 
     for (const name of [...ZOD_STRING_FORMAT_NAMES, ...canonicalFormats]) {
-      expect(getZodCheckDescriptor(name)).toEqual({ appliesTo: ['string'], format: true });
+      expect(getZodCheckDescriptor(name)).toStrictEqual({ appliesTo: ['string'], format: true });
     }
   });
 });

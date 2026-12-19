@@ -34,16 +34,16 @@ describe('buildNoDuplicateSchemaMethodsCreate', () => {
     const code = "import * as z from 'zod';\nz.string().normalize().normalize();";
     const reporting = buildNoDuplicateSchemaMethodsCreate(zodImportScope, []);
     const excluding = buildNoDuplicateSchemaMethodsCreate(zodImportScope, ['normalize']);
-    expect(reportedMethods(reporting, code)).toEqual(['normalize']);
-    expect(reportedMethods(excluding, code)).toEqual([]);
+    expect(reportedMethods(reporting, code)).toStrictEqual(['normalize']);
+    expect(reportedMethods(excluding, code)).toStrictEqual([]);
   });
 
   it('compares only the check arguments it is given', () => {
     const code = "import * as z from 'zod/mini';\nz.string().check(z.trim(), z.trim());";
     const ignoring = buildNoDuplicateSchemaMethodsCreate(zodMiniImportScope, []);
     const comparing = buildNoDuplicateSchemaMethodsCreate(zodMiniImportScope, [], ['trim']);
-    expect(reportedMethods(ignoring, code)).toEqual([]);
-    expect(reportedMethods(comparing, code)).toEqual(['trim']);
+    expect(reportedMethods(ignoring, code)).toStrictEqual([]);
+    expect(reportedMethods(comparing, code)).toStrictEqual(['trim']);
   });
 
   it('accepts exclusions the rule can reach', () => {

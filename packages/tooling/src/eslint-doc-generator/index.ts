@@ -1,6 +1,7 @@
 import prettierConfig from '@marcalexiei/prettier-config';
 import type { GenerateOptions } from 'eslint-doc-generator';
-import * as prettier from 'prettier';
+import { format } from 'prettier';
+import type { Config } from 'prettier';
 
 /**
  * `eslint-doc-generator` config shared by the plugins.
@@ -9,8 +10,8 @@ import * as prettier from 'prettier';
 export const eslintDocGeneratorConfig = {
   // Every non-deprecated rule is in `all`, so marking it per rule adds nothing.
   ignoreConfig: ['all'],
-  postprocess: (content): Promise<string> => {
-    const config: prettier.Config = { parser: 'markdown', ...prettierConfig };
-    return prettier.format(content, config);
+  postprocess: async (content): Promise<string> => {
+    const config: Config = { parser: 'markdown', ...prettierConfig };
+    return format(content, config);
   },
 } satisfies GenerateOptions;

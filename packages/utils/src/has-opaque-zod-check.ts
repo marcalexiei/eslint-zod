@@ -45,7 +45,7 @@ export function hasOpaqueZodCheck(opts: {
     chainIndex >= fromChainIndex && chainIndex <= toChainIndex;
 
   return (
-    getOpaqueCheckChainIndexes(methods, constraints).some(isInRange) ||
+    getOpaqueCheckChainIndexes(methods, constraints).some((element) => isInRange(element)) ||
     constraints.some((it) => isInRange(it.chainIndex) && CALLBACK_CHECK_NAMES.has(it.name))
   );
 }

@@ -17,15 +17,6 @@ import { ZOD_NON_SCHEMA_HELPER_NAMES } from '../zod-non-schema-helper-names.js';
 import type { ZodTypeChangingMethod } from '../zod-type-changing-methods.js';
 import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
 
-/** Each unreachable entry of `TExcluded` becomes the reason, so listing one is a type error. */
-export type NoDuplicateSchemaMethodsExclusions<TExcluded extends ReadonlyArray<string>> = {
-  readonly [K in keyof TExcluded]: TExcluded[K] extends ZodTypeChangingMethod
-    ? `'${TExcluded[K]}' starts a new chain segment, so excluding it is dead code`
-    : TExcluded[K] extends 'check' | 'with'
-      ? `'${TExcluded[K]}' is never compared, only its arguments, so excluding it is dead code`
-      : TExcluded[K];
-};
-
 /** A chained method or a `.check(...)` argument. */
 type AppliedCheck = Pick<ZodSchemaConstraint, 'name' | 'node'>;
 
@@ -112,7 +103,7 @@ function getCheckKey(check: AppliedCheck, sourceCode: Readonly<SourceCode>): str
   if (SELECTIVE_METHODS.has(check.name)) {
     const args = check.node.arguments;
     return args.every((it) => isSameOnEachRead(it))
-      ? `${check.name}(${args.map((it) => sourceCode.getText(it)).join()})`
+      ? `${check.name}(${args.map((it) => sourceCode.getText(it)).join(',')})`
       : null;
   }
   if (check.name !== 'normalize') {
@@ -163,6 +154,15 @@ function continuesFromNonSchemaValue(meta: ZodSchemaMeta, localCallCount: number
     .slice(0, Math.max(0, meta.methods.length - localCallCount))
     .some((name) => ZOD_NON_SCHEMA_HELPER_NAMES.includes(name));
 }
+
+/** Each unreachable entry of `TExcluded` becomes the reason, so listing one is a type error. */
+export type NoDuplicateSchemaMethodsExclusions<TExcluded extends ReadonlyArray<string>> = {
+  readonly [K in keyof TExcluded]: TExcluded[K] extends ZodTypeChangingMethod
+    ? `'${TExcluded[K]}' starts a new chain segment, so excluding it is dead code`
+    : TExcluded[K] extends 'check' | 'with'
+      ? `'${TExcluded[K]}' is never compared, only its arguments, so excluding it is dead code`
+      : TExcluded[K];
+};
 
 /** Message ids reported by the rule; implemented by each plugin's `messages`. */
 export type NoDuplicateSchemaMethodsMessageIds =
