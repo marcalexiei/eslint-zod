@@ -1,6 +1,6 @@
 import path from 'node:path';
 
-import configBase from '@marcalexiei/eslint-config/base';
+import configBase, { disableMaxStatementsConfig } from '@marcalexiei/eslint-config/base';
 import configTS from '@marcalexiei/eslint-config/typescript';
 import configVitest from '@marcalexiei/eslint-config/vitest';
 import { defineConfig, includeIgnoreFile } from 'eslint/config';
@@ -26,6 +26,7 @@ export default defineConfig(
       'unicorn/prefer-ternary': ['error', 'only-single-line'],
     },
   },
+  disableMaxStatementsConfig,
   {
     ...configTS,
     rules: {

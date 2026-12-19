@@ -139,7 +139,6 @@ export function buildCollapseEqualBoundsCreate<TMessageIds extends string>(
     } = scope.createTracker({ kind: 'value', settings: context.settings });
 
     return createSchemaVisitor({
-      // eslint-disable-next-line max-statements -- predates the size limits
       onSchema(node, zodSchemaMeta): void {
         const baseType = getZodSchemaBaseType(zodSchemaMeta.schemaType);
         if (baseType === null || !baseTypes.includes(baseType)) {

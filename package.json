@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "@changesets/cli": "3.1.0",
-    "@marcalexiei/eslint-config": "9.0.1",
+    "@marcalexiei/eslint-config": "9.1.0",
     "@marcalexiei/prettier-config": "catalog:dev",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "catalog:dev",

@@ -238,8 +238,8 @@ importers:
         specifier: 3.1.0
         version: 3.1.0
       '@marcalexiei/eslint-config':
-        specifier: 9.0.1
-        version: 9.0.1(@vitest/eslint-plugin@1.6.28)(eslint-import-resolver-typescript@4.4.6)(eslint-plugin-import-x@4.20.3)(eslint-plugin-unicorn@81.0.2)(eslint@10.16.0)(supports-color@7.2.0)(typescript-eslint@8.76.0)(typescript@6.0.3)
+        specifier: 9.1.0
+        version: 9.1.0(@vitest/eslint-plugin@1.6.28)(eslint-import-resolver-typescript@4.4.6)(eslint-plugin-import-x@4.20.3)(eslint-plugin-unicorn@81.0.2)(eslint@10.16.0)(supports-color@7.2.0)(typescript-eslint@8.76.0)(typescript@6.0.3)
       '@marcalexiei/prettier-config':
         specifier: catalog:dev
         version: 2.0.0(prettier@3.10.1)
@@ -793,18 +793,18 @@ packages:
     resolution: {integrity: sha512-6QEf6yqFbETdwGITKq57aYoPfX/3K8XFNwsAlx0C1M7o8cb79sv1M3w+tWuWvIcSbNqrLF7OD7YpZMVVz335hQ==}
     engines: {node: '>=20.0.0'}
 
-  '@marcalexiei/eslint-config@9.0.1':
-    resolution: {integrity: sha512-ZDOoGnCkKhFuNiwwg+1C0UD5tjIS5thDHpmtKnY5xs+MGKC0gkIJ2EKhoMjG+XEfs9sr0Px9Adf/QNbSy11yvg==}
+  '@marcalexiei/eslint-config@9.1.0':
+    resolution: {integrity: sha512-zoywkcfdCs0IIcHuOCwCsEg+J26pnO7NrmcmFG32oBU/rhRgPFyQMnnm1/55BTqWRk70PTqA/D3BJyME31KRhw==}
     engines: {node: ^22.13 || >=24}
     peerDependencies:
-      '@vitest/eslint-plugin': ^1.6.28
+      '@vitest/eslint-plugin': ^1.6.4
       eslint: ^10.4.0
-      eslint-import-resolver-typescript: ^4.0.0
-      eslint-plugin-import-x: ^4.20.3
+      eslint-import-resolver-typescript: ^4.2.1
+      eslint-plugin-import-x: ^4.19.0
       eslint-plugin-react-jsx: ^5.7.1
       eslint-plugin-react-x: ^5.7.1
-      eslint-plugin-unicorn: ^81.0.2
-      typescript-eslint: ^8.76.0
+      eslint-plugin-unicorn: ^78.0.0 || ^79.0.0 || ^80.0.0 || ^81.0.0
+      typescript-eslint: ^8.73.0
     peerDependenciesMeta:
       '@vitest/eslint-plugin':
         optional: true
@@ -3393,7 +3393,7 @@ snapshots:
       tinyglobby: 0.2.17
       yaml: 2.9.1
 
-  '@marcalexiei/eslint-config@9.0.1(@vitest/eslint-plugin@1.6.28)(eslint-import-resolver-typescript@4.4.6)(eslint-plugin-import-x@4.20.3)(eslint-plugin-unicorn@81.0.2)(eslint@10.16.0)(supports-color@7.2.0)(typescript-eslint@8.76.0)(typescript@6.0.3)':
+  '@marcalexiei/eslint-config@9.1.0(@vitest/eslint-plugin@1.6.28)(eslint-import-resolver-typescript@4.4.6)(eslint-plugin-import-x@4.20.3)(eslint-plugin-unicorn@81.0.2)(eslint@10.16.0)(supports-color@7.2.0)(typescript-eslint@8.76.0)(typescript@6.0.3)':
     dependencies:
       '@eslint-react/kit': 5.30.9(eslint@10.16.0)(supports-color@7.2.0)(typescript@6.0.3)
       '@typescript-eslint/utils': 8.76.0(eslint@10.16.0)(supports-color@7.2.0)(typescript@6.0.3)

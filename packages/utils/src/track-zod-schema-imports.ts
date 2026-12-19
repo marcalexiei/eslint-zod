@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- predates the size limits */
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
@@ -326,7 +325,6 @@ export interface ZodSchemaImportTracker {
  * Creates a tracker for one file, scoped to `importScope`.
  * Rules normally reach it through {@link ZodImportScope.createTracker}.
  */
-// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function trackZodSchemaImports(
   scope: ZodImportScope,
   { kind, settings, sourceCode }: ZodTrackerOptions,

@@ -180,11 +180,9 @@ function findThrow(name: string, receiver: Schema, argument: Value | null): stri
  * A local function that throws on the schema passed to it is reported at the call.
  * Bails on any step it cannot follow.
  */
-// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function buildNoReshapeOnRefinedObjectCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
-  // eslint-disable-next-line max-lines-per-function -- predates the size limits
   return function create(context) {
     const { sourceCode } = context;
     const {

@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- predates the size limits */
 import type { ZodExportName, ZodIsoMemberName } from '@eslint-zod/zod-api';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
@@ -247,14 +246,12 @@ export type NoConflictingChecksMessageIds =
  * A chain continuing from a local schema is analyzed whole,
  * but only a finding on a check written at that chain is reported.
  */
-// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function buildNoConflictingChecksCreate(
   scope: ZodImportScope,
 ): (
   context: Readonly<RuleContext<NoConflictingChecksMessageIds, [NoConflictingChecksOptions]>>,
   options: Readonly<OptionsWithDefaults<[NoConflictingChecksOptions]>>,
 ) => RuleListener {
-  // eslint-disable-next-line max-lines-per-function -- predates the size limits
   return function create(context, [options]) {
     const {
       createSchemaVisitor,
@@ -322,7 +319,7 @@ export function buildNoConflictingChecksCreate(
     }
 
     /** Bounds reasoning: empty ranges (impossible) and implied bounds (redundant). */
-    // eslint-disable-next-line complexity, max-statements -- predates the size limits
+    // eslint-disable-next-line complexity -- predates the size limits
     function analyzeBounds(checks: Array<AnalyzedCheck>, domain: ZodCheckDomain): void {
       const { lower: lowers, upper: uppers, exact: exacts } = collectBounds(checks, domain);
       // Lower/upper length bounds implied by content and format checks.
@@ -576,7 +573,6 @@ export function buildNoConflictingChecksCreate(
 
     return createSchemaVisitor({
       localSchemas: true,
-      // eslint-disable-next-line max-statements -- predates the size limits
       onSchema(node, zodSchemaMeta): void {
         const { methods: chain, localStart, binding } = collectZodSchemaChain(node);
         // `detectZodSchemaRootNode` resolves computed-member factories (`z['uuid']()`) that `collectZodChainMethods` cannot navigate,

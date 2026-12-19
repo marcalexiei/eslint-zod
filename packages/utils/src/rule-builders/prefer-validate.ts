@@ -41,12 +41,10 @@ export type ZodValidateApiStyle = 'schema-method' | 'standalone';
  * Finds success-only parse results using lexical bindings, without type services.
  * Suggestions are atomic across local result reads; escaping results are ignored.
  */
-// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function buildPreferValidateCreate(
   scope: ZodImportScope,
   api: ZodValidateApiStyle,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
-  // eslint-disable-next-line max-lines-per-function -- predates the size limits
   return function create(context) {
     const { sourceCode } = context;
     const tracker = scope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
@@ -195,7 +193,7 @@ export function buildPreferValidateCreate(
       };
     }
 
-    // eslint-disable-next-line complexity, max-statements -- predates the size limits
+    // eslint-disable-next-line complexity -- predates the size limits
     function check(call: TSESTree.CallExpression): void {
       if (call.optional) {
         return;

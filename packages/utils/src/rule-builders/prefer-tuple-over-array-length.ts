@@ -280,7 +280,6 @@ function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
  * and standalone checks passed to `.check(...)` (`z.length()` / `z.minLength()` / `z.maxLength()`, `zod/mini`)
  * are recognized by the same logic, whichever style the plugin's API uses.
  */
-// eslint-disable-next-line max-lines-per-function -- predates the size limits
 export function buildPreferTupleOverArrayLengthCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
@@ -299,7 +298,6 @@ export function buildPreferTupleOverArrayLengthCreate(
 
     return createSchemaVisitor({
       schemaType: 'array',
-      // eslint-disable-next-line max-statements -- predates the size limits
       onSchema(node, zodSchemaMeta): void {
         const methods = collectZodChainMethods(node);
         // After a property access (`z.array(x).element.length(2)`) the checks are another schema's.
