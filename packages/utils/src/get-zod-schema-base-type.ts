@@ -2,25 +2,6 @@ import type { ZodExportName } from '@eslint-zod/zod-api';
 
 import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
 
-/**
- * Category of values a schema factory parses to.
- * Used by rules that reason about which checks apply to a schema (e.g. `no-conflicting-checks`).
- */
-export type ZodSchemaBaseType =
-  | 'string'
-  | 'number'
-  | 'bigint'
-  | 'boolean'
-  | 'date'
-  | 'array'
-  | 'object'
-  | 'set'
-  | 'map'
-  | 'literal'
-  | 'any'
-  | 'unknown'
-  | 'never';
-
 const NUMBER_SUBTYPE_NAMES: ReadonlyArray<ZodExportName> = [
   'int',
   'int32',
@@ -67,6 +48,25 @@ const BASE_TYPES = new Map<string, ZodSchemaBaseType>([
 
   ...OTHER_FACTORY_BASE_TYPES,
 ]);
+
+/**
+ * Category of values a schema factory parses to.
+ * Used by rules that reason about which checks apply to a schema (e.g. `no-conflicting-checks`).
+ */
+export type ZodSchemaBaseType =
+  | 'string'
+  | 'number'
+  | 'bigint'
+  | 'boolean'
+  | 'date'
+  | 'array'
+  | 'object'
+  | 'set'
+  | 'map'
+  | 'literal'
+  | 'any'
+  | 'unknown'
+  | 'never';
 
 /** Every name {@link getZodSchemaBaseType} maps, including the `iso` namespace. */
 export const ZOD_BASE_TYPE_NAMES = Object.freeze([...BASE_TYPES.keys()]);

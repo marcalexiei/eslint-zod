@@ -10,11 +10,11 @@ import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
 /** A `.check(fn)` callback may rewrite the value. */
 const CALLBACK_CHECK_METHODS: ReadonlyArray<ZodMethodName> = ['check', 'with'];
 
-const REORDER_BARRIERS: ReadonlyArray<string> = [
+const REORDER_BARRIERS: ReadonlySet<string> = new Set([
   ...ZOD_MUTATING_CHECK_NAMES,
   ...ZOD_TYPE_CHANGING_METHODS,
   ...CALLBACK_CHECK_METHODS,
-];
+]);
 
 /** A deprecated chained method paired with the top-level factory replacing it. */
 export interface TopLevelFactoryReplacement {
@@ -75,7 +75,7 @@ export function buildPreferTopLevelFactoryCreate<
       ]),
   );
   const sourceMethodNames = Object.keys(replacementBySource);
-  const everySourceMethodName = replacements.map((it) => it.sourceMethodName);
+  const everySourceMethodName = new Set(replacements.map((it) => it.sourceMethodName));
   const redundantOn: ReadonlyArray<string> = redundant?.factoryNames ?? [];
   const schemaType = [
     ...(typeof factoryName === 'string' ? [factoryName] : factoryName),
@@ -141,7 +141,7 @@ export function buildPreferTopLevelFactoryCreate<
             // and moves the method ahead of anything that changes the value it sees.
             if (
               found.methods[0].node.arguments.length > 0 ||
-              found.methods.slice(1, found.index).some((it) => REORDER_BARRIERS.includes(it.name))
+              found.methods.slice(1, found.index).some((it) => REORDER_BARRIERS.has(it.name))
             ) {
               return null;
             }
@@ -150,7 +150,7 @@ export function buildPreferTopLevelFactoryCreate<
             if (
               found.methods.some(
                 (it, index) =>
-                  index > 0 && index !== found.index && everySourceMethodName.includes(it.name),
+                  index > 0 && index !== found.index && everySourceMethodName.has(it.name),
               )
             ) {
               return null;

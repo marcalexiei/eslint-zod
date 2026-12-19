@@ -9,8 +9,8 @@ catalogs:
 
   dev:
     # typescript-eslint ecosystem (keep versions aligned)
-    '@typescript-eslint/rule-tester': '8.74.0'
-    typescript-eslint: '8.74.0'
+    '@typescript-eslint/rule-tester': '8.76.0'
+    typescript-eslint: '8.76.0'
 
     # build & test toolchain
     tsdown: '0.23.7'
@@ -48,6 +48,7 @@ minimumReleaseAge: 1440
 dedupePeers: true
 dedupePeerDependents: true
 minimumReleaseAgeExclude:
+  - '@marcalexiei/eslint-config@9.1.0'
   - changesets-changelog-github-conventional
   - fast-uri@3.1.5
   - js-yaml@4.3.1

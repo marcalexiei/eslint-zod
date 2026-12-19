@@ -1,3 +1,1 @@
-import { eslintDocGeneratorConfig } from '@eslint-zod/tooling/eslint-doc-generator';
-
-export default eslintDocGeneratorConfig;
+export { eslintDocGeneratorConfig as default } from '@eslint-zod/tooling/eslint-doc-generator';

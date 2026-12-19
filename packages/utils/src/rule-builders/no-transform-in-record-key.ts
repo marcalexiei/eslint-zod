@@ -9,10 +9,10 @@ import { ZOD_RECORD_FACTORY_NAMES } from '../zod-record-factory-names.js';
 
 type MessageIds = 'noTransformInRecordKey';
 
-const TRANSFORM_NAMES: ReadonlyArray<string> = [
+const TRANSFORM_NAMES: ReadonlySet<string> = new Set([
   ...ZOD_MUTATING_CHECK_NAMES,
   'transform' satisfies ZodMethodName & ZodExportName,
-];
+]);
 
 /**
  * Builds the `create` function for the `no-transform-in-record-key` rule.
@@ -36,12 +36,12 @@ export function buildNoTransformInRecordKeyCreate(
     function findTransform(schema: TSESTree.CallExpression): TSESTree.Node | undefined {
       // The factory itself can be the transform; the constraint list starts after it.
       const factory = detectZodSchemaRootNode(schema);
-      if (factory && TRANSFORM_NAMES.includes(factory.schemaType)) {
+      if (factory && TRANSFORM_NAMES.has(factory.schemaType)) {
         return schema;
       }
 
       const constraint = collectZodSchemaConstraints(schema).find((it) =>
-        TRANSFORM_NAMES.includes(it.name),
+        TRANSFORM_NAMES.has(it.name),
       );
       if (constraint) {
         return constraint.node;

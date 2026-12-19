@@ -20,7 +20,7 @@ const CONFIG_AND_REGISTRY_NAMES: ReadonlyArray<ZodExportName> = [
  * error-formatting names at the top level too (`z.parse(schema, input)`) — minus the
  * names that are also factories, since `z.codec(a, b)` does build a schema.
  */
-export const ZOD_NON_SCHEMA_HELPER_NAMES: ReadonlyArray<string> = Object.freeze([
+const ZOD_NON_SCHEMA_HELPER_NAMES: ReadonlyArray<string> = Object.freeze([
   ...CONFIG_AND_REGISTRY_NAMES,
   // `toJSONSchema` and the parse helpers come with the method list
   ...ZOD_NON_SCHEMA_PRODUCING_METHODS.filter((name) => !isZodSchemaFactoryName(name)),
@@ -37,3 +37,5 @@ const HELPER_NAMES = new Set<string>(ZOD_NON_SCHEMA_HELPER_NAMES);
 export function isZodNonSchemaHelperCall(meta: ZodSchemaMeta): boolean {
   return HELPER_NAMES.has(meta.schemaType);
 }
+
+export { ZOD_NON_SCHEMA_HELPER_NAMES };

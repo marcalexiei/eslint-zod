@@ -26,6 +26,17 @@ interface Options {
 }
 type MessageIds = 'useFunction' | 'useMethod';
 
+function getChainRoot(node: TSESTree.Node): TSESTree.Node {
+  let root = node;
+  while (
+    root.type === AST_NODE_TYPES.CallExpression ||
+    root.type === AST_NODE_TYPES.MemberExpression
+  ) {
+    root = root.type === AST_NODE_TYPES.CallExpression ? root.callee : root.object;
+  }
+  return root;
+}
+
 export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>({
   name: 'union-intersection-style',
   meta: {
@@ -64,17 +75,6 @@ export const unionIntersectionStyle = createZodPluginRule<[Options], MessageIds>
       resolveZodImport,
       resolveZodSchema,
     } = zodImportScope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
-
-    function getChainRoot(node: TSESTree.Node): TSESTree.Node {
-      let root = node;
-      while (
-        root.type === AST_NODE_TYPES.CallExpression ||
-        root.type === AST_NODE_TYPES.MemberExpression
-      ) {
-        root = root.type === AST_NODE_TYPES.CallExpression ? root.callee : root.object;
-      }
-      return root;
-    }
 
     // a sequence keeps its parentheses as an argument or array element
     function getOperandText(node: TSESTree.Node): string {

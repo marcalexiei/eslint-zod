@@ -7,16 +7,16 @@ import type { ZodImportScope } from '../zod-import-scope.js';
 import { ZOD_NON_SCHEMA_PRODUCING_METHODS } from '../zod-non-schema-producing-methods.js';
 import { isZodSchemaFactoryCall } from '../zod-schema-factory-names.js';
 
-export interface ConsistentSchemaVarNameOptions {
-  before?: string;
-  after?: string;
-}
-
 /** Prepends `before`, capitalizing `name` after a prefix that ends in a letter so the result stays camelCase. */
 function addPrefix(before: string, name: string): string {
   return /\p{L}$/u.test(before)
     ? before + name.charAt(0).toUpperCase() + name.slice(1)
     : before + name;
+}
+
+export interface ConsistentSchemaVarNameOptions {
+  before?: string;
+  after?: string;
 }
 
 export function buildConsistentSchemaVarNameCreate(
@@ -49,9 +49,9 @@ export function buildConsistentSchemaVarNameCreate(
         }
 
         // `meta` names property accesses too, so a parse result is seen through `.parse(input).tags.map(fn)`.
-        const chainNames = [meta.schemaType, ...getZodChainedMethodNames(meta)];
+        const chainNames = new Set([meta.schemaType, ...getZodChainedMethodNames(meta)]);
 
-        if (ZOD_NON_SCHEMA_PRODUCING_METHODS.some((it) => chainNames.includes(it))) {
+        if (ZOD_NON_SCHEMA_PRODUCING_METHODS.some((it) => chainNames.has(it))) {
           return;
         }
 

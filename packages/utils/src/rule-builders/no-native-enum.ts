@@ -33,11 +33,7 @@ export function buildNoNativeEnumCreate(
             // For named imports (e.g., `nativeEnum(Color)`),
             // we cannot safely auto-fix because replacing the entire chain would require access to the namespace prefix.
             // Report the error without a fix in this case.
-            if (!factoryCallee) {
-              return null;
-            }
-
-            return fixer.replaceText(factoryCallee.property, 'enum');
+            return factoryCallee ? fixer.replaceText(factoryCallee.property, 'enum') : null;
           },
         });
       },

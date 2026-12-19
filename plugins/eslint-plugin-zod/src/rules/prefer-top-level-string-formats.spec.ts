@@ -126,13 +126,7 @@ const invalid = ZOD_STRING_FORMAT_METHODS.flatMap(({ replacementMethodName, sour
         `,
     },
   ];
-}).filter(({ options, name }) => {
-  if (!options) {
-    return true;
-  }
-
-  return !name.startsWith('email:');
-});
+}).filter(({ options, name }) => !options || !name.startsWith('email:'));
 
 ruleTester.run(preferTopLevelStringFormats.name, preferTopLevelStringFormats, {
   valid: [

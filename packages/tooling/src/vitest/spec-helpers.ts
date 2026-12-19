@@ -1,17 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-/**
- * Minimal structural view of a plugin used by the data helpers.
- * Matches the `satisfies ESLint.Plugin as CompatiblePlugin` shape each
- * plugin's `index.ts` exports.
- */
-export interface PluginLike {
-  meta: { name: string; version: string };
-  rules?: object;
-  configs: Record<string, ConfigLike> & { recommended: ConfigLike };
-}
-
 interface ConfigLike {
   name?: string;
   rules?: object;
@@ -27,6 +16,17 @@ function getRules(plugin: PluginLike): Record<string, RuleLike> {
   return (plugin.rules ?? {}) as Record<string, RuleLike>;
 }
 
+/**
+ * Minimal structural view of a plugin used by the data helpers.
+ * Matches the `satisfies ESLint.Plugin as CompatiblePlugin` shape each
+ * plugin's `index.ts` exports.
+ */
+export interface PluginLike {
+  meta: { name: string; version: string };
+  rules?: object;
+  configs: Record<string, ConfigLike> & { recommended: ConfigLike };
+}
+
 /** Returns the sorted rule names derived from the files inside `<srcDir>/rules`. */
 export async function getRuleFileNames(srcDir: string): Promise<Array<string>> {
   const entries = await fs.readdir(path.join(srcDir, 'rules'), { withFileTypes: true });
@@ -34,7 +34,7 @@ export async function getRuleFileNames(srcDir: string): Promise<Array<string>> {
   return entries
     .filter((item) => item.isFile() && !item.name.includes('.spec'))
     .map((item) => path.basename(item.name, '.ts'))
-    .sort();
+    .toSorted();
 }
 
 /** Returns the sorted rule names derived from the files inside `<srcDir>/../docs/rules`. */
@@ -44,12 +44,12 @@ export async function getDocFileNames(srcDir: string): Promise<Array<string>> {
   return entries
     .filter((name) => name.endsWith('.md'))
     .map((name) => path.basename(name, '.md'))
-    .sort();
+    .toSorted();
 }
 
 /** Returns the sorted names of the rules registered in the plugin's `rules` map. */
 export function getRegisteredRuleNames(plugin: PluginLike): Array<string> {
-  return Object.keys(getRules(plugin)).sort();
+  return Object.keys(getRules(plugin)).toSorted();
 }
 
 /** Returns the sorted names of the registered rules that are not deprecated. */
@@ -57,7 +57,7 @@ export function getNonDeprecatedRuleNames(plugin: PluginLike): Array<string> {
   return Object.entries(getRules(plugin))
     .filter(([, rule]) => !(rule.meta.deprecated ?? false))
     .map(([ruleName]) => ruleName)
-    .sort();
+    .toSorted();
 }
 
 /**
@@ -116,5 +116,5 @@ export function getRuleNamesIgnoringSettings(
       return !read.has(settingsKey);
     })
     .map(([ruleName]) => ruleName)
-    .sort();
+    .toSorted();
 }

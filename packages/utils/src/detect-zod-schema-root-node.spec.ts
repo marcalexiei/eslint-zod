@@ -124,10 +124,10 @@ describe('detectZodSchemaRootNode with a root resolver', () => {
   });
 });
 
-describe('isZodSchemaOfType', () => {
-  const isOfType = (code: string, schemaType: string, selector?: string): boolean =>
-    isZodSchemaOfType(nodeOf(code, selector), schemaType, imports);
+const isOfType = (code: string, schemaType: string, selector?: string): boolean =>
+  isZodSchemaOfType(nodeOf(code, selector), schemaType, imports);
 
+describe('isZodSchemaOfType', () => {
   it('matches the factory, for an inner call too', () => {
     expect(isOfType('z.number()', 'number')).toBe(true);
     expect(isOfType('number()', 'number')).toBe(true);

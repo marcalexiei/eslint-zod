@@ -107,15 +107,12 @@ function isGlobalBuiltin(
   names: ReadonlySet<string>,
   sourceCode: Readonly<SourceCode>,
 ): boolean {
-  if (callee.type === AST_NODE_TYPES.Identifier) {
-    return names.has(callee.name) && isUnshadowedGlobal(callee, sourceCode);
-  }
-  return (
-    callee.type === AST_NODE_TYPES.MemberExpression &&
-    callee.object.type === AST_NODE_TYPES.Identifier &&
-    names.has(`${callee.object.name}.${getStaticPropertyName(callee) ?? ''}`) &&
-    isUnshadowedGlobal(callee.object, sourceCode)
-  );
+  return callee.type === AST_NODE_TYPES.Identifier
+    ? names.has(callee.name) && isUnshadowedGlobal(callee, sourceCode)
+    : callee.type === AST_NODE_TYPES.MemberExpression &&
+        callee.object.type === AST_NODE_TYPES.Identifier &&
+        names.has(`${callee.object.name}.${getStaticPropertyName(callee) ?? ''}`) &&
+        isUnshadowedGlobal(callee.object, sourceCode);
 }
 
 /** The zod export or schema method a call names, `null` for any other call. */
@@ -176,6 +173,7 @@ function isFunction(
  * False when a copy may register a metadata `id` again, which `z.toJSONSchema()` rejects,
  * or calls code the rule cannot see.
  */
+// eslint-disable-next-line complexity -- predates the size limits
 function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
   switch (node.type) {
     case AST_NODE_TYPES.CallExpression: {
@@ -353,7 +351,7 @@ export function buildPreferTupleOverArrayLengthCreate(
           // `length(n)` sole → fixed-length tuple.
           const [only] = lengthCandidates;
           kind = 'length';
-          countArgument = only.countArgument;
+          ({ countArgument } = only);
           removable = [only.constraint];
         } else if (
           candidates.length === 2 &&
@@ -368,20 +366,19 @@ export function buildPreferTupleOverArrayLengthCreate(
           const maxValue = readIntegerLiteralValue(max.countArgument);
 
           kind = 'length';
-          countArgument = min.countArgument;
+          ({ countArgument } = min);
           removable =
             minValue !== null && minValue === maxValue ? [min.constraint, max.constraint] : null;
         } else if (candidates.length === 1 && minCandidates.length === 1 && !hasNonempty) {
           // `min(n)` sole → rest tuple.
           const [only] = minCandidates;
           kind = 'min';
-          countArgument = only.countArgument;
+          ({ countArgument } = only);
           removable = [only.constraint];
         } else {
           // `max()` alone, several constraints, or a `nonempty()` companion → report-only.
           const chosen = lengthCandidates.at(0) ?? candidates[0];
-          kind = chosen.kind;
-          countArgument = chosen.countArgument;
+          ({ kind, countArgument } = chosen);
           removable = null;
         }
 

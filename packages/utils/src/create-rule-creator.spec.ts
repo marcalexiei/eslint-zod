@@ -6,7 +6,7 @@ import type { RuleContext } from './rule-types.js';
 
 interface Options {
   style?: string;
-  nested?: { a?: number; b?: number };
+  nested?: { first?: number; second?: number };
 }
 
 const createRule = createRuleCreator((name) => `https://example.test/${name}.md`);
@@ -74,10 +74,13 @@ describe('createRuleCreator', () => {
   });
 
   it('merges an object option over its default, key by key', () => {
-    const { received, run } = createOptionsRule([{ style: 'a', nested: { a: 1, b: 2 } }, 'x']);
-    run([{ nested: { b: 3 } }]);
+    const { received, run } = createOptionsRule([
+      { style: 'a', nested: { first: 1, second: 2 } },
+      'x',
+    ]);
+    run([{ nested: { second: 3 } }]);
 
-    expect(received).toStrictEqual([[{ style: 'a', nested: { a: 1, b: 3 } }, 'x']]);
+    expect(received).toStrictEqual([[{ style: 'a', nested: { first: 1, second: 3 } }, 'x']]);
   });
 
   it('keeps a key the defaults do not declare', () => {
@@ -102,11 +105,11 @@ describe('createRuleCreator', () => {
   });
 
   it('never mutates the defaults', () => {
-    const defaultOptions: [Options, string] = [{ nested: { a: 1 } }, 'x'];
+    const defaultOptions: [Options, string] = [{ nested: { first: 1 } }, 'x'];
     const { received, run } = createOptionsRule(defaultOptions);
-    run([{ nested: { a: 2 } }]);
+    run([{ nested: { first: 2 } }]);
 
-    expect(defaultOptions).toStrictEqual([{ nested: { a: 1 } }, 'x']);
+    expect(defaultOptions).toStrictEqual([{ nested: { first: 1 } }, 'x']);
     expect(received[0]?.[0]).not.toBe(defaultOptions[0]);
   });
 });

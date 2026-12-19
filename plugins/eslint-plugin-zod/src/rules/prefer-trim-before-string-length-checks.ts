@@ -52,8 +52,10 @@ export const preferTrimBeforeStringLengthChecks = createZodPluginRule({
         const chain = collectZodChainMethods(node);
         const methods = chain.slice(0, getZodSchemaChainEnd(chain));
 
-        const trimIndex = methods.findIndex((m) => m.name === 'trim');
-        const firstLengthCheckIndex = methods.findIndex((m) => LENGTH_CHECK_METHODS.has(m.name));
+        const trimIndex = methods.findIndex((method) => method.name === 'trim');
+        const firstLengthCheckIndex = methods.findIndex((method) =>
+          LENGTH_CHECK_METHODS.has(method.name),
+        );
         // A missing trim (-1) sorts first too.
         if (firstLengthCheckIndex === -1 || trimIndex < firstLengthCheckIndex) {
           return;

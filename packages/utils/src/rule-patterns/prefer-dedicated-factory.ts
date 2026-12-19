@@ -7,6 +7,29 @@ import { hasCommentInRange } from '../has-comment-in-range.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 
+/** Whether one of `names` is called in the chain `node` ends — a property of that name (`.shape.strict`) is not a call. */
+function callsMethod(node: TSESTree.CallExpression, names: ReadonlyArray<string>): boolean {
+  let current: TSESTree.Node = node;
+  while (
+    current.type === AST_NODE_TYPES.CallExpression ||
+    current.type === AST_NODE_TYPES.MemberExpression
+  ) {
+    if (current.type === AST_NODE_TYPES.MemberExpression) {
+      current = current.object;
+      continue;
+    }
+    const callee: TSESTree.Expression = current.callee;
+    if (callee.type === AST_NODE_TYPES.MemberExpression) {
+      const name = getStaticPropertyName(callee);
+      if (name !== null && names.includes(name)) {
+        return true;
+      }
+    }
+    current = callee;
+  }
+  return false;
+}
+
 /** Options for {@link buildPreferDedicatedFactoryCreate}. */
 export interface PreferDedicatedFactoryOptions<TMessageIds extends string> {
   scope: ZodImportScope;
@@ -29,29 +52,6 @@ export interface PreferDedicatedFactoryOptions<TMessageIds extends string> {
 
   /** Message reported on the modifier call. */
   messageId: TMessageIds;
-}
-
-/** Whether one of `names` is called in the chain `node` ends — a property of that name (`.shape.strict`) is not a call. */
-function callsMethod(node: TSESTree.CallExpression, names: ReadonlyArray<string>): boolean {
-  let current: TSESTree.Node = node;
-  while (
-    current.type === AST_NODE_TYPES.CallExpression ||
-    current.type === AST_NODE_TYPES.MemberExpression
-  ) {
-    if (current.type === AST_NODE_TYPES.MemberExpression) {
-      current = current.object;
-      continue;
-    }
-    const callee: TSESTree.Expression = current.callee;
-    if (callee.type === AST_NODE_TYPES.MemberExpression) {
-      const name = getStaticPropertyName(callee);
-      if (name !== null && names.includes(name)) {
-        return true;
-      }
-    }
-    current = callee;
-  }
-  return false;
 }
 
 /**
@@ -103,7 +103,7 @@ export function buildPreferDedicatedFactoryCreate<TMessageIds extends string>(
               return null;
             }
 
-            if (modifierMethod.node.arguments.length !== 0) {
+            if (modifierMethod.node.arguments.length > 0) {
               return null;
             }
 

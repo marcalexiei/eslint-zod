@@ -63,10 +63,7 @@ export function buildPreferNullishCreate(
       }
 
       const nullishLocalName = getNamedImportLocal('nullish');
-      if (!nullishLocalName) {
-        return null;
-      }
-      return fixer.replaceText(callee, nullishLocalName);
+      return nullishLocalName ? fixer.replaceText(callee, nullishLocalName) : null;
     }
 
     /** Wrapper form (`zod/mini`): `z.optional(z.nullable(inner))`. */
@@ -109,10 +106,7 @@ export function buildPreferNullishCreate(
             return null;
           }
           const unwrapFix = buildZodWrapperUnwrapFix({ fixer, sourceCode, wrapperCall: inner });
-          if (!unwrapFix) {
-            return null;
-          }
-          return [renameFix, unwrapFix];
+          return unwrapFix ? [renameFix, unwrapFix] : null;
         },
       });
     }

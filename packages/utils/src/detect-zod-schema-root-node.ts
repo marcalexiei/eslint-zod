@@ -4,37 +4,6 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import { isTypeAssertion } from './get-binding-initializer.js';
 import { getStaticPropertyName } from './get-static-property-name.js';
 
-/** What {@link detectZodSchemaRootNode} learned about a zod call chain. */
-export interface ZodSchemaMeta {
-  /**
-   * How the schema is declared:
-   * - `namespace` -> `z.string()`
-   * - `named` -> `string()`
-   */
-  schemaDecl: 'namespace' | 'named';
-
-  /** the "factory" for the outer expression */
-  schemaType: string;
-
-  /**
-   * Full chain in call order, e.g. `["number", "int", "min"]`. Names only, and
-   * includes computed members (`z['uuid']()`); a property read through a variable or an index is `[]`.
-   * Use `collectZodChainMethods` when the nodes are needed.
-   */
-  methods: Array<string>;
-}
-
-/**
- * The zod imports a file has in scope, as accumulated by a tracker. Passed
- * around as one value so detection helpers keep a small signature.
- */
-export interface ZodImports {
-  /** Local names bound to the `z` namespace. */
-  namespaces: Set<string>;
-  /** Local name → original zod export name. */
-  named: Map<string, string>;
-}
-
 /** The name a property read through a variable or an index (`shape[key]`) takes in `methods`. */
 const COMPUTED_PROPERTY = '[]';
 
@@ -69,6 +38,37 @@ function isOutermostCallExpression(node: TSESTree.CallExpression): boolean {
 
 /** Resolves a chain's root identifier to the schema it is bound to, or `null`. */
 type ZodSchemaRootResolver = (root: TSESTree.Identifier) => ZodSchemaMeta | null;
+
+/** What {@link detectZodSchemaRootNode} learned about a zod call chain. */
+export interface ZodSchemaMeta {
+  /**
+   * How the schema is declared:
+   * - `namespace` -> `z.string()`
+   * - `named` -> `string()`
+   */
+  schemaDecl: 'namespace' | 'named';
+
+  /** the "factory" for the outer expression */
+  schemaType: string;
+
+  /**
+   * Full chain in call order, e.g. `["number", "int", "min"]`. Names only, and
+   * includes computed members (`z['uuid']()`); a property read through a variable or an index is `[]`.
+   * Use `collectZodChainMethods` when the nodes are needed.
+   */
+  methods: Array<string>;
+}
+
+/**
+ * The zod imports a file has in scope, as accumulated by a tracker. Passed
+ * around as one value so detection helpers keep a small signature.
+ */
+export interface ZodImports {
+  /** Local names bound to the `z` namespace. */
+  namespaces: Set<string>;
+  /** Local name → original zod export name. */
+  named: Map<string, string>;
+}
 
 /**
  * Parse a CallExpression to detect whether it's a zod schema expression (namespace or named).
@@ -129,7 +129,7 @@ export function parseZodCallExpression(
     return null;
   }
 
-  const methods = methodsRightToLeft.reverse();
+  const methods = methodsRightToLeft.toReversed();
 
   // Namespace style: z.number().int()
   if (imports.namespaces.has(leftmost.name)) {
@@ -185,8 +185,7 @@ export function detectZodSchemaRootNode(
   imports: ZodImports,
   resolveRoot?: ZodSchemaRootResolver,
 ): ZodSchemaMeta | null {
-  if (node.type !== AST_NODE_TYPES.CallExpression || !isOutermostCallExpression(node)) {
-    return null;
-  }
-  return parseZodCallExpression(node, imports, resolveRoot);
+  return node.type === AST_NODE_TYPES.CallExpression && isOutermostCallExpression(node)
+    ? parseZodCallExpression(node, imports, resolveRoot)
+    : null;
 }

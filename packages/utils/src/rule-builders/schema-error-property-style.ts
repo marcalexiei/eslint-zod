@@ -7,12 +7,12 @@ import { getStaticPropertyName } from '../get-static-property-name.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 
+type MessageIds = 'invalidStyle' | 'invalidSelector';
+
 export interface SchemaErrorPropertyStyleOptions {
   selector: string;
   example: string;
 }
-
-type MessageIds = 'invalidStyle' | 'invalidSelector';
 
 export function buildSchemaErrorPropertyStyleCreate(
   scope: ZodImportScope,

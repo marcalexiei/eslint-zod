@@ -35,15 +35,15 @@ export const preferMetaLast = createZodPluginRule({
 
         const chain = fullChain.slice(0, getZodSchemaChainEnd(fullChain));
 
-        const metaMembers = chain.map((c) =>
-          c.name === 'meta' && !isZodFactoryChainItem(c) ? c.member : null,
+        const metaMembers = chain.map((method) =>
+          method.name === 'meta' && !isZodFactoryChainItem(method) ? method.member : null,
         );
 
         // Trailing `.meta()` calls are fine; the ones before the last other method are not.
         const lastOtherIndex = metaMembers.lastIndexOf(null);
-        const misplaced = chain.flatMap((c, index) => {
+        const misplaced = chain.flatMap((method, index) => {
           const member = metaMembers[index];
-          return member && index < lastOtherIndex ? [{ node: c.node, member }] : [];
+          return member && index < lastOtherIndex ? [{ node: method.node, member }] : [];
         });
         if (misplaced.length === 0) {
           return;
@@ -59,21 +59,23 @@ export const preferMetaLast = createZodPluginRule({
             }
 
             // OpenAPI libraries read `.meta()` differently depending on where it is called.
-            if (chain.some((c) => c.name === 'openapi')) {
+            if (chain.some((method) => method.name === 'openapi')) {
               return null;
             }
 
             const firstMisplaced = metaMembers.findIndex((member) => member !== null);
-            const passed = chain.slice(firstMisplaced, lastOtherIndex + 1).map((c) => c.name);
+            const passed = new Set(
+              chain.slice(firstMisplaced, lastOtherIndex + 1).map((method) => method.name),
+            );
             // Later writers win, registries are unreadable, and a clone drops an earlier `id`.
             if (
-              passed.includes('register') ||
+              passed.has('register') ||
               misplaced.some((it) => {
                 const keys = getZodMetadataKeys(it.node);
                 return (
                   keys === null ||
                   keys.has('id') ||
-                  (passed.includes('describe') && keys.has('description'))
+                  (passed.has('describe') && keys.has('description'))
                 );
               })
             ) {

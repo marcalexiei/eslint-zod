@@ -59,11 +59,11 @@ function readsKindFrom(
         return true;
       }
       const name = getStaticPropertyName(parent);
-      if (name === null || KIND_READING_METHODS.has(name)) {
-        return true;
-      }
       return (
-        !ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(name) && readsKindFrom(call, sourceCode, visited)
+        name === null ||
+        KIND_READING_METHODS.has(name) ||
+        (!ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(name) &&
+          readsKindFrom(call, sourceCode, visited))
       );
     }
     case AST_NODE_TYPES.ExpressionStatement:
