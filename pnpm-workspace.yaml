@@ -48,7 +48,7 @@ minimumReleaseAge: 1440
 dedupePeers: true
 dedupePeerDependents: true
 minimumReleaseAgeExclude:
-  - '@marcalexiei/eslint-config@9.1.0'
+  - '@marcalexiei/*'
 
 autoDedupe: true
 
