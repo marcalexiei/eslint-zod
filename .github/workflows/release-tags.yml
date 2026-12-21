@@ -23,7 +23,9 @@ jobs:
   tag:
     name: Tag
 
-    environment: release-npm # where the release helper's credentials live
+    environment:
+      name: release-npm # where the release helper's credentials live
+      deployment: false
 
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -67,7 +69,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
 
-    environment: release-npm # where the release helper's credentials live
+    environment:
+      name: release-npm # where the release helper's credentials live
+      deployment: false
 
     permissions:
       contents: read # required to check out the repository
