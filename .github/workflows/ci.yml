@@ -54,7 +54,7 @@ jobs:
           save-cache: ${{ matrix.eslint == 10 }}
 
       # The lockfile pins one ESLint major; the matrix tests the others.
-      # jactionlint ignore=adhoc-packages
+      # arbitre ignore=adhoc-packages
       - name: Install ESLint (if needed)
         if: ${{ matrix.eslint != 10 }}
         env:
@@ -135,7 +135,7 @@ jobs:
       contents: read # required to check out the repository
     steps:
       - name: Audit GitHub Actions
-        uses: marcalexiei/github-actions/audit-github-actions@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/audit-github-actions@f19f1e45598d20d762f7b3f1d2df341989616897 # v5.2.0
 
   ci-ok:
     name: CI OK
