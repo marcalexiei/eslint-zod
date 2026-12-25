@@ -41,6 +41,7 @@ updates:
         applies-to: 'version-updates'
         patterns:
           - '@types/*'
+          - '@typescript/*'
           - '@typescript-eslint/*'
           - 'typescript'
           - 'typescript-eslint'

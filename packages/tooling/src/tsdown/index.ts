@@ -1,6 +1,9 @@
 import type { UserConfig } from 'tsdown';
 import { defineConfig } from 'tsdown';
 
+// re-exported so each package's inferred default export can name it
+export type { UserConfig } from 'tsdown';
+
 /**
  * tsdown config shared by every published package: ESM-only, unbundled,
  * `src/index.ts` as the only entry unless the caller overrides it.

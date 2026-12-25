@@ -110,11 +110,9 @@ export default defineConfig(
   {
     languageOptions: {
       parserOptions: {
-        project: [
-          './tsconfig.eslint.json',
-          './plugins/*/tsconfig.eslint.json',
-          './packages/*/tsconfig.eslint.json',
-        ],
+        projectService: { EXPERIMENTAL_backend: 'tsgo' },
+        // until the fix is released: https://github.com/typescript-eslint/typescript-eslint/pull/13393
+        lib: ['esnext'],
       },
     },
     settings: {

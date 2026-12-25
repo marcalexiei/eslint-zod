@@ -53,7 +53,7 @@ Every entry uses **named exports only** — the per-package config file is where
 pnpm build          # build all packages
 pnpm test           # run all test suites
 pnpm test:coverage  # run all test suites with coverage + thresholds
-pnpm typecheck      # tsc -b (project references; declarations go to dist/ts)
+pnpm typecheck      # tsc -b, TypeScript 7.1 (project references; declarations go to dist/ts)
 pnpm lint           # lint:js + lint:docs + lint:knip
 pnpm lint:publish   # attw per published package (needs a build first)
 pnpm format         # prettier --write
@@ -215,10 +215,18 @@ Do not extract a pattern when the rules differ in their _fix strategy_ rather th
 
 Each package has a `@eslint-zod/source` custom export condition pointing to its `.ts` source. `tsconfig.base.json` sets `customConditions: ["@eslint-zod/source"]`, so any tool that creates a TypeScript program from a tsconfig that extends the base (IDE language server, `@typescript-eslint/parser`) resolves `@eslint-zod/utils` to its `.ts` source without a prior build.
 
-**Two tsconfigs per package/plugin:**
+**Two TypeScript versions are installed**, as typescript-eslint does in its own repo:
 
-- `tsconfig.json` — used by `tsc -b`. Has `composite: true`, `outDir`, and `references` to other workspace packages for correct incremental build ordering.
-- `tsconfig.eslint.json` — used by `eslint.config.js` (`parserOptions.project`). Has no `composite`, no `references`, and no `outDir`. Without project references, `@typescript-eslint/parser` resolves cross-package imports via `customConditions` → source, so type errors in `@eslint-zod/utils` propagate live to plugin callers in both the CLI and the IDE ESLint extension.
+- `@typescript/native` is TypeScript 7.1. It provides `tsc`, and ESLint reads types from it.
+- `typescript` is TypeScript 6, through `@typescript/typescript6`, whose binary is `tsc6`.
+  typescript-eslint requires it as a peer, tsdown builds the declarations with it, and `lint-dts.ts` uses its API, which 7.1 does not have.
+
+**One `tsconfig.json` per package/plugin**, used by both `tsc -b` and ESLint. It has `composite: true`, `outDir`, and `references` to other workspace packages for correct incremental build ordering.
+The root one includes the root config files and references every package.
+
+`eslint.config.js` sets `projectService` with typescript-eslint's experimental `tsgo` backend, which does not support `parserOptions.project`.
+It finds the `tsconfig.json` nearest to each file, so a file no `tsconfig.json` includes is a parsing error.
+A dotfile needs an explicit entry, which is why each plugin includes `.eslint-doc-generatorrc.ts`.
 
 ### Linter independence
 

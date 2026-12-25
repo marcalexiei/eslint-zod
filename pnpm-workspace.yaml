@@ -9,8 +9,8 @@ catalogs:
 
   dev:
     # typescript-eslint ecosystem (keep versions aligned)
-    '@typescript-eslint/rule-tester': '8.76.0'
-    typescript-eslint: '8.76.0'
+    '@typescript-eslint/rule-tester': '8.77.0'
+    typescript-eslint: '8.77.0'
 
     # build & test toolchain
     tsdown: '0.23.7'

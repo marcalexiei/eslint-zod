@@ -1,8 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "exclude": ["dist/**"],
-  "compilerOptions": {
-    "allowJs": true,
-    "checkJs": true
-  }
-}

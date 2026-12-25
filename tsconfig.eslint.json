@@ -1,7 +1,0 @@
-{
-  "extends": "./tsconfig.base.json",
-  "include": ["*.ts", "*.js", "scripts/*.ts", "plugins/*/eslint-doc-generator.config.ts"],
-  "compilerOptions": {
-    "noEmit": true
-  }
-}
