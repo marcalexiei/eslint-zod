@@ -13,8 +13,9 @@ export function definePluginTsdownConfig(overrides?: UserConfig): UserConfig {
   return defineConfig({
     entry: ['src/index.ts'],
     format: ['esm'],
-    // build mode emits the referenced packages first, or their imported types become `any`
-    dts: { tsc: { build: true } },
+    // `typescript` is TypeScript 6 here, which typescript-eslint needs
+    // eslint-disable-next-line n/no-unsupported-features/node-builtins -- tsdown never runs on Node 20
+    dts: { generator: 'tsgo', tsgo: { moduleUrl: import.meta.resolve('@typescript/native') } },
     clean: true,
     outDir: 'dist',
     unbundle: true,

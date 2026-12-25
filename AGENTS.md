@@ -217,9 +217,12 @@ Each package has a `@eslint-zod/source` custom export condition pointing to its 
 
 **Two TypeScript versions are installed**, as typescript-eslint does in its own repo:
 
-- `@typescript/native` is TypeScript 7.1. It provides `tsc`, and ESLint reads types from it.
+- `@typescript/native` is TypeScript 7.1. It provides `tsc`, ESLint reads types from it, and tsdown builds the declarations with it (`tsgo.moduleUrl`).
 - `typescript` is TypeScript 6, through `@typescript/typescript6`, whose binary is `tsc6`.
-  typescript-eslint requires it as a peer, tsdown builds the declarations with it, and `lint-dts.ts` uses its API, which 7.1 does not have.
+  typescript-eslint requires it as a peer, and `lint-dts.ts` uses its API, which 7.1 does not have.
+
+A package that declares `@typescript/native` must declare `typescript` too:
+otherwise pnpm takes 7.1 as the `typescript` peer, and typescript-eslint throws when loaded.
 
 **One `tsconfig.json` per package/plugin**, used by both `tsc -b` and ESLint. It has `composite: true`, `outDir`, and `references` to other workspace packages for correct incremental build ordering.
 The root one includes the root config files and references every package.
@@ -244,7 +247,6 @@ Everything else is local to `@eslint-zod/utils`:
 - A plugin's `src/index.ts` registers its rules with `indexRulesByName([...])` and builds each config with `createPluginConfig`.
   Both return `eslint`-free types (`CompatiblePlugin`, `CompatibleConfig`), so each plugin keeps its own `satisfies ESLint.Plugin` and `satisfies Linter.Config` checks.
   Its declarations import those types from `@eslint-zod/utils`.
-  That is why `definePluginTsdownConfig` runs the declaration build in `tsc -b` mode: without the referenced build, they emit as `any`.
 - `json-schema.ts` vendors typescript-eslint's JSON Schema types for `meta.schema`.
   A looser type there is the one thing its `RuleTester` rejects in a rule module, so the specs stop type-checking if the copy drifts.
 - `findVariable` is a local scope walk, exported for fixers that must check an import is not shadowed where they write; a scope definition's kind is compared as a string literal (`definition.type === 'ImportBinding'`).
@@ -394,7 +396,8 @@ Every `docs/rules/<rule-name>.md` follows the same section order after the auto-
 `pnpm lint:publish` runs `attw --pack . --profile esm-only` in each of the four published packages, checking that the `exports` map resolves types correctly under node16 (ESM) and bundler. The packages are ESM-only (#289): CJS consumers load them through Node's `require(esm)`, which is why `engines` starts at 20.19 / 22.12. It inspects the `pnpm pack` tarball, so it needs `dist` — that is why the script is separate from `pnpm lint` and why CI runs it after the build step.
 
 It then runs `pnpm lint:dts` (`scripts/lint-dts.ts`), which fails if a published `.d.mts` imports from `@eslint-zod/zod-api` or contains an `any` type.
-A `zod-api` type reaching an exported declaration fails the build when it is written out, but becomes `any` when it is inferred.
+A `zod-api` type written out in an exported declaration builds without an error, so this is the only check that catches it.
+An inferred one is expanded to its literal names, which no check reports.
 
 `tsc -b` emits its declarations into `dist/ts`, which every `files` field excludes (`!dist/ts`),
 so a typecheck before packing does not change the tarball.

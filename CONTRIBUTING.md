@@ -52,7 +52,7 @@ Imports of `@eslint-zod/utils` resolve to its source through the `@eslint-zod/so
 
 When adding a new package or plugin, create the file following the existing pattern and reference it from the root `tsconfig.json`.
 
-Two TypeScript versions are installed: `tsc` is 7.1 (`@typescript/native`), `tsc6` is 6 (`typescript`), which typescript-eslint and tsdown need.
+Two TypeScript versions are installed: `tsc` is 7.1 (`@typescript/native`), `tsc6` is 6 (`typescript`), which typescript-eslint needs.
 
 ---
 
