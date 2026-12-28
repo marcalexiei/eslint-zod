@@ -442,7 +442,10 @@ export function buildPreferTupleOverArrayLengthCreate(
             }
 
             // A tuple lets trailing items be left out when their schema takes `undefined`.
-            if (mayAcceptUndefined(element, { tracker, sourceCode: context.sourceCode })) {
+            if (
+              count > 0 &&
+              mayAcceptUndefined(element, { tracker, sourceCode: context.sourceCode })
+            ) {
               return null;
             }
 

@@ -98,7 +98,8 @@ Autofix is also **not applied** when:
 - The length check carries a custom error (e.g. `z.array(x).check(z.length(2, 'two'))`), which a tuple has no place for
 - The count is above 10 (e.g. `.check(z.length(11))`), since the fix repeats the element schema once per item
 - The element registers a metadata `id` (e.g. `.check(z.meta({ id: 'Item' }))`) or calls a helper (e.g. `makeItem()`), which each copy would repeat
-- The element takes `undefined` (e.g. `z.optional(z.string())`, `z.unknown()`), since a tuple lets such items be left out and would then accept a shorter array
+- The element takes `undefined` (e.g. `z.optional(z.string())`, `z.unknown()`), since a tuple lets such items be left out and would then accept a shorter array.
+  A schema imported from another file cannot be checked, so it is still fixed
 - A check that rewrites the array comes before the length check (e.g. `.check(z.overwrite(fn)).check(z.length(2))`), since the tuple would check the length first
 
 In these cases the rule still reports but leaves the code unchanged.
