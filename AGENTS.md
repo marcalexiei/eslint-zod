@@ -352,15 +352,7 @@ This repo uses [Changesets](https://github.com/changesets/changesets) for versio
 
 ## Releasing
 
-Releases use npm staged publishing (`stagedPublishing` in `.changeset/config.json`).
-A new version cannot be installed until a maintainer approves it on npm.
-
-- `release.yml` runs on every push to `main`. It opens the `chore: release` PR. After that PR merges, it builds the packages and stages them on npm.
-- `release-tags.yml` runs by hand, after the approval. It uses `changeset-tag-approved-releases` from `marcalexiei/github-actions`.
-  It creates a tag and a GitHub release on the commit each package was built from, then comments on the released PRs and issues.
-  It creates nothing while a version is still waiting for approval.
-
-On npm, the trusted publisher of each package allows only `npm stage publish`, from `release.yml` in the `release-npm` environment.
+Releases use Changesets and npm staged publishing: <https://marcalexiei.github.io/contribute/release-npm-staged-publishing.html>
 
 ## Adding a new rule
 
