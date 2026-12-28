@@ -1,5 +1,21 @@
 # eslint-plugin-zod
 
+## 5.6.3
+
+### 🐛 Fixes
+
+- Skip the `prefer-tuple-over-array-length` autofix for more elements that accept `undefined` ([#679](https://github.com/marcalexiei/eslint-zod/pull/679) by [@marcalexiei](https://github.com/marcalexiei))
+
+  These include conditionals, object members, codecs and literals.
+
+- Recognize the `z.iban()` string format ([#676](https://github.com/marcalexiei/eslint-zod/pull/676) by [@marcalexiei](https://github.com/marcalexiei))
+
+- Skip the `prefer-tuple-over-array-length` autofix when the element accepts `undefined` ([#678](https://github.com/marcalexiei/eslint-zod/pull/678) by [@leoschifrin](https://github.com/leoschifrin))
+
+### 📦 Dependencies
+
+- [`@eslint-zod/utils@9.0.3`](https://github.com/marcalexiei/eslint-zod/releases/tag/%40eslint-zod%2Futils%409.0.3)
+
 ## 5.6.2
 
 ### 🐛 Fixes
