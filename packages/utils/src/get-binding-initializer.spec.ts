@@ -4,6 +4,7 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { describe, expect, it } from 'vitest';
 
 import {
+  followArgumentValue,
   followIdentifierValue,
   getArgumentValue,
   getBindingInitializer,
@@ -99,6 +100,16 @@ describe('getArgumentValue', () => {
     const call = find<TSESTree.CallExpression>('CallExpression');
     expect(getArgumentValue(sourceCode as unknown as SourceCode, call.arguments[0])).toBeNull();
     expect(getArgumentValue(sourceCode as unknown as SourceCode, undefined)).toBeNull();
+  });
+});
+
+describe('followArgumentValue', () => {
+  it('follows an argument through a chain of variables', () => {
+    const { find, sourceCode } = parseCode('const a = { b: 1 }; const c = a; f(c as object);');
+    const call = find<TSESTree.CallExpression>('CallExpression');
+    expect(followArgumentValue(sourceCode as unknown as SourceCode, call.arguments[0])).toBe(
+      find('ObjectExpression'),
+    );
   });
 });
 

@@ -101,6 +101,18 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       `,
     },
     {
+      name: 'length(0) autofixes an optional element, having no item to leave out',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.optional(z.string())).check(z.length(0))
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.tuple([])
+      `,
+    },
+    {
       name: 'preserves trailing chain methods',
       code: dedent`
         import * as z from 'zod/mini';
@@ -570,6 +582,16 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       code: dedent`
         import * as z from 'zod/mini';
         z.array(z.optional(z.string())).check(z.minLength(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'optional element read from an object schema — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const User = z.object({ nickname: z.optional(z.string()) });
+        z.array(User.shape.nickname).check(z.length(2));
       `,
       errors: [{ messageId: 'preferTuple' }],
       output: null,
