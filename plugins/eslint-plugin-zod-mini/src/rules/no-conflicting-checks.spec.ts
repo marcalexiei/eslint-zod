@@ -8,6 +8,13 @@ const ruleTester = new RuleTester();
 ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
   valid: [
     {
+      name: 'IBAN with length bounds matching its own range (15-34 characters)',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.iban().check(z.minLength(15), z.maxLength(34));
+      `,
+    },
+    {
       name: 'checks on either side of apply() are not compared',
       code: dedent`
         import * as z from 'zod/mini';
@@ -394,6 +401,30 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
       code: dedent`
         import * as z from 'zod/mini';
         z.creditCard().check(z.minLength(40));
+      `,
+      errors: [{ messageId: 'impossibleCase' }],
+    },
+    {
+      name: 'IBAN conflicting with a length bound (min 15 characters)',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.iban().check(z.maxLength(14));
+      `,
+      errors: [{ messageId: 'impossibleCase' }],
+    },
+    {
+      name: 'IBAN conflicting with a lower length bound (max 34 characters)',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.iban().check(z.minLength(35));
+      `,
+      errors: [{ messageId: 'impossibleCase' }],
+    },
+    {
+      name: 'empty length range on an IBAN',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.iban().check(z.minLength(30), z.maxLength(20));
       `,
       errors: [{ messageId: 'impossibleCase' }],
     },

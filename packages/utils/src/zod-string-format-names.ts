@@ -28,6 +28,7 @@ export const ZOD_STRING_FORMAT_NAMES: ReadonlyArray<string> = Object.freeze<
   'hex',
   'hostname',
   'httpUrl',
+  'iban',
   'ipv4',
   'ipv6',
   'jwt',
