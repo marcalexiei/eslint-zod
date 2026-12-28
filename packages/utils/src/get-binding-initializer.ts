@@ -100,4 +100,12 @@ export function getArgumentValue(
   return value.type === AST_NODE_TYPES.Identifier ? getIdentifierValue(sourceCode, value) : value;
 }
 
+/** {@link getArgumentValue} followed through every variable it names, per {@link followIdentifierValue}. */
+export function followArgumentValue(
+  sourceCode: Readonly<SourceCode>,
+  argument: TSESTree.CallExpressionArgument | undefined,
+): TSESTree.Expression | null {
+  return followIdentifierValue(sourceCode, getArgumentValue(sourceCode, argument));
+}
+
 export { isNeverReassigned };

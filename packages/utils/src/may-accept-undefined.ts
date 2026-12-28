@@ -3,10 +3,9 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import {
-  followIdentifierValue,
+  followArgumentValue,
   getIdentifierValue,
   isTypeAssertion,
-  skipTypeAssertions,
 } from './get-binding-initializer.js';
 import { getStaticPropertyName } from './get-static-property-name.js';
 import type { SourceCode } from './rule-types.js';
@@ -116,33 +115,29 @@ function getObjectLiteral(
   node: TSESTree.Expression,
   { tracker, sourceCode }: Context,
 ): TSESTree.ObjectExpression | null {
-  const follow = (it: TSESTree.Expression): TSESTree.Expression | null =>
-    followIdentifierValue(sourceCode, skipTypeAssertions(it));
-
-  let value = follow(node);
+  let value = followArgumentValue(sourceCode, node);
   if (value?.type === AST_NODE_TYPES.MemberExpression && getStaticPropertyName(value) === 'shape') {
-    const schema = follow(value.object);
+    const schema = followArgumentValue(sourceCode, value.object);
     if (schema?.type !== AST_NODE_TYPES.CallExpression) {
       return null;
     }
     const factory = tracker.resolveZodExport(schema.callee)?.name;
-    const shape = schema.arguments.at(0);
-    value =
-      shape &&
-      shape.type !== AST_NODE_TYPES.SpreadElement &&
-      ZOD_OBJECT_METHODS.some((it) => it === factory)
-        ? follow(shape)
-        : null;
+    value = ZOD_OBJECT_METHODS.some((it) => it === factory)
+      ? followArgumentValue(sourceCode, schema.arguments.at(0))
+      : null;
   }
   return value?.type === AST_NODE_TYPES.ObjectExpression ? value : null;
 }
 
 function getMemberValue(member: TSESTree.MemberExpression, context: Context): TSESTree.Node | null {
   const name = getStaticPropertyName(member);
+  if (name === null) {
+    return null;
+  }
   const property = getObjectLiteral(member.object, context)
     ?.properties.filter((it) => it.type === AST_NODE_TYPES.Property)
     .findLast((it) => getStaticPropertyName(it) === name);
-  return name !== null && property ? property.value : null;
+  return property?.value ?? null;
 }
 
 function judge(node: TSESTree.Node, context: Context): Verdict {
@@ -155,9 +150,11 @@ function judge(node: TSESTree.Node, context: Context): Verdict {
       return [getMemberValue(node, context)];
     case AST_NODE_TYPES.ArrayExpression:
       return node.elements;
+    case AST_NODE_TYPES.ReturnStatement:
     case AST_NODE_TYPES.SpreadElement:
       return [node.argument];
     case AST_NODE_TYPES.ConditionalExpression:
+    case AST_NODE_TYPES.IfStatement:
       return [node.consequent, node.alternate];
     case AST_NODE_TYPES.LogicalExpression:
       return [node.left, node.right];
@@ -166,10 +163,6 @@ function judge(node: TSESTree.Node, context: Context): Verdict {
       return [node.body];
     case AST_NODE_TYPES.BlockStatement:
       return node.body;
-    case AST_NODE_TYPES.IfStatement:
-      return [node.consequent, node.alternate];
-    case AST_NODE_TYPES.ReturnStatement:
-      return [node.argument];
     default:
       return isTypeAssertion(node) ? [node.expression] : REJECTS;
   }
@@ -181,14 +174,16 @@ function judge(node: TSESTree.Node, context: Context): Verdict {
  */
 export function mayAcceptUndefined(schema: TSESTree.Node, context: Context): boolean {
   // Iterating a set also visits what is added on the way, each node once, so recursive schemas end.
-  const reached = new Set<TSESTree.Node | null>([schema]);
+  const reached = new Set([schema]);
   for (const node of reached) {
-    const verdict = node ? judge(node, context) : REJECTS;
+    const verdict = judge(node, context);
     if (verdict === true) {
       return true;
     }
     for (const it of verdict) {
-      reached.add(it);
+      if (it) {
+        reached.add(it);
+      }
     }
   }
   return false;

@@ -6,7 +6,7 @@ import { buildZodConstraintsRemoveFix } from '../build-zod-constraints-remove-fi
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
 import { findVariable } from '../find-variable.js';
-import { followIdentifierValue, getArgumentValue } from '../get-binding-initializer.js';
+import { followArgumentValue } from '../get-binding-initializer.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
 import { hasOpaqueZodCheck } from '../has-opaque-zod-check.js';
 import { mayAcceptUndefined } from '../may-accept-undefined.js';
@@ -135,14 +135,6 @@ function getZodCallName(call: TSESTree.CallExpression, { tracker }: RepeatState)
     : null;
 }
 
-/** The value an argument holds, followed through variables; `null` when unknown. */
-function getSharedValue(
-  argument: TSESTree.CallExpressionArgument,
-  sourceCode: Readonly<SourceCode>,
-): TSESTree.Expression | null {
-  return followIdentifierValue(sourceCode, getArgumentValue(sourceCode, argument));
-}
-
 /** Whether a node every copy shares passes `walk`, settled once per fix. */
 function isSharedNodeRepeatable(
   node: TSESTree.Node,
@@ -200,7 +192,7 @@ function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
       // `z.lazy()` calls its getter once per copy.
       if (name === ('lazy' satisfies ZodExportName)) {
         return node.arguments.every((argument) => {
-          const getter = getSharedValue(argument, state.sourceCode);
+          const getter = followArgumentValue(state.sourceCode, argument);
           return (
             getter !== null &&
             isFunction(getter) &&
@@ -215,7 +207,7 @@ function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
           checks ||
           (index === copiedIndex && state.tracker.resolveZodExport(node.callee) !== null)
         ) {
-          const value = getSharedValue(argument, state.sourceCode);
+          const value = followArgumentValue(state.sourceCode, argument);
           return (
             value !== null &&
             (isFunction(value) ||
