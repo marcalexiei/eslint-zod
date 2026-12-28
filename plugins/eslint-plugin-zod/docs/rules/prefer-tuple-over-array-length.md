@@ -99,6 +99,7 @@ Autofix is also **not applied** when:
 - The length check carries a custom error (e.g. `z.array(x).length(2, 'two')`), which a tuple has no place for
 - The count is above 10 (e.g. `z.array(x).length(11)`), since the fix repeats the element schema once per item
 - The element registers a metadata `id` (e.g. `.meta({ id: 'Item' })`) or calls a helper (e.g. `makeItem()`), which each copy would repeat
+- The element takes `undefined` (e.g. `z.string().optional()`, `z.unknown()`), since a tuple lets such items be left out and would then accept a shorter array
 - A check that rewrites the array comes before the length check (e.g. `.overwrite(fn).min(2)`), since the tuple would check the length first
 
 In these cases the rule still reports but leaves the code unchanged.

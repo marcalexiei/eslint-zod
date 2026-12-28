@@ -579,17 +579,45 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       `,
     },
     {
+      name: 'optional element — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.string().optional()).min(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'element taking anything — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        z.array(z.unknown()).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'optional element held in a variable — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        const Tag = z.string().optional();
+        z.array(Tag).length(2);
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
       name: 'variable holding a schema with an id still autofixes',
       code: dedent`
         import * as z from 'zod';
         const Tag = z.string().meta({ id: 'Tag' });
-        z.array(Tag.optional()).length(2);
+        z.array(Tag.nullable()).length(2);
       `,
       errors: [{ messageId: 'preferTuple' }],
       output: dedent`
         import * as z from 'zod';
         const Tag = z.string().meta({ id: 'Tag' });
-        z.tuple([Tag.optional(), Tag.optional()]);
+        z.tuple([Tag.nullable(), Tag.nullable()]);
       `,
     },
     {
@@ -597,13 +625,13 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       code: dedent`
         import * as z from 'zod';
         import { Tag } from './schemas';
-        z.array(Tag.optional()).length(2);
+        z.array(Tag.nullable()).length(2);
       `,
       errors: [{ messageId: 'preferTuple' }],
       output: dedent`
         import * as z from 'zod';
         import { Tag } from './schemas';
-        z.tuple([Tag.optional(), Tag.optional()]);
+        z.tuple([Tag.nullable(), Tag.nullable()]);
       `,
     },
     {
