@@ -35,6 +35,8 @@ const FORMAT_LENGTH_RANGES: ReadonlyMap<string, [number, number]> = new Map<
   // 12-19 digits, single spaces or dashes tolerated between them: /^\d(?:[ -]?\d){11,18}$/ —
   // 12 bare, 19 digits + 18 separators
   ['creditCard', [12, 37]],
+  // country, check digits and an 11-30 character BBAN: /^[A-Z]{2}(?!00|01|99)\d{2}[A-Z0-9]{11,30}$/
+  ['iban', [15, 34]],
   ['jwt', [8, Number.POSITIVE_INFINITY]],
   ['iso.date', [10, 10]],
 ]);
