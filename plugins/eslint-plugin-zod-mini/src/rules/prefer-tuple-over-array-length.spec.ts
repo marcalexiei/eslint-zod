@@ -566,17 +566,35 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       `,
     },
     {
+      name: 'optional element — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.optional(z.string())).check(z.minLength(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
+      name: 'element taking anything — reported without a fix',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.array(z.unknown()).check(z.length(2));
+      `,
+      errors: [{ messageId: 'preferTuple' }],
+      output: null,
+    },
+    {
       name: 'variable holding a schema with an id still autofixes',
       code: dedent`
         import * as z from 'zod/mini';
         const Tag = z.string().check(z.meta({ id: 'Tag' }));
-        z.array(z.optional(Tag)).check(z.length(2));
+        z.array(z.nullable(Tag)).check(z.length(2));
       `,
       errors: [{ messageId: 'preferTuple' }],
       output: dedent`
         import * as z from 'zod/mini';
         const Tag = z.string().check(z.meta({ id: 'Tag' }));
-        z.tuple([z.optional(Tag), z.optional(Tag)]);
+        z.tuple([z.nullable(Tag), z.nullable(Tag)]);
       `,
     },
     {
@@ -618,13 +636,13 @@ ruleTester.run(preferTupleOverArrayLength.name, preferTupleOverArrayLength, {
       code: dedent`
         import * as z from 'zod/mini';
         import { Tag } from './schemas';
-        z.array(z.optional(Tag)).check(z.length(2));
+        z.array(z.nullable(Tag)).check(z.length(2));
       `,
       errors: [{ messageId: 'preferTuple' }],
       output: dedent`
         import * as z from 'zod/mini';
         import { Tag } from './schemas';
-        z.tuple([z.optional(Tag), z.optional(Tag)]);
+        z.tuple([z.nullable(Tag), z.nullable(Tag)]);
       `,
     },
     {

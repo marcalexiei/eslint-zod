@@ -9,6 +9,7 @@ import { findVariable } from '../find-variable.js';
 import { followIdentifierValue, getArgumentValue } from '../get-binding-initializer.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
 import { hasOpaqueZodCheck } from '../has-opaque-zod-check.js';
+import { mayAcceptUndefined } from '../may-accept-undefined.js';
 import { readIntegerLiteralValue } from '../read-integer-literal-value.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
 import type { RuleContext, RuleListener, SourceCode } from '../rule-types.js';
@@ -437,6 +438,11 @@ export function buildPreferTupleOverArrayLengthCreate(
 
             const [element] = head.node.arguments;
             if (element.type === AST_NODE_TYPES.SpreadElement) {
+              return null;
+            }
+
+            // A tuple lets trailing items be left out when their schema takes `undefined`.
+            if (mayAcceptUndefined(element, { tracker, sourceCode: context.sourceCode })) {
               return null;
             }
 
