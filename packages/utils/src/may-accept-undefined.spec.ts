@@ -70,6 +70,15 @@ describe('mayAcceptUndefined', () => {
     expect(check(code)).toBe(false);
   });
 
+  it('visits each of many mutually recursive schemas once', () => {
+    const names = Array.from({ length: 11 }, (_, index) => `Node${index}`);
+    const declarations = names.map((name) => {
+      const others = names.filter((other) => other !== name).join(', ');
+      return `const ${name} = z.lazy(() => z.union([z.string(), ${others}]));`;
+    });
+    expect(check([...declarations, 'Node0'].join('\n'))).toBe(false);
+  });
+
   it.each(['z.optional(z.string())', 'z._default(z.string(), "x")', 'z.any().check(z.refine(f))'])(
     'is true for %s in zod/mini',
     (code) => {

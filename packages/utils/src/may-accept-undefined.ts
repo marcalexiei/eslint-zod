@@ -114,7 +114,7 @@ export function mayAcceptUndefined(
       sourceCode,
       skipTypeAssertions(node) as TSESTree.Expression,
     );
-    // A schema reached again while it is visited is recursive.
+    // A schema reached again is recursive, or already known not to take `undefined`.
     if (value === null || seen.has(value)) {
       return false;
     }
@@ -131,7 +131,6 @@ export function mayAcceptUndefined(
     } else if (value.type === AST_NODE_TYPES.CallExpression) {
       result = isAcceptingCall(value, tracker, visit);
     }
-    seen.delete(value);
     return result;
   }
 
