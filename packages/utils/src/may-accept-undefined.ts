@@ -22,7 +22,6 @@ const ACCEPTING_EXPORTS: ReadonlySet<string> = new Set<ZodExportName>([
   'optional',
   'prefault',
   'preprocess',
-  'success',
   'transform',
   'undefined',
   'unknown',
@@ -42,6 +41,7 @@ const FORWARDING_EXPORTS: ReadonlySet<string> = new Set<ZodExportName>([
   'nullable',
   'pipe',
   'readonly',
+  'success',
   'union',
   'xor',
 ]);
