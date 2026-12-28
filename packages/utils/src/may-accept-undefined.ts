@@ -12,7 +12,7 @@ import type { SourceCode } from './rule-types.js';
 import type { ZodSchemaImportTracker } from './track-zod-schema-imports.js';
 import { ZOD_OBJECT_METHODS } from './zod-object-methods.js';
 
-/** Exports whose schema takes `undefined` whatever their arguments are. */
+/** Exports whose schema may take `undefined` whatever their arguments are. */
 const ACCEPTING_EXPORTS: ReadonlySet<string> = new Set<ZodExportName>([
   '_default',
   'any',
@@ -30,8 +30,8 @@ const ACCEPTING_EXPORTS: ReadonlySet<string> = new Set<ZodExportName>([
 ]);
 
 /**
- * Exports whose schema takes `undefined` when one of their arguments does.
- * The output of a codec or pipe counts too: a tuple also lets items with an optional output be left out.
+ * Exports whose schema may take `undefined` when one of their arguments does.
+ * `nonoptional` is one: a default or a catch inside it still replaces `undefined`.
  */
 const FORWARDING_EXPORTS: ReadonlySet<string> = new Set<ZodExportName>([
   'codec',
@@ -169,8 +169,8 @@ function judge(node: TSESTree.Node, context: Context): Verdict {
 }
 
 /**
- * Whether a schema may take `undefined`, as far as the file shows:
- * a schema imported from another file, or built by a helper, counts as one that does not.
+ * Whether a schema may take `undefined` or have an optional output, since a tuple lets either be left out.
+ * A schema imported from another file, or built by a helper, counts as one that does not.
  */
 export function mayAcceptUndefined(schema: TSESTree.Node, context: Context): boolean {
   // Iterating a set also visits what is added on the way, each node once, so recursive schemas end.
