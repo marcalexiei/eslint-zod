@@ -1,5 +1,15 @@
 # eslint-plugin-zod-core
 
+## 2.3.4
+
+### 🐛 Fixes
+
+- Type the `rules` of the configs so that an Oxlint config accepts them without a spread ([#681](https://github.com/marcalexiei/eslint-zod/pull/681) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 📦 Dependencies
+
+- [`@eslint-zod/utils@9.0.4`](https://github.com/marcalexiei/eslint-zod/releases/tag/%40eslint-zod%2Futils%409.0.4)
+
 ## 2.3.3
 
 ### 📦 Dependencies
