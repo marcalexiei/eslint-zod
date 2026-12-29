@@ -1,6 +1,6 @@
 {
   "name": "@eslint-zod/utils",
-  "version": "9.0.3",
+  "version": "9.0.4",
   "description": "Shared utilities for eslint-zod plugins",
   "keywords": [
     "eslint",

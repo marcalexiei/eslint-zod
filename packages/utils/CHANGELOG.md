@@ -1,5 +1,11 @@
 # @eslint-zod/utils
 
+## 9.0.4
+
+### 🐛 Fixes
+
+- Type the `rules` of the configs so that an Oxlint config accepts them without a spread ([#681](https://github.com/marcalexiei/eslint-zod/pull/681) by [@marcalexiei](https://github.com/marcalexiei))
+
 ## 9.0.3
 
 ### 🐛 Fixes
