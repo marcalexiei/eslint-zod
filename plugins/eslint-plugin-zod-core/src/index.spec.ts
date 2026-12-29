@@ -71,6 +71,11 @@ describe('recommended config', () => {
   it('has correct type shape', () => {
     expectTypeOf(plugin.configs).toHaveProperty('recommended').toBeObject();
 
+    // Oxlint's `rules` rejects `object` and `undefined`
+    expectTypeOf(plugin.configs.recommended.rules).toEqualTypeOf<
+      Record<string, 'error' | 'warn'>
+    >();
+
     // keys different from recommended should not be types
     expectTypeOf(plugin.configs).not.toMatchObjectType<{
       otherObject: object;
@@ -121,6 +126,6 @@ describe('config usage', () => {
   });
 
   it('registers the plugin object that is exported', () => {
-    expect(plugin.configs.recommended.plugins?.['zod-core']).toBe(plugin);
+    expect(plugin.configs.recommended.plugins['zod-core']).toBe(plugin);
   });
 });

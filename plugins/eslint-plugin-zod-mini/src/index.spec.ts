@@ -115,6 +115,11 @@ describe('config composition', () => {
     expectTypeOf(plugin.configs).toHaveProperty('stylistic').toBeObject();
     expectTypeOf(plugin.configs).toHaveProperty('all').toBeObject();
 
+    // Oxlint's `rules` rejects `object` and `undefined`
+    expectTypeOf(plugin.configs.recommended.rules).toEqualTypeOf<
+      Record<string, 'error' | 'warn'>
+    >();
+
     // keys different from the declared configs should not be types
     expectTypeOf(plugin.configs).not.toMatchObjectType<{
       otherObject: object;
@@ -155,7 +160,7 @@ describe('config usage', () => {
 
   it('registers the plugin object that is exported', () => {
     for (const configName of CONFIG_NAMES) {
-      expect(plugin.configs[configName].plugins?.['zod-mini']).toBe(plugin);
+      expect(plugin.configs[configName].plugins['zod-mini']).toBe(plugin);
     }
   });
 });
