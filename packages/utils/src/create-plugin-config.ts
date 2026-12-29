@@ -8,9 +8,10 @@ export interface CompatiblePlugin {
 
 /** The slice of a flat config its declarations expose. */
 export interface CompatibleConfig {
-  name?: string;
-  rules?: object;
-  plugins?: Record<string, CompatiblePlugin>;
+  name: string;
+  /** Not `object`, which Oxlint's `rules` rejects. */
+  rules: Record<string, 'error' | 'warn'>;
+  plugins: Record<string, CompatiblePlugin>;
 }
 
 /** A config as {@link createPluginConfig} builds it, precise enough to check against `Linter.Config`. */

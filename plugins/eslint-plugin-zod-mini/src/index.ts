@@ -81,7 +81,7 @@ const plugin = {
   configs: {} as Record<'recommended' | 'strict' | 'stylistic' | 'all', CompatibleConfig>,
 } satisfies ESLint.Plugin;
 
-function createConfig(name: string, rules: Linter.RulesRecord): CompatibleConfig {
+function createConfig(name: string, rules: CompatibleConfig['rules']): CompatibleConfig {
   return createPluginConfig(plugin, { namespace: 'zod-mini', name, rules }) satisfies Linter.Config;
 }
 
