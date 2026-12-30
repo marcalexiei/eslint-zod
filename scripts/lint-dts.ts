@@ -12,7 +12,7 @@ const DIST_DIRS = [
   'plugins/eslint-plugin-zod-core/dist',
 ];
 
-/** An import naming `zod-api`, or the `any` a leaked type becomes when the build cannot resolve it. */
+/** An import naming `zod-api`, or an `any`, which no published declaration should contain. */
 function hasLeak(text: string): boolean {
   const scanner = createScanner(true, LanguageVariant.Standard, text);
   for (let token = scanner.scan(); token !== SyntaxKind.EndOfFile; token = scanner.scan()) {
@@ -34,6 +34,8 @@ const leakingFiles = DIST_DIRS.flatMap((dir) =>
 );
 
 if (leakingFiles.length > 0) {
-  process.stderr.write(`Published declarations leak a zod-api type:\n${leakingFiles.join('\n')}\n`);
+  process.stderr.write(
+    `Published declarations import from zod-api or contain 'any':\n${leakingFiles.join('\n')}\n`,
+  );
   process.exitCode = 1;
 }

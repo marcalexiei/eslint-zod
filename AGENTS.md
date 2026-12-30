@@ -225,11 +225,11 @@ A package that declares `@typescript/native` must declare `typescript` too:
 otherwise pnpm takes 7.1 as the `typescript` peer, and typescript-eslint throws when loaded.
 
 **One `tsconfig.json` per package/plugin**, used by both `tsc -b` and ESLint. It has `composite: true`, `outDir`, and `references` to other workspace packages for correct incremental build ordering.
-The root one includes the root config files and references every package.
+The root one includes the root `.ts` files and `scripts/`, and references every package.
 
 `eslint.config.js` sets `projectService` with typescript-eslint's experimental `tsgo` backend, which does not support `parserOptions.project`.
-It finds the `tsconfig.json` nearest to each file, so a file no `tsconfig.json` includes is a parsing error.
-A dotfile needs an explicit entry, which is why each plugin includes `.eslint-doc-generatorrc.ts`.
+It finds the `tsconfig.json` nearest to each file, so a `.ts` file no `tsconfig.json` includes is a parsing error.
+The default `include` skips dotfiles, so give a config file a name without a leading dot.
 
 ### Linter independence
 
