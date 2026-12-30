@@ -5,6 +5,7 @@ import { collectZodSchemaConstraints } from './collect-zod-schema-constraints.js
 import type { ZodSchemaConstraint } from './collect-zod-schema-constraints.js';
 import {
   detectZodSchemaRootNode,
+  isOutermostCallExpression,
   isZodSchemaOfType,
   parseZodCallExpression,
 } from './detect-zod-schema-root-node.js';
@@ -16,6 +17,7 @@ import {
   isTypeAssertion,
   skipTypeAssertions,
 } from './get-binding-initializer.js';
+import { getImportedSchemaCalls } from './get-imported-schema-calls.js';
 import { getStaticPropertyName } from './get-static-property-name.js';
 import { getZodChainedMethodNames } from './get-zod-chained-method-names.js';
 import { getImportedName } from './import-syntax-helpers.js';
@@ -106,6 +108,14 @@ interface ZodSchemaVisitorOptions<TSchemaType extends string> {
     node: TSESTree.CallExpression,
     meta: ZodSchemaMeta & { schemaType: TSchemaType },
   ) => void;
+
+  /**
+   * Called with the outermost call of a chain on an imported schema (`imported.optional().parse(x)`),
+   * in a file that imports zod too; see {@link ZodSchemaImportTracker.getImportedSchemaCalls}.
+   * There is no `meta`, since what the import holds is unknown.
+   * Needs a tracker built with a `sourceCode`.
+   */
+  onImportedSchema?: (node: TSESTree.CallExpression) => void;
 }
 
 /** Options for {@link ZodImportScope.createTracker}. */
@@ -319,6 +329,15 @@ export interface ZodSchemaImportTracker {
    * Needs a tracker built with a `sourceCode`.
    */
   resolveZodSchema: (node: TSESTree.Node) => ZodSchemaMeta | null;
+
+  /**
+   * The calls building `node` from a non-zod import, when each one is a schema method:
+   * `imported.optional()`, `schemas.user.shape.id.nullable()`, or the same through a local variable.
+   * It is a bet on the method names, not a proof as {@link resolveZodSchema} is.
+   * `null` otherwise, as for a call to the import itself (`makeSchema()`).
+   * Needs a tracker built with a `sourceCode`.
+   */
+  getImportedSchemaCalls: (node: TSESTree.CallExpression) => Array<TSESTree.CallExpression> | null;
 }
 
 /**
@@ -504,6 +523,39 @@ export function trackZodSchemaImports(
     return result;
   }
 
+  function resolveImportedSchemaCalls(
+    node: TSESTree.CallExpression,
+  ): Array<TSESTree.CallExpression> | null {
+    if (!sourceCode) {
+      throw new Error('getImportedSchemaCalls needs a tracker created with a `sourceCode`.');
+    }
+    const found = getImportedSchemaCalls(sourceCode, node);
+    return found && !resolveZodImport(found.root) ? found.calls : null;
+  }
+
+  function getZodSchemaChainEnd(
+    chain: ReadonlyArray<Pick<ZodChainItem, 'name' | 'member'>>,
+    { typeChange = false }: { typeChange?: boolean } = {},
+  ): number {
+    const end = chain.findIndex(
+      (item) =>
+        (ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(item.name) ||
+          (typeChange && ZOD_TYPE_CHANGING_METHODS.includes(item.name))) &&
+        !isZodFactoryChainItem(item, isZodImportName),
+    );
+    return end === -1 ? chain.length : end;
+  }
+
+  /** Whether `node` ends a chain on an imported schema, `.parse()` and its kin allowed after it. */
+  function isImportedSchemaChain(node: TSESTree.CallExpression): boolean {
+    if (bindings.length === 0 || !isOutermostCallExpression(node)) {
+      return false;
+    }
+    const chain = collectZodChainMethods(node);
+    const last = chain.slice(0, getZodSchemaChainEnd(chain)).at(-1);
+    return last !== undefined && resolveImportedSchemaCalls(last.node) !== null;
+  }
+
   const collectZodChainConstraints = (
     methods: ReadonlyArray<ZodChainItem>,
   ): Array<ZodSchemaConstraint> =>
@@ -558,6 +610,7 @@ export function trackZodSchemaImports(
       schemaType,
       localSchemas = false,
       onSchema,
+      onImportedSchema,
     }: ZodSchemaVisitorOptions<TSchemaType>): RuleListener {
       const allowed: ReadonlyArray<string> | undefined =
         typeof schemaType === 'string' ? [schemaType] : schemaType;
@@ -573,6 +626,9 @@ export function trackZodSchemaImports(
         CallExpression(node): void {
           const meta = detectZodSchemaRootNode(node, imports, resolveRoot);
           if (!meta) {
+            if (onImportedSchema && isImportedSchemaChain(node)) {
+              onImportedSchema(node);
+            }
             return;
           }
           if (allowed && !allowed.includes(meta.schemaType)) {
@@ -598,15 +654,7 @@ export function trackZodSchemaImports(
 
     isZodFactoryChainItem: (item) => isZodFactoryChainItem(item, isZodImportName),
 
-    getZodSchemaChainEnd(chain, { typeChange = false } = {}): number {
-      const end = chain.findIndex(
-        (item) =>
-          (ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(item.name) ||
-            (typeChange && ZOD_TYPE_CHANGING_METHODS.includes(item.name))) &&
-          !isZodFactoryChainItem(item, isZodImportName),
-      );
-      return end === -1 ? chain.length : end;
-    },
+    getZodSchemaChainEnd,
 
     getZodChainFactory: (node): ZodChainItem | null => {
       const head = collectZodChainMethods(node).at(0);
@@ -643,5 +691,7 @@ export function trackZodSchemaImports(
     resolveZodExport,
 
     resolveZodSchema,
+
+    getImportedSchemaCalls: resolveImportedSchemaCalls,
   };
 }

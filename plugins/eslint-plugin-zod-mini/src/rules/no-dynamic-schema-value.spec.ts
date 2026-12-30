@@ -218,6 +218,21 @@ ruleTester.run(noDynamicSchemaValue.name, noDynamicSchemaValue, {
         base.brand<'Base'>().safeParse(input);
       `,
     },
+    {
+      name: 'schema methods called on an imported schema',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import * as schemas from './schemas.js';
+        import { base, isValid } from './schemas.js';
+        const extended = base.check(z.refine(isValid)).brand<'Base'>();
+        const user = z.object({
+          base: base.brand<'Base'>(),
+          extended,
+          chained: extended.clone(),
+          member: schemas.base.shape.id.brand<'Base'>(),
+        });
+      `,
+    },
   ],
 
   invalid: [
@@ -393,14 +408,41 @@ ruleTester.run(noDynamicSchemaValue.name, noDynamicSchemaValue, {
       errors: [{ messageId: 'dynamicValue' }],
     },
     {
-      // An import is not provably a schema, so a method called on one is not resolved.
-      name: 'schema method called on an imported schema',
+      name: 'dynamic value passed to a schema method on an imported schema',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import { base, getMessage, isValid, makeSchema } from './schemas.js';
+        const user = z.object({ base: base.check(z.refine(isValid, getMessage())) });
+      `,
+      errors: [{ messageId: 'dynamicValue', line: 3 }],
+    },
+    {
+      name: 'call to an import that may not be a schema',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import * as helpers from './helpers.js';
+        import { base, getMessage, isValid, makeSchema } from './schemas.js';
+        const made = z.object({ base: makeSchema().brand<'Base'>() });
+        const custom = z.object({ base: base.custom() });
+        const parsed = z.string().check(z.refine(isValid, base.parse(1)));
+        const helper = z.object({ base: helpers.brand<'Base'>() });
+      `,
+      errors: [
+        { messageId: 'dynamicValue', line: 4 },
+        { messageId: 'dynamicValue', line: 5 },
+        { messageId: 'dynamicValue', line: 6 },
+        { messageId: 'dynamicValue', line: 7 },
+      ],
+    },
+    {
+      name: 'self-referential schema method on an import does not recurse forever',
       code: dedent`
         import * as z from 'zod/mini';
         import { base } from './schemas.js';
-        const user = z.object({ base: base.brand<'Base'>() });
+        const loop = base.with(loop.brand<'Base'>());
+        const user = z.object({ loop });
       `,
-      errors: [{ messageId: 'dynamicValue' }],
+      errors: [{ messageId: 'dynamicValue', line: 4 }],
     },
     {
       name: 'unresolvable identifier used as an argument',

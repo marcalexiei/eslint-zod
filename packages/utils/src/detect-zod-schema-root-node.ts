@@ -15,7 +15,7 @@ function isVariableOrIndexKey(key: TSESTree.Expression | TSESTree.PrivateIdentif
 }
 
 /** Quick check: only process outermost call in a chain */
-function isOutermostCallExpression(node: TSESTree.CallExpression): boolean {
+export function isOutermostCallExpression(node: TSESTree.CallExpression): boolean {
   const { parent } = node;
 
   // If parent is CallExpression and parent.callee === node => this node is inner
