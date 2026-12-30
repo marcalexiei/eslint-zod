@@ -2,7 +2,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import ts from 'typescript';
+import { LanguageVariant, SyntaxKind } from '@typescript/native/ast';
+import { createScanner } from '@typescript/native/ast/scanner';
 
 const DIST_DIRS = [
   'packages/utils/dist',
@@ -13,12 +14,12 @@ const DIST_DIRS = [
 
 /** An import naming `zod-api`, or the `any` a leaked type becomes when the build cannot resolve it. */
 function hasLeak(text: string): boolean {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
-  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    if (token === ts.SyntaxKind.AnyKeyword) {
+  const scanner = createScanner(true, LanguageVariant.Standard, text);
+  for (let token = scanner.scan(); token !== SyntaxKind.EndOfFile; token = scanner.scan()) {
+    if (token === SyntaxKind.AnyKeyword) {
       return true;
     }
-    if (token === ts.SyntaxKind.StringLiteral && scanner.getTokenValue().includes('zod-api')) {
+    if (token === SyntaxKind.StringLiteral && scanner.getTokenValue().includes('zod-api')) {
       return true;
     }
   }

@@ -219,7 +219,7 @@ Each package has a `@eslint-zod/source` custom export condition pointing to its 
 
 - `@typescript/native` is TypeScript 7.1. It provides `tsc`, ESLint reads types from it, and tsdown builds the declarations with it (`tsgo.moduleUrl`).
 - `typescript` is TypeScript 6, through `@typescript/typescript6`, whose binary is `tsc6`.
-  typescript-eslint requires it as a peer, and `lint-dts.ts` uses its API, which 7.1 does not have.
+  It is installed only because typescript-eslint requires it as a peer.
 
 A package that declares `@typescript/native` must declare `typescript` too:
 otherwise pnpm takes 7.1 as the `typescript` peer, and typescript-eslint throws when loaded.
