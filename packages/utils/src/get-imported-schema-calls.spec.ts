@@ -37,6 +37,8 @@ describe('getImportedSchemaCalls', () => {
     'makeSchema().optional()',
     'ns.optional()',
     'imported.uuid()',
+    'imported.number.int()',
+    'imported.toLowerCase()',
     'imported.parse(x).optional()',
     'imported[key]()',
     'imported[key].optional()',

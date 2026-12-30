@@ -217,6 +217,19 @@ ruleTester.run(noDynamicSchemaValue.name, noDynamicSchemaValue, {
       `,
     },
     {
+      name: 'imported schema reused at many levels is checked once per level',
+      code: [
+        "import * as z from 'zod';",
+        "import { base } from './schemas.js';",
+        'const s0 = base.or(base, base);',
+        ...Array.from(
+          { length: 40 },
+          (_, level) => `const s${level + 1} = s${level}.or(s${level}, s${level});`,
+        ),
+        'const user = z.object({ s40 });',
+      ].join('\n'),
+    },
+    {
       name: 'schema methods called on an imported schema',
       code: dedent`
         import * as z from 'zod';

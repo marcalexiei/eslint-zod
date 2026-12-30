@@ -10,7 +10,7 @@ import { isZodMetadataWritingMethod } from './zod-metadata.js';
 
 /**
  * Methods taken as proof that their receiver is a schema.
- * String formats are left out: `ids.uuid()` is more likely a generator.
+ * Names other values share are left out: string formats (`ids.uuid()`), `int` (`faker.number.int()`), `size`, `trim`, …
  */
 const SCHEMA_METHODS: ReadonlySet<string> = new Set<ZodMethodName | ZodMiniMethodName>([
   // wrappers
@@ -39,7 +39,6 @@ const SCHEMA_METHODS: ReadonlySet<string> = new Set<ZodMethodName | ZodMiniMetho
   'overwrite',
   'check',
   'with',
-  'clone',
 
   // objects and enums
   'extend',
@@ -62,8 +61,6 @@ const SCHEMA_METHODS: ReadonlySet<string> = new Set<ZodMethodName | ZodMiniMetho
   // checks
   'min',
   'max',
-  'length',
-  'size',
   'nonempty',
   'gt',
   'gte',
@@ -74,11 +71,7 @@ const SCHEMA_METHODS: ReadonlySet<string> = new Set<ZodMethodName | ZodMiniMetho
   'nonnegative',
   'nonpositive',
   'multipleOf',
-  'int',
   'regex',
-  'trim',
-  'toLowerCase',
-  'toUpperCase',
 ]);
 
 /**

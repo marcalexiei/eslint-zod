@@ -43,8 +43,8 @@ export function buildNoDynamicSchemaValueCreate(
 
     /** Identifier definitions being resolved, so `const a = a` cannot recurse forever. */
     const resolving = new Set<TSESTree.Node>();
-    /** The same for calls on an import: `const a = imported.or(a.optional())`. */
-    const resolvingCalls = new Set<TSESTree.CallExpression>();
+    /** Whether a call on an import is static, so a schema reused many times is checked once. */
+    const importedSchemas = new Map<TSESTree.CallExpression, boolean>();
 
     // A check (`z.refine(fn)`) counts as a schema; a parse result or a helper call is a value.
     function isNestedSchema(node: TSESTree.CallExpression): boolean {
@@ -59,15 +59,17 @@ export function buildNoDynamicSchemaValueCreate(
       node: TSESTree.CallExpression,
       isStatic: (value: TSESTree.Expression) => boolean,
     ): boolean {
-      const calls = resolvingCalls.has(node) ? null : getImportedSchemaCalls(node);
-      if (!calls) {
-        return false;
+      const known = importedSchemas.get(node);
+      if (known !== undefined) {
+        return known;
       }
-      resolvingCalls.add(node);
-      const result = calls.every((call) =>
-        call.arguments.every((it) => isStatic(unwrapSpread(it))),
-      );
-      resolvingCalls.delete(node);
+      // Reached again while it resolves, it is a cycle: `const a = imported.or(a.optional())`.
+      importedSchemas.set(node, false);
+      const result =
+        getImportedSchemaCalls(node)?.every((call) =>
+          call.arguments.every((it) => isStatic(unwrapSpread(it))),
+        ) ?? false;
+      importedSchemas.set(node, result);
       return result;
     }
 
