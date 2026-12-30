@@ -35,7 +35,7 @@ export function buildConsistentSchemaOutputTypeStyleCreate(
 
       TSTypeReference({ typeName }: TSESTree.TSTypeReference): void {
         // `z.output` is rewritten as a member; a named `output` as the local name of the other import.
-        let target: TSESTree.Identifier;
+        let target: TSESTree.TSQualifiedName['right'];
         let usedStyle: string | undefined;
         let replacement: string | undefined;
         if (typeName.type === AST_NODE_TYPES.TSQualifiedName) {

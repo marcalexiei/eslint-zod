@@ -111,8 +111,6 @@ export default defineConfig(
     languageOptions: {
       parserOptions: {
         projectService: { EXPERIMENTAL_backend: 'tsgo' },
-        // until the fix is released: https://github.com/typescript-eslint/typescript-eslint/pull/13393
-        lib: ['esnext'],
       },
     },
     settings: {
