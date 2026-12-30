@@ -24,6 +24,10 @@ Nor is it when removing the call would leave only the variable, since registerin
 
 A pair written entirely behind the variable is reported there.
 
+On an imported schema only a pair written in the same chain is reported, as in `importedSchema.optional().default(1)`,
+and it is never fixed: what the import already calls is unknown.
+This needs the file to import Zod too.
+
 `.nonoptional()` undoes both, so neither is paired with one after it.
 Nothing is paired past a method that does not return a schema, such as `.parse()`.
 
@@ -80,6 +84,8 @@ z.string().default('Hello World').optional();
 z.string().trim().optional().default('hello');
 
 z.number().optional().default(42);
+
+importedSchema.optional().default(42);
 ```
 
 ### `preferredMethod: 'default'`

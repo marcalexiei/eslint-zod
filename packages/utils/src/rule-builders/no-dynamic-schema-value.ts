@@ -34,6 +34,7 @@ export function buildNoDynamicSchemaValueCreate(
       collectZodChainMethods,
       isZodFactoryChainItem,
       resolveZodSchema,
+      getImportedSchemaCalls,
     } = scope.createTracker({
       kind: 'value',
       settings: context.settings,
@@ -42,6 +43,8 @@ export function buildNoDynamicSchemaValueCreate(
 
     /** Identifier definitions being resolved, so `const a = a` cannot recurse forever. */
     const resolving = new Set<TSESTree.Node>();
+    /** Whether a call on an import is static, so a schema reused many times is checked once. */
+    const importedSchemas = new Map<TSESTree.CallExpression, boolean>();
 
     // A check (`z.refine(fn)`) counts as a schema; a parse result or a helper call is a value.
     function isNestedSchema(node: TSESTree.CallExpression): boolean {
@@ -51,11 +54,31 @@ export function buildNoDynamicSchemaValueCreate(
         : resolveZodSchema(node) !== null;
     }
 
+    // The visitor never reaches the calls on an import, so their arguments are checked here.
+    function isImportedSchema(
+      node: TSESTree.CallExpression,
+      isStatic: (value: TSESTree.Expression) => boolean,
+    ): boolean {
+      const known = importedSchemas.get(node);
+      if (known !== undefined) {
+        return known;
+      }
+      // Reached again while it resolves, it is a cycle: `const a = imported.or(a.optional())`.
+      importedSchemas.set(node, false);
+      const result =
+        getImportedSchemaCalls(node)?.every((call) =>
+          call.arguments.every((it) => isStatic(unwrapSpread(it))),
+        ) ?? false;
+      importedSchemas.set(node, result);
+      return result;
+    }
+
     /**
      * True when every leaf of `node` is a literal, an import binding, or a `const` bound to one —
      * `zod-compiler`'s hoist criterion.
      * A nested schema (`z.object({ a: z.string() })`, a local `base.optional()`) counts as static:
      * the visitor checks its own arguments when it reaches it.
+     * So does a schema method on an import (`imported.optional()`), the bet `zod-compiler` makes too.
      */
     function isStaticExpression(node: TSESTree.Node): boolean {
       if (isTypeAssertion(node)) {
@@ -129,7 +152,7 @@ export function buildNoDynamicSchemaValueCreate(
           );
 
         case AST_NODE_TYPES.CallExpression:
-          return isNestedSchema(node);
+          return isNestedSchema(node) || isImportedSchema(node, isStaticExpression);
 
         default:
           return false;

@@ -62,6 +62,9 @@ const schema3 = z.string().refine((value) => value.length > threshold);
 const base = z.object({ name: z.string() });
 const schema4 = z.union([base, base.extend({ age: z.number() })]);
 const schema5 = z.object({ ...base.shape, parent: base.optional() });
+
+// So can an imported one.
+const schema6 = z.object({ user: importedSchema.optional() });
 ```
 
 ## Limitations
@@ -70,8 +73,10 @@ The rule resolves an identifier as static only through an import binding, a `fun
 or a binding that is never reassigned and whose initializer is (directly or transitively) static.
 A member access (`config.message`, `schema.shape`) is static when the object it reads from is.
 A parse result is a runtime value, so `env.HOST` is reported when `env` holds `schema.parse(process.env)`.
-A method call is static only on a schema built in the same file (`base.extend({…})`, `base.optional()`).
-An import is not provably a schema, so `importedSchema.optional()` is reported.
+A method call is static on a schema built in the same file (`base.extend({…})`, `base.optional()`).
+On an import it is static when the method is a schema's and its arguments are static, as in `importedSchema.optional()`:
+the rule goes by the method's name, since it cannot see what the import is.
+A call to the import itself (`makeSchema()`) is reported.
 A binding that refers to itself is reported rather than resolved.
 
 A function literal is always static, regardless of what it captures — the rule does not look inside its

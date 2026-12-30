@@ -163,6 +163,31 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
         schema.parse(input).default('a');
       `,
     },
+    {
+      name: 'imported schema with the two on either side of a type change',
+      code: dedent`
+        import * as z from 'zod';
+        import { id } from './schemas.js';
+        export const schema = z.object({ ids: id.optional().array().default([]) });
+      `,
+    },
+    {
+      name: 'chain on an import that may not be a schema',
+      code: dedent`
+        import * as z from 'zod';
+        import Joi from 'joi';
+        import { makeSchema } from './schemas.js';
+        Joi.string().optional().default('a');
+        makeSchema().optional().default('a');
+      `,
+    },
+    {
+      name: 'chain on an import in a file without zod',
+      code: dedent`
+        import { flag } from './flags.js';
+        flag.optional().default('a');
+      `,
+    },
   ],
   invalid: [
     {
@@ -576,6 +601,34 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
         export const schema = num.min(0);
       `,
     },
+    {
+      name: 'both written on an imported schema',
+      code: dedent`
+        import * as z from 'zod';
+        import { id, user } from './schemas.js';
+        export const schema = z.object({
+          id: id.optional().default('a'),
+          name: user.shape.name.default('b').optional(),
+        });
+        export const parsed = id.optional().default('a').parse(input);
+      `,
+      errors: [
+        { messageId: 'noOptionalAndDefaultTogether', line: 4 },
+        { messageId: 'noOptionalAndDefaultTogether', line: 5 },
+        { messageId: 'noOptionalAndDefaultTogether', line: 7 },
+      ],
+    },
+    ...(['default', 'optional'] as const).map((preferredMethod) => ({
+      name: `no fix on an imported schema with preferredMethod: ${preferredMethod}`,
+      code: dedent`
+        import * as z from 'zod';
+        import { id } from './schemas.js';
+        export const schema = z.object({ id: id.optional().default('a') });
+      `,
+      options: [{ preferredMethod }] as const,
+      errors: [{ messageId: 'noOptionalAndDefaultTogetherRemoveMethod' as const, line: 3 }],
+      output: null,
+    })),
     {
       name: 'both behind the binding stay on the binding',
       code: dedent`
