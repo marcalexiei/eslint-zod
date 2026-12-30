@@ -6,7 +6,7 @@ import { readIntegerLiteralValue } from './read-integer-literal-value.js';
 const read = (code: string): number | null =>
   readIntegerLiteralValue(parseCode(code).find('ExpressionStatement > *'));
 
-describe('readIntegerLiteralValue', () => {
+describe(readIntegerLiteralValue, () => {
   it.each([
     ['3', 3],
     ['0', 0],

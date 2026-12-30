@@ -7,7 +7,7 @@ const sourceCode = {
   getAllComments: () => [{ range: [10, 20] }],
 } as unknown as SourceCode;
 
-describe('hasCommentInRange', () => {
+describe(hasCommentInRange, () => {
   it('is true when a comment lies inside the range', () => {
     expect(hasCommentInRange(sourceCode, [5, 25])).toBe(true);
   });

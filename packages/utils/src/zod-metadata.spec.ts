@@ -11,7 +11,7 @@ function keysOf(code: string): Array<string> | null {
   return keys && [...keys];
 }
 
-describe('getZodMetadataKeys', () => {
+describe(getZodMetadataKeys, () => {
   it.each([
     ["schema.describe('Name')", null],
     ["schema.meta({ title: 'Name', 'id': 'name' })", ['title', 'id']],
@@ -27,7 +27,7 @@ describe('getZodMetadataKeys', () => {
   });
 });
 
-describe('mayWriteZodMetadataId', () => {
+describe(mayWriteZodMetadataId, () => {
   it.each([
     ["schema.meta({ id: 'Name' })", true],
     ["schema.meta({ title: 'Name' })", false],

@@ -10,7 +10,7 @@ const memberName = (code: string): string | null =>
 const keyName = (code: string): string | null =>
   getStaticPropertyName(parseCode(code).find<TSESTree.Property>('Property'));
 
-describe('getStaticPropertyName', () => {
+describe(getStaticPropertyName, () => {
   it.each([
     ['obj.name', 'name'],
     ["obj['name']", 'name'],

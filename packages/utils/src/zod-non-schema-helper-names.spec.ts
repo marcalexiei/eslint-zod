@@ -29,7 +29,7 @@ describe('ZOD_NON_SCHEMA_HELPER_NAMES', () => {
   });
 });
 
-describe('isZodNonSchemaHelperCall', () => {
+describe(isZodNonSchemaHelperCall, () => {
   it.each(['toJSONSchema', 'registry', 'config', 'prettifyError', 'parse', 'safeParse'])(
     'recognizes z.%s()',
     (name) => {

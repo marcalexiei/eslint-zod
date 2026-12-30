@@ -367,7 +367,7 @@ Follow the **`add-rule` skill** (`.agents/skills/add-rule/SKILL.md`) — it cove
 
 ## Docs generation
 
-`eslint-doc-generator` is configured per-plugin (`.eslint-doc-generatorrc.ts` in each plugin directory). It does not traverse past `package.json` boundaries, so a root-level config alone is not sufficient — each plugin's file only re-exports the shared config from `@eslint-zod/tooling/eslint-doc-generator`. The root README is a hand-maintained monorepo overview — it has no auto-generated sections.
+`eslint-doc-generator` is configured per-plugin (`eslint-doc-generator.config.ts` in each plugin directory). It does not traverse past `package.json` boundaries, so a root-level config alone is not sufficient — each plugin's file only re-exports the shared config from `@eslint-zod/tooling/eslint-doc-generator`. The root README is a hand-maintained monorepo overview — it has no auto-generated sections.
 
 ### Rule doc layout
 

@@ -11,7 +11,7 @@ function replace(code: string, toIndex: number, toMethodName: string): string | 
   );
 }
 
-describe('buildZodChainReplacementFix', () => {
+describe(buildZodChainReplacementFix, () => {
   it.each([
     ['z.number().int()', 'z.int()'],
     ['z.number().min(1).int()', 'z.int().min(1)'],

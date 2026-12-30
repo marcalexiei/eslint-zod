@@ -7,7 +7,7 @@ function member(start: number, objectStart: number): TSESTree.MemberExpression {
   return { range: [start, 20], object: { range: [objectStart, 10] } } as TSESTree.MemberExpression;
 }
 
-describe('hasParenthesizedReceiver', () => {
+describe(hasParenthesizedReceiver, () => {
   it('is false when the member starts where its object does: z.string().min', () => {
     expect(hasParenthesizedReceiver(member(0, 0))).toBe(false);
   });

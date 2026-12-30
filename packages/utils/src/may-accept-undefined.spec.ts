@@ -16,7 +16,7 @@ function check(code: string, scope = zodImportScope): boolean {
   return mayAcceptUndefined(expression, { tracker, sourceCode });
 }
 
-describe('mayAcceptUndefined', () => {
+describe(mayAcceptUndefined, () => {
   it.each([
     'z.any()',
     'z.unknown().describe("x")',

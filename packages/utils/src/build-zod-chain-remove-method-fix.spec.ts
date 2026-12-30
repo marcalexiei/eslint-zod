@@ -11,7 +11,7 @@ function remove(code: string, removeIndex: number): string | null {
   );
 }
 
-describe('buildZodChainRemoveMethodFix', () => {
+describe(buildZodChainRemoveMethodFix, () => {
   it.each([
     ['z.number().min(0).finite()', 2, 'z.number().min(0)'],
     ['z.number().min(0).finite()', 1, 'z.number().finite()'],

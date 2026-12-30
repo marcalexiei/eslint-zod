@@ -4,7 +4,7 @@ import type { ZodSchemaMeta } from './detect-zod-schema-root-node.js';
 import { isZodSchemaFactoryCall, isZodSchemaFactoryName } from './zod-schema-factory-names.js';
 import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
 
-describe('isZodSchemaFactoryName', () => {
+describe(isZodSchemaFactoryName, () => {
   it('recognizes every top-level string format', () => {
     for (const name of ZOD_STRING_FORMAT_NAMES) {
       expect(isZodSchemaFactoryName(name)).toBe(true);
@@ -51,7 +51,7 @@ describe('isZodSchemaFactoryName', () => {
   });
 });
 
-describe('isZodSchemaFactoryCall', () => {
+describe(isZodSchemaFactoryCall, () => {
   it.each<[string, ZodSchemaMeta]>([
     ['z.string()', { schemaDecl: 'namespace', schemaType: 'string', methods: ['string'] }],
     [

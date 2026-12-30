@@ -11,7 +11,7 @@ function meta(
   return { schemaDecl, schemaType, methods };
 }
 
-describe('getZodSchemaFactoryName', () => {
+describe(getZodSchemaFactoryName, () => {
   it('returns the factory of a plain chain', () => {
     expect(getZodSchemaFactoryName(meta('namespace', 'number', ['number', 'min']))).toBe('number');
   });

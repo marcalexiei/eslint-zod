@@ -24,7 +24,7 @@ const detect = (code: string, selector?: string): ZodSchemaMeta | null =>
 
 const INNER = 'CallExpression[callee.property.name="number"]';
 
-describe('detectZodSchemaRootNode', () => {
+describe(detectZodSchemaRootNode, () => {
   it.each([
     ['z.string()', { schemaDecl: 'namespace', schemaType: 'string', methods: ['string'] }],
     [
@@ -127,7 +127,7 @@ describe('detectZodSchemaRootNode with a root resolver', () => {
 const isOfType = (code: string, schemaType: string, selector?: string): boolean =>
   isZodSchemaOfType(nodeOf(code, selector), schemaType, imports);
 
-describe('isZodSchemaOfType', () => {
+describe(isZodSchemaOfType, () => {
   it('matches the factory, for an inner call too', () => {
     expect(isOfType('z.number()', 'number')).toBe(true);
     expect(isOfType('number()', 'number')).toBe(true);

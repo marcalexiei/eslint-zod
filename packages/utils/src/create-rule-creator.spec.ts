@@ -40,7 +40,7 @@ function createOptionsRule(defaultOptions: [Options, string]): {
   };
 }
 
-describe('createRuleCreator', () => {
+describe(createRuleCreator, () => {
   it('keeps the rule as written and adds its docs url', () => {
     const rule = createRule({
       name: 'sample',
@@ -114,7 +114,7 @@ describe('createRuleCreator', () => {
   });
 });
 
-describe('createPluginMeta', () => {
+describe(createPluginMeta, () => {
   const meta = createPluginMeta(new URL('../package.json', import.meta.url));
 
   it('reads the name and version from the package.json', () => {

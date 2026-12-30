@@ -16,7 +16,7 @@ import {
 const specifier = (clause: string): TSESTree.ImportClause =>
   parseCode(`import ${clause} from 'zod';`).find('ImportDeclaration > .specifiers');
 
-describe('getUsageReplacement', () => {
+describe(getUsageReplacement, () => {
   it.each([
     {
       code: 'string();',
@@ -56,7 +56,7 @@ describe('getUsageReplacement', () => {
   });
 });
 
-describe('getImportSyntax', () => {
+describe(getImportSyntax, () => {
   it.each([
     ['* as z', 'namespace'],
     ['z', 'default'],
@@ -69,7 +69,7 @@ describe('getImportSyntax', () => {
   });
 });
 
-describe('getImportedName', () => {
+describe(getImportedName, () => {
   it.each([
     ["import z from 'm';", 'default'],
     ["import { default as z } from 'm';", 'default'],
@@ -84,7 +84,7 @@ describe('getImportedName', () => {
   });
 });
 
-describe('bindsWholeModule', () => {
+describe(bindsWholeModule, () => {
   it.each([
     ['* as y', true],
     ['y', true],
@@ -97,7 +97,7 @@ describe('bindsWholeModule', () => {
   });
 });
 
-describe('getUsageText', () => {
+describe(getUsageText, () => {
   it.each([
     ['uses the alias for a whole-module import', '* as y', 'z'],
     ['qualifies the export name, not the local one', '{ string as str }', 'z.string'],

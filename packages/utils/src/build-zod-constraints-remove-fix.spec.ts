@@ -16,7 +16,7 @@ function remove(code: string, names: Array<string>, scope?: ZodImportScope): str
   );
 }
 
-describe('buildZodConstraintsRemoveFix', () => {
+describe(buildZodConstraintsRemoveFix, () => {
   it('removes chained constraints as chain methods', () => {
     expect(remove('z.array(x).min(2)', ['min'])).toBe('z.array(x)');
     expect(remove('z.string().min(1).max(5).trim()', ['min', 'max'])).toBe('z.string().trim()');
