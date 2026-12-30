@@ -29,7 +29,7 @@ function reportedMethods(
   return methods;
 }
 
-describe('buildNoDuplicateSchemaMethodsCreate', () => {
+describe(buildNoDuplicateSchemaMethodsCreate, () => {
   it('honors an exclusion for a rewrite check', () => {
     const code = "import * as z from 'zod';\nz.string().normalize().normalize();";
     const reporting = buildNoDuplicateSchemaMethodsCreate(zodImportScope, []);

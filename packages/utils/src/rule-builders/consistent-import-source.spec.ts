@@ -12,7 +12,7 @@ function create(scope: ZodImportScope, sources: Array<string>, settings: object)
   };
 }
 
-describe('buildConsistentImportSourceCreate', () => {
+describe(buildConsistentImportSourceCreate, () => {
   it('throws on a source neither built in nor configured', () => {
     expect(create(zodImportScope, ['~/lib/zod'], {})).toThrow(
       'eslint-plugin-zod: `sources` lists "~/lib/zod", which is not one of "zod", "zod/v4", "zod/v3".' +

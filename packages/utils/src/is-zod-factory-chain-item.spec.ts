@@ -13,7 +13,7 @@ function memberOf(object: object): ZodChainMember {
   return { type: AST_NODE_TYPES.MemberExpression, object } as ZodChainMember;
 }
 
-describe('isZodFactoryChainItem', () => {
+describe(isZodFactoryChainItem, () => {
   it('is true for a bare named import: string()', () => {
     expect(isZodFactoryChainItem({ member: null }, isZodImportName)).toBe(true);
   });

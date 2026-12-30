@@ -11,7 +11,7 @@ function scope(variables: Array<ScopeVariable>, upper: Scope | null = null): Sco
   return { set: new Map(variables.map((item) => [item.name, item])), upper };
 }
 
-describe('findVariable', () => {
+describe(findVariable, () => {
   const outer = variable('outer');
   const shadowedOuter = variable('shared');
   const shadowedInner = variable('shared');

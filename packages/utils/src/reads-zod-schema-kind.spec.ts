@@ -12,7 +12,7 @@ function readsKind(code: string): boolean {
   return readsZodSchemaKind(sourceCode as unknown as SourceCode, call);
 }
 
-describe('readsZodSchemaKind', () => {
+describe(readsZodSchemaKind, () => {
   it.each([
     'z.string().readonly().def;',
     'z.string().readonly().unwrap();',

@@ -15,7 +15,7 @@ function constraint(name: string, chainIndex: number): ZodSchemaConstraint {
   return { name, chainIndex } as ZodSchemaConstraint;
 }
 
-describe('hasOpaqueZodCheck', () => {
+describe(hasOpaqueZodCheck, () => {
   it('is false when every check argument is a recognized zod call', () => {
     // z.string().check(z.minLength(3), z.maxLength(3))
     const constraints = [constraint('minLength', 1), constraint('maxLength', 1)];

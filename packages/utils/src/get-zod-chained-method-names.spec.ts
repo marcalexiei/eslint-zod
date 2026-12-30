@@ -7,7 +7,7 @@ function meta(schemaDecl: ZodSchemaMeta['schemaDecl'], methods: Array<string>): 
   return { schemaDecl, schemaType: methods.at(0) ?? '', methods };
 }
 
-describe('getZodChainedMethodNames', () => {
+describe(getZodChainedMethodNames, () => {
   it('drops the factory for a namespace schema: z.number().safe()', () => {
     expect(getZodChainedMethodNames(meta('namespace', ['number', 'safe']))).toStrictEqual(['safe']);
   });

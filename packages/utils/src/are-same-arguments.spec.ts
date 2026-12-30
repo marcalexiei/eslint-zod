@@ -13,7 +13,7 @@ function compare(code: string): boolean {
   return areSameArguments(argumentsOf('f'), argumentsOf('g'), sourceCode as unknown as SourceCode);
 }
 
-describe('areSameArguments', () => {
+describe(areSameArguments, () => {
   it.each([
     'f(); g();',
     'f(-1, `a`, /b/); g(-1, `a`, /b/);',

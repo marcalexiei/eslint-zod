@@ -13,7 +13,7 @@ function unwrap(code: string): string | null {
   return applyFix((fixer) => buildZodWrapperUnwrapFix({ fixer, sourceCode, wrapperCall }));
 }
 
-describe('buildZodWrapperUnwrapFix', () => {
+describe(buildZodWrapperUnwrapFix, () => {
   it.each([
     ['z.readonly(z.string())', 'z.string()'],
     ['z.readonly(z.string()).check(z.minLength(1))', 'z.string().check(z.minLength(1))'],

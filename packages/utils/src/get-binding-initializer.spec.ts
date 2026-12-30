@@ -39,7 +39,7 @@ function variable({
   return { name: 'value', defs: Array.from({ length: defs }, () => definition), references };
 }
 
-describe('getBindingInitializer', () => {
+describe(getBindingInitializer, () => {
   it('ignores a type sharing the name', () => {
     const { find, sourceCode } = parseCode('const a = 1; type a = typeof a; interface a {} a;');
     const identifier = find<TSESTree.Identifier>('ExpressionStatement > Identifier');
@@ -62,14 +62,14 @@ describe('getBindingInitializer', () => {
   });
 });
 
-describe('skipTypeAssertions', () => {
+describe(skipTypeAssertions, () => {
   it('removes every as, satisfies and ! around an expression', () => {
     const { find } = parseCode('(value as never satisfies unknown)!;');
     expect(skipTypeAssertions(find('ExpressionStatement > *'))).toBe(find('Identifier'));
   });
 });
 
-describe('getIdentifierValue', () => {
+describe(getIdentifierValue, () => {
   it("returns the binding's initializer, assertions skipped", () => {
     const { find, sourceCode } = parseCode('const a = { b: 1 } as const; a;');
     expect(
@@ -86,7 +86,7 @@ describe('getIdentifierValue', () => {
   });
 });
 
-describe('getArgumentValue', () => {
+describe(getArgumentValue, () => {
   it('follows an identifier argument, assertions skipped', () => {
     const { find, sourceCode } = parseCode("const a = 'NFD'; f(a as string);");
     const call = find<TSESTree.CallExpression>('CallExpression');
@@ -103,7 +103,7 @@ describe('getArgumentValue', () => {
   });
 });
 
-describe('followArgumentValue', () => {
+describe(followArgumentValue, () => {
   it('follows an argument through a chain of variables', () => {
     const { find, sourceCode } = parseCode('const a = { b: 1 }; const c = a; f(c as object);');
     const call = find<TSESTree.CallExpression>('CallExpression');
@@ -113,7 +113,7 @@ describe('followArgumentValue', () => {
   });
 });
 
-describe('followIdentifierValue', () => {
+describe(followIdentifierValue, () => {
   it('follows a chain of variables to its value', () => {
     const { find, sourceCode } = parseCode('const a = { b: 1 }; const c = a; c;');
     expect(

@@ -75,6 +75,8 @@ export default defineConfig(
   },
   {
     ...configVitest,
+    // `prefer-describe-function-title` reports the names of constants without type information
+    settings: { ...configVitest.settings, vitest: { typecheck: true } },
     rules: {
       ...configVitest.rules,
       'vitest/require-hook': [

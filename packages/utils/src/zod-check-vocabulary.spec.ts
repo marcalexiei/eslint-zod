@@ -26,7 +26,7 @@ function checkArgument(check: string): ZodSchemaConstraint {
   return tracker.collectZodSchemaConstraints(call)[0];
 }
 
-describe('canonicalizeZodConstraintName', () => {
+describe(canonicalizeZodConstraintName, () => {
   it.each([
     ['z.string().min(1)', 'string', 'minLength'],
     ['z.array(z.string()).min(1)', 'array', 'minLength'],
@@ -75,7 +75,7 @@ describe('canonicalizeZodConstraintName', () => {
   });
 });
 
-describe('getZodCheckDescriptor', () => {
+describe(getZodCheckDescriptor, () => {
   it('describes bounds with their domain and inclusivity', () => {
     expect(getZodCheckDescriptor('minLength')?.bound).toStrictEqual({
       kind: 'lower',
@@ -136,7 +136,7 @@ describe('vocabulary tables agree with each other', () => {
   });
 });
 
-describe('isZodChainedCheckName', () => {
+describe(isZodChainedCheckName, () => {
   it.each([
     ['min', true],
     ['size', true],

@@ -4,7 +4,7 @@ import { createPluginConfig, indexRulesByName } from './create-plugin-config.js'
 
 const plugin = { meta: { name: 'eslint-plugin-example', version: '1.0.0' } };
 
-describe('createPluginConfig', () => {
+describe(createPluginConfig, () => {
   it('names the config after the plugin and registers the plugin under the namespace', () => {
     const rules = { 'example/a': 'error' };
 
@@ -25,7 +25,7 @@ describe('createPluginConfig', () => {
   });
 });
 
-describe('indexRulesByName', () => {
+describe(indexRulesByName, () => {
   it('keys each rule by its name, in array order', () => {
     const bRule = { name: 'b-rule' };
     const aRule = { name: 'a-rule' };
