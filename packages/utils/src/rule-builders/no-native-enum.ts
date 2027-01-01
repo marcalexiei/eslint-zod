@@ -13,28 +13,16 @@ export function buildNoNativeEnumCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, getZodChainFactory } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
-
-    return createSchemaVisitor({
-      schemaType: 'nativeEnum',
-      onSchema(node): void {
-        // Empty for a computed factory (`z['nativeEnum'](Foo)`), which detection still resolves,
-        // and resumed at a method after a property access (`z.nativeEnum(Foo).options.map(…)`) —
-        // report it, just without a fix.
-        const factoryCallee = getZodChainFactory(node)?.member ?? null;
+    return scope.read(context).visitSchemas({
+      factory: 'nativeEnum',
+      onSchema({ node, factoryCall }): void {
+        // A named import (`nativeEnum(Color)`) would need an `enum` one, so it gets no fix.
+        const factoryName = factoryCall.member?.property;
 
         context.report({
           node,
           messageId: 'useEnum',
-          fix(fixer) {
-            // For named imports (e.g., `nativeEnum(Color)`),
-            // we cannot safely auto-fix because replacing the entire chain would require access to the namespace prefix.
-            // Report the error without a fix in this case.
-            return factoryCallee ? fixer.replaceText(factoryCallee.property, 'enum') : null;
-          },
+          fix: (fixer) => (factoryName ? fixer.replaceText(factoryName, 'enum') : null),
         });
       },
     });

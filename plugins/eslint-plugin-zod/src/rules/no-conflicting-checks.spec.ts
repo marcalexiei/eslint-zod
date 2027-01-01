@@ -166,20 +166,6 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
       `,
     },
     {
-      name: 'computed-member format factory is not analyzed (no crash)',
-      code: dedent`
-        import * as z from 'zod';
-        z['uuid']();
-      `,
-    },
-    {
-      name: 'computed-member literal factory is not analyzed (no crash)',
-      code: dedent`
-        import * as z from 'zod';
-        z['literal']('foo');
-      `,
-    },
-    {
       name: 'uuid narrowed to a specific version is a refinement, not a conflict',
       code: dedent`
         import * as z from 'zod';
@@ -297,6 +283,14 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
           line: 4,
         },
       ],
+    },
+    {
+      name: 'computed names',
+      code: dedent`
+        import * as z from 'zod';
+        z['string']().min(5).max(2);
+      `,
+      errors: [{ messageId: 'impossibleCase' }],
     },
     {
       name: 'checks before a type-changing method are still compared',

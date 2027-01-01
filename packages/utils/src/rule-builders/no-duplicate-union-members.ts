@@ -8,41 +8,17 @@ import type { ZodImportScope } from '../zod-import-scope.js';
 
 type MessageIds = 'duplicateMember' | 'duplicateDiscriminatedUnionMember' | 'removeDuplicate';
 
-// The index of each factory's member list; `zod/v4/core`'s builders take the schema class first.
-const MEMBER_LIST_INDEX: ReadonlyMap<string, number> = new Map<
-  ZodCoreExportName | ZodExportName,
-  number
->([
-  ['union', 0],
-  ['discriminatedUnion', 1],
-  ['enum', 0],
-  ['literal', 0],
-  ['_union', 1],
-  ['_discriminatedUnion', 2],
-  ['_enum', 1],
-  ['_literal', 1],
-]);
-
-const FACTORIES = [...MEMBER_LIST_INDEX.keys()];
-
-// Members are compared as values, so only literals are known to repeat.
-const VALUE_FACTORIES: ReadonlySet<string> = new Set<ZodCoreExportName | ZodExportName>([
+// A leading `_` marks `zod/v4/core`'s builder of the same schema.
+const FACTORIES = [
+  'union',
+  'discriminatedUnion',
   'enum',
   'literal',
+  '_union',
+  '_discriminatedUnion',
   '_enum',
   '_literal',
-]);
-
-// Only an enum dedupes its error and JSON Schema output too.
-const FIXABLE_FACTORIES: ReadonlySet<string> = new Set<ZodCoreExportName | ZodExportName>([
-  'enum',
-  '_enum',
-]);
-
-const DISCRIMINATED_FACTORIES: ReadonlySet<string> = new Set<ZodCoreExportName | ZodExportName>([
-  'discriminatedUnion',
-  '_discriminatedUnion',
-]);
+] as const satisfies ReadonlyArray<ZodCoreExportName | ZodExportName>;
 
 const CLOSING_BRACKETS: ReadonlySet<string> = new Set([')', ']', '}']);
 
@@ -71,12 +47,6 @@ export function buildNoDuplicateUnionMembersCreate(
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
     const { sourceCode } = context;
-    const { createSchemaVisitor, getZodChainFactory, resolveZodExport } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-      sourceCode,
-    });
-
     /** The member's tokens, so whitespace, comments and trailing commas do not tell two members apart. */
     function tokenKey(element: TSESTree.Expression): string | null {
       const tokens: Array<[string, string]> = [];
@@ -106,28 +76,30 @@ export function buildNoDuplicateUnionMembersCreate(
         : (fixer): RuleFix => fixer.removeRange(range);
     }
 
-    return createSchemaVisitor({
-      schemaType: FACTORIES,
-      onSchema(node, { schemaType }): void {
-        const factory = getZodChainFactory(node);
-        const list = factory?.node.arguments.at(MEMBER_LIST_INDEX.get(schemaType) ?? 0);
-        if (!factory || list?.type !== AST_NODE_TYPES.ArrayExpression) {
+    return scope.read(context).visitSchemas({
+      factory: FACTORIES,
+      onSchema({ factory, factoryCall, source }): void {
+        const isCore = factory.startsWith('_');
+        const kind = isCore ? factory.slice(1) : factory;
+        const isDiscriminated = kind === 'discriminatedUnion';
+        // The discriminator comes before the members, and core's schema class before both.
+        const list = factoryCall.node.arguments.at(Number(isDiscriminated) + Number(isCore));
+        if (list?.type !== AST_NODE_TYPES.ArrayExpression) {
           return;
         }
 
-        const elements: Array<TSESTree.Expression> = [];
-        for (const element of list.elements) {
-          if (!element || element.type === AST_NODE_TYPES.SpreadElement) {
-            return;
-          }
-          elements.push(element);
+        const elements = list.elements.filter(
+          (it) => it !== null && it.type !== AST_NODE_TYPES.SpreadElement,
+        );
+        if (elements.length < list.elements.length) {
+          return;
         }
 
-        const isValueList = VALUE_FACTORIES.has(schemaType);
-        // `zod/v3` keeps a repeated enum value in `options` and in its issues.
-        const source = resolveZodExport(factory.node.callee)?.declaration.source.value;
-        const fixable =
-          FIXABLE_FACTORIES.has(schemaType) && source !== undefined && source !== 'zod/v3';
+        // Members are compared as values, so only literals are known to repeat.
+        const isValueList = kind === 'enum' || kind === 'literal';
+        // Only an enum dedupes its error and JSON Schema output too,
+        // but `zod/v3` keeps a repeated value in `options` and in its issues.
+        const fixable = kind === 'enum' && source?.declaration.source.value !== 'zod/v3';
         const seen = new Map<string, TSESTree.Expression>();
         for (const element of elements) {
           let key: string | null;
@@ -148,9 +120,7 @@ export function buildNoDuplicateUnionMembersCreate(
           const fix = buildRemoveFix(element);
           context.report({
             node: element,
-            messageId: DISCRIMINATED_FACTORIES.has(schemaType)
-              ? 'duplicateDiscriminatedUnionMember'
-              : 'duplicateMember',
+            messageId: isDiscriminated ? 'duplicateDiscriminatedUnionMember' : 'duplicateMember',
             data: { line: first.loc.start.line },
             fix: fixable ? fix : null,
             suggest: !fixable && fix ? [{ messageId: 'removeDuplicate', fix }] : [],

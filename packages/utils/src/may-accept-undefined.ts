@@ -7,9 +7,9 @@ import {
   getIdentifierValue,
   isTypeAssertion,
 } from './get-binding-initializer.js';
-import { getStaticPropertyName } from './get-static-property-name.js';
+import { findStaticProperty, getStaticPropertyName } from './get-static-property-name.js';
 import type { SourceCode } from './rule-types.js';
-import type { ZodSchemaImportTracker } from './track-zod-schema-imports.js';
+import type { ZodFile } from './zod-file.js';
 import { ZOD_OBJECT_METHODS } from './zod-object-methods.js';
 
 /** Exports whose schema may take `undefined` whatever their arguments are. */
@@ -47,7 +47,10 @@ const FORWARDING_EXPORTS: ReadonlySet<string> = new Set<ZodExportName>([
 ]);
 
 /** `z.coerce` factories that turn `undefined` into a valid value (`'undefined'`, `false`). */
-const ACCEPTING_COERCIONS: ReadonlySet<string> = new Set<ZodExportName>(['boolean', 'string']);
+const ACCEPTING_COERCIONS: ReadonlySet<string> = new Set<`coerce.${ZodExportName}`>([
+  'coerce.boolean',
+  'coerce.string',
+]);
 
 const ACCEPTING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
   'catch',
@@ -62,7 +65,7 @@ const ACCEPTING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
 const COMBINING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>(['and', 'or', 'pipe']);
 
 interface Context {
-  tracker: Pick<ZodSchemaImportTracker, 'resolveZodExport'>;
+  file: Pick<ZodFile, 'resolveExport' | 'resolveSchema'>;
   sourceCode: Readonly<SourceCode>;
 }
 
@@ -76,7 +79,7 @@ function isUndefined(node: TSESTree.Node): boolean {
 }
 
 function judgeFactoryCall(name: string, args: Array<TSESTree.CallExpressionArgument>): Verdict {
-  if (ACCEPTING_EXPORTS.has(name)) {
+  if (ACCEPTING_EXPORTS.has(name) || ACCEPTING_COERCIONS.has(name)) {
     return true;
   }
   if (name === ('custom' satisfies ZodExportName)) {
@@ -88,9 +91,9 @@ function judgeFactoryCall(name: string, args: Array<TSESTree.CallExpressionArgum
 
 function judgeCall(
   { callee, arguments: args }: TSESTree.CallExpression,
-  { tracker }: Context,
+  { file }: Context,
 ): Verdict {
-  const factory = tracker.resolveZodExport(callee);
+  const factory = file.resolveExport(callee);
   if (factory) {
     return judgeFactoryCall(factory.name, args);
   }
@@ -101,9 +104,6 @@ function judgeCall(
   if (method === null || method === ('array' satisfies ZodMethodName)) {
     return REJECTS;
   }
-  if (tracker.resolveZodExport(callee.object)?.name === ('coerce' satisfies ZodExportName)) {
-    return ACCEPTING_COERCIONS.has(method) || REJECTS;
-  }
   if (ACCEPTING_METHODS.has(method)) {
     return true;
   }
@@ -113,18 +113,15 @@ function judgeCall(
 /** The object literal `node` holds, or the one behind the `.shape` of a `z.object()`. */
 function getObjectLiteral(
   node: TSESTree.Expression,
-  { tracker, sourceCode }: Context,
+  { file, sourceCode }: Context,
 ): TSESTree.ObjectExpression | null {
   let value = followArgumentValue(sourceCode, node);
   if (value?.type === AST_NODE_TYPES.MemberExpression && getStaticPropertyName(value) === 'shape') {
-    const schema = followArgumentValue(sourceCode, value.object);
-    if (schema?.type !== AST_NODE_TYPES.CallExpression) {
-      return null;
-    }
-    const factory = tracker.resolveZodExport(schema.callee)?.name;
-    value = ZOD_OBJECT_METHODS.some((it) => it === factory)
-      ? followArgumentValue(sourceCode, schema.arguments.at(0))
-      : null;
+    const schema = file.resolveSchema(value.object);
+    value =
+      schema?.calls.length === 1 && ZOD_OBJECT_METHODS.some((it) => it === schema.factory)
+        ? followArgumentValue(sourceCode, schema.node.arguments.at(0))
+        : null;
   }
   return value?.type === AST_NODE_TYPES.ObjectExpression ? value : null;
 }
@@ -134,10 +131,8 @@ function getMemberValue(member: TSESTree.MemberExpression, context: Context): TS
   if (name === null) {
     return null;
   }
-  const property = getObjectLiteral(member.object, context)
-    ?.properties.filter((it) => it.type === AST_NODE_TYPES.Property)
-    .findLast((it) => getStaticPropertyName(it) === name);
-  return property?.value ?? null;
+  const object = getObjectLiteral(member.object, context);
+  return (object && findStaticProperty(object, name)?.value) ?? null;
 }
 
 function judge(node: TSESTree.Node, context: Context): Verdict {

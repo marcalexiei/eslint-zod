@@ -79,6 +79,16 @@ ruleTester.run(noThrowInRefine.name, noThrowInRefine, {
         });
       `,
     },
+    {
+      name: 'throw outside a refine callback',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.pipe(z.string(), z.transform((val) => { throw new Error("transform"); }));
+        z.string().check(z.refine(() => { class A { static { throw new Error("static"); } } return true; }));
+        z.string().check(z.refine(check, () => { throw new Error("not the callback"); }));
+        throw new Error("top level");
+      `,
+    },
   ],
   invalid: [
     {

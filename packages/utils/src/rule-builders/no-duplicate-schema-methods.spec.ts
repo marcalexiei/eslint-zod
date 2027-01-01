@@ -12,7 +12,7 @@ function reportedMethods(
   create: ReturnType<typeof buildNoDuplicateSchemaMethodsCreate>,
   code: string,
 ): Array<unknown> {
-  const { sourceCode, find, findAll } = parseCode(code);
+  const { sourceCode, findAll } = parseCode(code);
   const methods: Array<unknown> = [];
   const context = {
     sourceCode,
@@ -22,7 +22,6 @@ function reportedMethods(
     },
   } as unknown as RuleContext<NoDuplicateSchemaMethodsMessageIds>;
   const listener = create(context);
-  listener.ImportDeclaration?.(find<TSESTree.ImportDeclaration>('ImportDeclaration'));
   for (const call of findAll<TSESTree.CallExpression>('CallExpression')) {
     listener.CallExpression?.(call);
   }

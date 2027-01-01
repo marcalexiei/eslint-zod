@@ -8,7 +8,7 @@ import type { ScopeVariable, SourceCode } from './rule-types.js';
 const initializerCache = new WeakMap<ScopeVariable, TSESTree.Expression | null>();
 
 /** Whether every write to `variable` is its declaration. */
-function isNeverReassigned(variable: ScopeVariable): boolean {
+export function isNeverReassigned(variable: ScopeVariable): boolean {
   return variable.references.every((it) => !it.isWrite() || it.init);
 }
 
@@ -71,23 +71,6 @@ export function getIdentifierValue(
   return init && skipTypeAssertions(init);
 }
 
-/** `value` followed through every variable it names, per {@link getIdentifierValue}; `null` on a cycle. */
-export function followIdentifierValue(
-  sourceCode: Readonly<SourceCode>,
-  value: TSESTree.Expression | null,
-): TSESTree.Expression | null {
-  const seen = new Set<TSESTree.Node>();
-  let current = value;
-  while (current?.type === AST_NODE_TYPES.Identifier) {
-    if (seen.has(current)) {
-      return null;
-    }
-    seen.add(current);
-    current = getIdentifierValue(sourceCode, current);
-  }
-  return current;
-}
-
 /** The value of a call argument, an identifier followed per {@link getIdentifierValue}; `null` for a spread. */
 export function getArgumentValue(
   sourceCode: Readonly<SourceCode>,
@@ -100,12 +83,19 @@ export function getArgumentValue(
   return value.type === AST_NODE_TYPES.Identifier ? getIdentifierValue(sourceCode, value) : value;
 }
 
-/** {@link getArgumentValue} followed through every variable it names, per {@link followIdentifierValue}. */
+/** {@link getArgumentValue} followed through every variable it names; `null` on a cycle. */
 export function followArgumentValue(
   sourceCode: Readonly<SourceCode>,
   argument: TSESTree.CallExpressionArgument | undefined,
 ): TSESTree.Expression | null {
-  return followIdentifierValue(sourceCode, getArgumentValue(sourceCode, argument));
+  const seen = new Set<TSESTree.Node>();
+  let current = getArgumentValue(sourceCode, argument);
+  while (current?.type === AST_NODE_TYPES.Identifier) {
+    if (seen.has(current)) {
+      return null;
+    }
+    seen.add(current);
+    current = getIdentifierValue(sourceCode, current);
+  }
+  return current;
 }
-
-export { isNeverReassigned };

@@ -6,7 +6,7 @@ const plugin = { meta: { name: 'eslint-plugin-example', version: '1.0.0' } };
 
 describe(createPluginConfig, () => {
   it('names the config after the plugin and registers the plugin under the namespace', () => {
-    const rules = { 'example/a': 'error' };
+    const rules = { 'example/a': 'error' } as const;
 
     expect(
       createPluginConfig(plugin, { namespace: 'example', name: 'recommended', rules }),

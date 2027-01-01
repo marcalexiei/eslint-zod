@@ -52,7 +52,7 @@ z.strictObject({ name: z.string() });
 The fix is withheld when a method that sets the unknown-key behaviour (`.catchall()`, `.merge()`, `.strict()`, `.strip()`, `.passthrough()`, `.loose()`) sits between `z.object()` and `.loose()`:
 hoisting `.loose()` into the factory would let that method override it.
 
-It is also withheld when `.loose()` is called after a property access (`z.object({ a: z.object({}) }).shape.a.loose()`), where the factory to rename is out of reach.
+`.loose()` called after a property access (`z.object({ a: z.object({}) }).shape.a.loose()`) is not reported, since the factory to rename is out of reach.
 
 No fix is offered when it would bring back metadata the modifier dropped,
 when a comment would be dropped, or when the receiver is parenthesized.

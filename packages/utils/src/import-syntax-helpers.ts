@@ -12,8 +12,7 @@ interface UsageReplacement {
  * - `'named'` → `import { z } from 'zod'`
  * - `'default'` → `import z from 'zod'`
  */
-export const IMPORT_SYNTAXES = ['namespace', 'named', 'default'] as const;
-export type ImportSyntax = (typeof IMPORT_SYNTAXES)[number];
+export type ImportSyntax = 'namespace' | 'named' | 'default';
 
 /** The syntax a specifier is written in, or `null` when it is not one of them. */
 export function getImportSyntax(specifier: TSESTree.ImportClause): ImportSyntax | null {

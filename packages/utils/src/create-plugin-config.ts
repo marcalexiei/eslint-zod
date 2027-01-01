@@ -14,22 +14,14 @@ export interface CompatibleConfig {
   plugins: Record<string, CompatiblePlugin>;
 }
 
-/** A config as {@link createPluginConfig} builds it, precise enough to check against `Linter.Config`. */
-export interface PluginConfig<TRules extends object> {
-  name: string;
-  files: Array<string>;
-  plugins: Record<string, CompatiblePlugin>;
-  rules: TRules;
-}
-
 /**
  * Builds a flat config named `<plugin name>/<name>` that registers `plugin` under `namespace`.
  * It matches every JavaScript and TypeScript file extension.
  */
-export function createPluginConfig<TRules extends object>(
+export function createPluginConfig(
   plugin: CompatiblePlugin,
-  { namespace, name, rules }: { namespace: string; name: string; rules: TRules },
-): PluginConfig<TRules> {
+  { namespace, name, rules }: { namespace: string } & Pick<CompatibleConfig, 'name' | 'rules'>,
+): CompatibleConfig & { files: Array<string> } {
   return {
     name: `${plugin.meta.name}/${name}`,
     files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],

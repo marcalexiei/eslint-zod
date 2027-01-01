@@ -8,6 +8,13 @@ const ruleTester = new RuleTester();
 ruleTester.run(preferNullish.name, preferNullish, {
   valid: [
     {
+      name: 'named import used as an object',
+      code: dedent`
+        import { optional, nullable, nullish, string } from 'zod/mini';
+        optional.call(nullable(string()));
+      `,
+    },
+    {
       name: 'already using nullish',
       code: dedent`
         import * as z from 'zod/mini';
@@ -43,13 +50,6 @@ ruleTester.run(preferNullish.name, preferNullish, {
       `,
     },
     {
-      name: 'computed wrapper access yields no walkable chain',
-      code: dedent`
-        import * as z from 'zod/mini';
-        z['optional'](z.nullable(z.string()));
-      `,
-    },
-    {
       name: 'wrapper argument passed through a variable',
       code: dedent`
         import * as z from 'zod/mini';
@@ -59,6 +59,41 @@ ruleTester.run(preferNullish.name, preferNullish, {
     },
   ],
   invalid: [
+    {
+      name: 'computed wrapper access',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z['optional'](z.nullable(z.string()));
+      `,
+      errors: [{ messageId: 'preferNullish' }],
+      output: null,
+    },
+    {
+      name: 'comment inside the callee is kept',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z./* keep */optional(z.nullable(z.string()));
+      `,
+      errors: [{ messageId: 'preferNullish' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z./* keep */nullish(z.string());
+      `,
+    },
+    {
+      name: 'namespace call stays one when nullish is also imported by name',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import { nullish } from 'zod/mini';
+        z.optional(z.nullable(z.string()));
+      `,
+      errors: [{ messageId: 'preferNullish' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        import { nullish } from 'zod/mini';
+        z.nullish(z.string());
+      `,
+    },
     {
       name: 'no fix before apply() when the wrappers nest differently from nullish',
       code: dedent`
@@ -145,15 +180,6 @@ ruleTester.run(preferNullish.name, preferNullish, {
       code: dedent`
         import { optional, nullable, string } from 'zod/mini';
         optional(nullable(string()));
-      `,
-      errors: [{ messageId: 'preferNullish' }],
-      output: null,
-    },
-    {
-      name: 'named import used as an object — reported, but renaming the callee would delete the member call',
-      code: dedent`
-        import { optional, nullable, nullish, string } from 'zod/mini';
-        optional.call(nullable(string()));
       `,
       errors: [{ messageId: 'preferNullish' }],
       output: null,

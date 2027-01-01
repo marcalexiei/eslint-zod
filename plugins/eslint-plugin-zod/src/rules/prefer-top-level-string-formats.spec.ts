@@ -130,6 +130,20 @@ const invalid = ZOD_STRING_FORMAT_METHODS.flatMap(({ replacementMethodName, sour
 
 ruleTester.run(preferTopLevelStringFormats.name, preferTopLevelStringFormats, {
   valid: [
+    {
+      name: 'method of a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().parse(input).email();
+      `,
+    },
+    {
+      name: 'what `apply()` returns is unknown',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().apply((schema) => schema).email();
+      `,
+    },
     ...valid,
     {
       name: 'string without supported format method',
@@ -155,16 +169,7 @@ ruleTester.run(preferTopLevelStringFormats.name, preferTopLevelStringFormats, {
       output: null,
     },
     {
-      name: 'apply() before the format — reported without a fix',
-      code: dedent`
-        import * as z from 'zod';
-        z.string().apply((schema) => schema).email();
-      `,
-      errors: [{ messageId: 'preferTopLevelStringFormat' }],
-      output: null,
-    },
-    {
-      name: 'computed factory — reported but not fixed, the chain walker cannot name it',
+      name: 'computed factory — reported without a fix',
       code: dedent`
         import * as z from 'zod';
         z['string']().email();

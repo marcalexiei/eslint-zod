@@ -83,13 +83,16 @@ ruleTester.run(noNumberSchemaWithFinite.name, noNumberSchemaWithFinite, {
       `,
     },
     {
-      name: 'computed factory — reported but not fixed, the chain walker cannot name it',
+      name: 'computed factory',
       code: dedent`
         import * as z from 'zod';
         z['number']().finite();
       `,
       errors: [{ messageId: 'removeFinite' }],
-      output: null,
+      output: dedent`
+        import * as z from 'zod';
+        z['number']();
+      `,
     },
     {
       name: 'parenthesized receiver — reported without a fix',

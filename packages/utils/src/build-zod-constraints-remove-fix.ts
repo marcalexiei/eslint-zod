@@ -1,8 +1,6 @@
-import type { TSESTree } from '@typescript-eslint/types';
-
 import { buildZodChainRemoveMethodFix } from './build-zod-chain-remove-method-fix.js';
-import type { ZodSchemaConstraint } from './collect-zod-schema-constraints.js';
 import type { RuleFix, RuleFixer, SourceCode } from './rule-types.js';
+import type { ZodSchemaConstraint } from './zod-schema.js';
 
 /**
  * The fixes removing `constraints` from a chain: a chained one as its method,
@@ -11,25 +9,22 @@ import type { RuleFix, RuleFixer, SourceCode } from './rule-types.js';
  */
 export function buildZodConstraintsRemoveFix(opts: {
   fixer: RuleFixer;
-  /** Chain items from `collectZodChainMethods`, factory first. */
-  methods: Array<{ name: string; node: TSESTree.CallExpression }>;
-  constraints: Array<ZodSchemaConstraint>;
+  constraints: ReadonlyArray<ZodSchemaConstraint>;
   sourceCode: Pick<SourceCode, 'getAllComments'>;
 }): Array<RuleFix> | null {
-  const { fixer, methods, constraints, sourceCode } = opts;
+  const { fixer, constraints, sourceCode } = opts;
 
   const partialCheck = constraints.some(
-    (constraint) =>
-      constraint.origin === 'check-argument' &&
-      constraints.filter((it) => it.chainIndex === constraint.chainIndex).length !==
-        constraint.argumentCount,
+    ({ origin, call }) =>
+      origin === 'check-argument' &&
+      constraints.filter((it) => it.call === call).length !== call.node.arguments.length,
   );
   if (partialCheck) {
     return null;
   }
 
-  const fixes = [...new Set(constraints.map((it) => it.chainIndex))].map((removeIndex) =>
-    buildZodChainRemoveMethodFix({ fixer, methods, removeIndex, sourceCode }),
+  const fixes = [...new Set(constraints.map((it) => it.call))].map((method) =>
+    buildZodChainRemoveMethodFix({ fixer, method, sourceCode }),
   );
   return fixes.every((fix) => fix !== null) ? fixes : null;
 }

@@ -23,7 +23,7 @@ function mergeOption(defaults: unknown, user: unknown): unknown {
   }
   const merged = { ...defaults };
   for (const [key, value] of Object.entries(user)) {
-    merged[key] = key in defaults ? mergeOption(defaults[key], value) : value;
+    merged[key] = mergeOption(defaults[key], value);
   }
   return merged;
 }

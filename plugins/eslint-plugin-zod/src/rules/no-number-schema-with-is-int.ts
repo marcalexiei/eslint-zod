@@ -24,7 +24,7 @@ export const noNumberSchemaWithIsInt = createZodPluginRule({
   defaultOptions: [],
   create: buildDeprecatedSchemaPropertyCreate({
     scope: zodImportScope,
-    schemaType: NUMBER_FACTORIES,
+    factories: NUMBER_FACTORIES,
     propertyName: 'isInt',
     messageId: 'useFormat',
   }),

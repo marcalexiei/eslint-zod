@@ -1,5 +1,3 @@
-import { AST_NODE_TYPES } from '@typescript-eslint/types';
-
 import type { OptionsWithDefaults } from '../create-rule-creator.js';
 import type { ReportSuggestionArray, RuleContext, RuleFix, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
@@ -21,38 +19,19 @@ export function buildConsistentObjectSchemaTypeCreate(
   options: Readonly<OptionsWithDefaults<[ConsistentObjectSchemaTypeOptions]>>,
 ) => RuleListener {
   return function create(context, [{ allow: allowedList }]) {
-    const { createSchemaVisitor, getZodChainFactory } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
-
-    return createSchemaVisitor({
-      schemaType: ZOD_OBJECT_METHODS,
-      onSchema(node, { schemaType }): void {
-        if (allowedList.includes(schemaType)) {
+    return scope.read(context).visitSchemas({
+      factory: ZOD_OBJECT_METHODS,
+      onSchema({ node, factory, factoryCall }): void {
+        if (allowedList.includes(factory)) {
           return;
         }
-
-        const { callee } = node;
-
-        // A call of a call (`z.object({})()`) is left alone.
-        if (
-          callee.type !== AST_NODE_TYPES.Identifier &&
-          callee.type !== AST_NODE_TYPES.MemberExpression
-        ) {
-          return;
-        }
-
-        // The factory, not `node.callee`: that is the outermost call (`.optional` in `z.object({}).optional()`).
-        // Only `<namespace>.<factory>` can be renamed in place.
-        const factory = getZodChainFactory(node)?.member;
-        const factoryName =
-          factory?.object.type === AST_NODE_TYPES.Identifier ? factory.property : null;
+        // The factory, not `node.callee`: that is the last call (`.optional` in `z.object({}).optional()`).
+        const factoryName = factoryCall.member?.property;
 
         context.report({
           node,
           messageId: 'consistentMethod',
-          data: { actual: schemaType, allowedList: allowedList.join(',') },
+          data: { actual: factory, allowedList: allowedList.join(',') },
           suggest: factoryName
             ? allowedList.map<ReportSuggestionArray<MessageIds>[number]>((it) => ({
                 messageId: 'useMethod',

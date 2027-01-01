@@ -2,13 +2,12 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { findVariable } from '../find-variable.js';
-import { getIdentifierValue } from '../get-binding-initializer.js';
+import { isNeverReassigned } from '../get-binding-initializer.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
 import { hasCommentInRange } from '../has-comment-in-range.js';
-import type { RuleContext, RuleFix, RuleListener, ScopeVariable } from '../rule-types.js';
+import type { RuleContext, RuleFix, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
-import { ZOD_NON_SCHEMA_PRODUCING_METHODS } from '../zod-non-schema-producing-methods.js';
-import { isZodSchemaFactoryName } from '../zod-schema-factory-names.js';
+import type { ZodImport } from '../zod-schema.js';
 
 type MessageIds = 'preferValidate' | 'useValidate';
 
@@ -30,6 +29,10 @@ function isPropertyName(node: TSESTree.Identifier): boolean {
   return !parent.computed && node === (isMember ? parent.property : parent.key);
 }
 
+function isOptionalCall({ optional, callee }: TSESTree.CallExpression): boolean {
+  return optional || (callee.type === AST_NODE_TYPES.MemberExpression && callee.optional);
+}
+
 /**
  * How a plugin's Zod entry point exposes validation.
  * `schema-method` (`zod`) has `.validate()` and the `.spa()` alias.
@@ -47,56 +50,12 @@ export function buildPreferValidateCreate(
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
     const { sourceCode } = context;
-    const tracker = scope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
+    const file = scope.read(context);
+    if (file.imports.length === 0) {
+      return {};
+    }
     const calls: Array<TSESTree.CallExpression> = [];
     const identifiers = new Set<string>();
-
-    function variable(node: TSESTree.Identifier): ScopeVariable | null {
-      return findVariable(sourceCode.getScope(node), node.name);
-    }
-
-    function schemaSource(
-      node: TSESTree.Node,
-      seen = new Set<TSESTree.Node>(),
-    ): TSESTree.ImportDeclaration | undefined {
-      if (node.type === AST_NODE_TYPES.Identifier) {
-        const init = getIdentifierValue(sourceCode, node);
-        if (!init || seen.has(init)) {
-          return undefined;
-        }
-        seen.add(init);
-        return schemaSource(init, seen);
-      }
-      if (node.type !== AST_NODE_TYPES.CallExpression || node.optional) {
-        return undefined;
-      }
-      const imported = tracker.resolveZodExport(node.callee);
-      if (imported && isZodSchemaFactoryName(imported.name)) {
-        return imported.declaration;
-      }
-      if (node.callee.type !== AST_NODE_TYPES.MemberExpression || node.callee.optional) {
-        return undefined;
-      }
-      const name = getStaticPropertyName(node.callee);
-      if (
-        !name ||
-        // apply() returns the callback's result, which need not be a schema.
-        name === 'apply' ||
-        name === 'isOptional' ||
-        name === 'isNullable' ||
-        (name === 'meta' && node.arguments.length === 0) ||
-        ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(name)
-      ) {
-        return undefined;
-      }
-      // Nested factory namespaces: z.iso.date(), z.coerce.number().
-      const namespace =
-        tracker.resolveZodExport(node.callee.object) ??
-        tracker.resolveZodImport(node.callee.object);
-      return namespace && (namespace.name === 'iso' || namespace.name === 'coerce')
-        ? namespace.declaration
-        : schemaSource(node.callee.object, seen);
-    }
 
     function accessorStart(node: TSESTree.MemberExpression): number {
       // Parentheses can surround both the receiver and a computed property.
@@ -104,6 +63,10 @@ export function buildPreferValidateCreate(
         filter: (it) => it.value === (node.computed ? '[' : '.'),
       });
       return (token ?? node.property).range[0];
+    }
+
+    function removeAccessor(node: TSESTree.MemberExpression): Edit {
+      return { range: [accessorStart(node), node.range[1]], text: '' };
     }
 
     // eslint-disable-next-line complexity -- predates the size limits
@@ -151,26 +114,15 @@ export function buildPreferValidateCreate(
     }
 
     function validationTarget(
-      declaration: TSESTree.ImportDeclaration,
+      source: ZodImport,
       name: string,
       at: TSESTree.Node,
     ): { text: string; edit?: Edit } {
-      const accessible = tracker
-        .getZodImportBindings()
-        .filter(
-          (item) =>
-            item.declaration.source.value === declaration.source.value &&
-            findVariable(sourceCode.getScope(at), item.local.name)?.defs[0]?.node ===
-              item.local.parent,
-        );
-      const named = accessible.find((item) => item.name === name);
-      if (named) {
-        return { text: named.local.name };
+      const text = file.getExportText(name, at, source);
+      if (text) {
+        return { text };
       }
-      const namespace = accessible.find((item) => item.name === '*');
-      if (namespace) {
-        return { text: `${namespace.local.name}.${name}` };
-      }
+      const { declaration } = source;
       let local = name;
       let suffix = 2;
       while (identifiers.has(local)) {
@@ -195,14 +147,11 @@ export function buildPreferValidateCreate(
 
     // eslint-disable-next-line complexity -- predates the size limits
     function check(call: TSESTree.CallExpression): void {
-      if (call.optional) {
+      if (isOptionalCall(call)) {
         return;
       }
-      const imported = tracker.resolveZodExport(call.callee);
+      const imported = file.resolveExport(call.callee);
       const member = call.callee.type === AST_NODE_TYPES.MemberExpression ? call.callee : undefined;
-      if (member?.optional) {
-        return;
-      }
       const name = imported?.name ?? (member ? getStaticPropertyName(member) : null);
       if (
         name !== 'safeParse' &&
@@ -211,9 +160,16 @@ export function buildPreferValidateCreate(
       ) {
         return;
       }
-      const schema = imported ? call.arguments[0] : member?.object;
-      const declaration = imported ? imported.declaration : schema && schemaSource(schema);
-      if (!declaration || !schema || call.arguments.length < (imported ? 2 : 1)) {
+      const receiver = !imported && member ? file.resolveSchema(member.object) : null;
+      const source = (imported ?? receiver)?.source;
+      if (
+        !source ||
+        // v3 has no `validate`.
+        source.declaration.source.value === 'zod/v3' ||
+        call.arguments.length < (imported ? 2 : 1) ||
+        // `validate(z.string?.(), data)` would no longer short-circuit.
+        receiver?.calls.some(({ node }) => isOptionalCall(node))
+      ) {
         return;
       }
       const async = name !== 'safeParse';
@@ -225,15 +181,11 @@ export function buildPreferValidateCreate(
       const edits: Array<Edit> = [];
       const direct = isSuccessRead(result);
       if (direct) {
-        edits.push({
-          range: [accessorStart(direct), direct.range[1]],
-          text: '',
-        });
+        edits.push(removeAccessor(direct));
       } else {
         const declarator = result.parent;
         if (
           declarator.type !== AST_NODE_TYPES.VariableDeclarator ||
-          declarator.init !== result ||
           declarator.parent.parent.type === AST_NODE_TYPES.ExportNamedDeclaration
         ) {
           return;
@@ -256,11 +208,8 @@ export function buildPreferValidateCreate(
           }
           edits.push({ range: id.range, text: sourceCode.getText(property.value) });
         } else if (id.type === AST_NODE_TYPES.Identifier) {
-          const found = variable(id);
-          if (
-            found?.defs.length !== 1 ||
-            found.references.some((reference) => reference.isWrite() && reference.identifier !== id)
-          ) {
+          const found = findVariable(sourceCode.getScope(id), id.name);
+          if (found?.defs.length !== 1 || !isNeverReassigned(found)) {
             return;
           }
           const reads = found.references.filter((reference) => reference.isRead());
@@ -275,10 +224,7 @@ export function buildPreferValidateCreate(
             if (!read) {
               return;
             }
-            edits.push({
-              range: [accessorStart(read), read.range[1]],
-              text: '',
-            });
+            edits.push(removeAccessor(read));
           }
         } else {
           return;
@@ -293,9 +239,9 @@ export function buildPreferValidateCreate(
           text: member.computed ? `'${replacement}'` : replacement,
         });
       } else {
-        const target = validationTarget(declaration, replacement, call);
+        const target = validationTarget(source, replacement, call);
         if (target.edit) {
-          unsupported = !tracker.acceptsNamedZodImports(declaration);
+          unsupported = !file.acceptsNamedImports(source.declaration);
           edits.push(target.edit);
         }
         if (imported) {
@@ -337,12 +283,6 @@ export function buildPreferValidateCreate(
     }
 
     return {
-      ImportDeclaration(node): void {
-        // v3 has no `validate`, so its imports are left alone.
-        if (node.source.value !== 'zod/v3') {
-          tracker.importDeclarationListener(node);
-        }
-      },
       Identifier(node): void {
         // `obj.validate` is not a binding and must not push the import to `validate2`.
         if (!isPropertyName(node)) {

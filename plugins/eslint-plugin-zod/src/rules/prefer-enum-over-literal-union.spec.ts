@@ -83,13 +83,6 @@ ruleTester.run(preferEnumOverLiteralUnion.name, preferEnumOverLiteralUnion, {
       `,
     },
     {
-      name: 'computed union access yields no walkable chain',
-      code: dedent`
-        import * as z from 'zod';
-        z['union']([z.literal('foo'), z.literal('bar')]);
-      `,
-    },
-    {
       name: 'members passed through a variable instead of an array literal',
       code: dedent`
         import * as z from 'zod';
@@ -113,6 +106,14 @@ ruleTester.run(preferEnumOverLiteralUnion.name, preferEnumOverLiteralUnion, {
     },
   ],
   invalid: [
+    {
+      name: 'computed union access — reported without a suggestion',
+      code: dedent`
+        import * as z from 'zod';
+        z['union']([z.literal('foo'), z.literal('bar')]);
+      `,
+      errors: [{ messageId: 'useEnum' }],
+    },
     {
       name: 'no fix when a variable holding the union reads its options',
       code: dedent`

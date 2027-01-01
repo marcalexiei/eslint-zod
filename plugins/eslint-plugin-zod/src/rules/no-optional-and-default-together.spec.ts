@@ -130,7 +130,7 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
         `,
     },
     {
-      name: 'computed factory access yields no walkable chain',
+      name: 'computed factory access',
       code: dedent`
           import * as z from 'zod';
           z['string']();
@@ -190,6 +190,21 @@ ruleTester.run(noOptionalAndDefaultTogether.name, noOptionalAndDefaultTogether, 
     },
   ],
   invalid: [
+    {
+      name: 'property of a local schema',
+      code: dedent`
+        import * as z from 'zod';
+        const user = z.object({ a: z.string() });
+        user.shape.a.optional().default('x');
+      `,
+      options: [{ preferredMethod: 'default' }],
+      errors: [{ messageId: 'noOptionalAndDefaultTogetherRemoveMethod' }],
+      output: dedent`
+        import * as z from 'zod';
+        const user = z.object({ a: z.string() });
+        user.shape.a.default('x');
+      `,
+    },
     {
       name: 'a pair on a const binding that is parsed is reported once',
       code: dedent`

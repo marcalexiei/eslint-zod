@@ -77,7 +77,7 @@ one configured with `export` in the [`importSources` setting](../../README.md#im
 
 Analysis is local and does not require TypeScript type information.
 Schema methods are recognized on inline Zod schemas and immutable local schema bindings or aliases.
-Imported schemas, parameter schemas, reassigned bindings, dynamic property names, optional chains, and unawaited promise chains are not analyzed.
+Imported schemas, parameter schemas, reassigned bindings, dynamic property names, optional calls (`schema?.safeParse(data)`), and unawaited promise chains are not analyzed.
 
 Stored parse results are ignored when they escape, are exported, are reassigned, have an explicit type annotation, or are used beyond reading `success`.
 Destructuring with defaults, rest properties, or additional properties is ignored.

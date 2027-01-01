@@ -20,3 +20,13 @@ export function getStaticPropertyName(
   }
   return null;
 }
+
+/** The property of an object literal holding `name`: the last one, as it overrides the others. */
+export function findStaticProperty(
+  object: TSESTree.ObjectExpression,
+  name: string,
+): TSESTree.Property | undefined {
+  return object.properties
+    .filter((it) => it.type === AST_NODE_TYPES.Property)
+    .findLast((it) => getStaticPropertyName(it) === name);
+}

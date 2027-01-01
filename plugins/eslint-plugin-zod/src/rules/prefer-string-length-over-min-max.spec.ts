@@ -122,13 +122,6 @@ ruleTester.run(preferStringLengthOverMinMax.name, preferStringLengthOverMinMax, 
       `,
     },
     {
-      name: 'a computed chain member is not analyzed',
-      code: dedent`
-        import * as z from 'zod';
-        z['string']().min(3).max(3)
-      `,
-    },
-    {
       name: 'not a zod import',
       code: dedent`
         import { string } from 'not-zod';
@@ -147,6 +140,18 @@ ruleTester.run(preferStringLengthOverMinMax.name, preferStringLengthOverMinMax, 
       output: dedent`
         import * as z from 'zod';
         z.coerce.string().length(3)
+      `,
+    },
+    {
+      name: 'computed factory',
+      code: dedent`
+        import * as z from 'zod';
+        z['string']().min(3).max(3)
+      `,
+      errors: [{ messageId: 'preferStringLength' }],
+      output: dedent`
+        import * as z from 'zod';
+        z['string']().length(3)
       `,
     },
     {

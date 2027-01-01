@@ -1,5 +1,3 @@
-import { getZodSchemaFactoryName } from '@eslint-zod/utils';
-import type { ZodSchemaMeta } from '@eslint-zod/utils';
 import type { ZodNumberFactoryName } from '@eslint-zod/zod-api';
 
 /** Number factories that accept only safe integers, so `.int()` and `.safe()` add nothing to them. */
@@ -20,10 +18,5 @@ export const NON_INTEGER_NUMBER_FACTORIES = [
 export const NUMBER_FACTORIES: ReadonlyArray<string> = [
   ...NON_INTEGER_NUMBER_FACTORIES,
   ...INTEGER_NUMBER_FACTORIES,
+  'coerce.number',
 ];
-
-/** Whether a detected chain builds a `ZodNumber`, `z.coerce.number()` included. */
-export function isNumberSchema(meta: ZodSchemaMeta): boolean {
-  const factory = getZodSchemaFactoryName(meta);
-  return factory !== null && NUMBER_FACTORIES.includes(factory);
-}

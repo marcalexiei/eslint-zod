@@ -3,18 +3,21 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { buildZodConstraintsRemoveFix } from '../build-zod-constraints-remove-fix.js';
-import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
-import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
 import { findVariable } from '../find-variable.js';
 import { followArgumentValue } from '../get-binding-initializer.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
-import { hasOpaqueZodCheck } from '../has-opaque-zod-check.js';
+import { mayRewriteZodValueBetween } from '../has-opaque-zod-check.js';
+import { isFunctionNode } from '../is-function-node.js';
 import { mayAcceptUndefined } from '../may-accept-undefined.js';
 import { readIntegerLiteralValue } from '../read-integer-literal-value.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
 import type { RuleContext, RuleListener, SourceCode } from '../rule-types.js';
-import type { ZodSchemaImportTracker } from '../track-zod-schema-imports.js';
-import { canonicalizeZodConstraintName, isZodChainedCheckName } from '../zod-check-vocabulary.js';
+import {
+  canonicalizeZodConstraintName,
+  getZodCheckDescriptor,
+  isZodChainedCheckName,
+} from '../zod-check-vocabulary.js';
+import type { ZodFile } from '../zod-file.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 import {
   METADATA_DROPPING_METHODS,
@@ -22,6 +25,7 @@ import {
   mayWriteZodMetadataId,
 } from '../zod-metadata.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
+import { isZodCheckMethodName } from '../zod-schema.js';
 import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
 
 /** The fix repeats the element schema once per item, so a large count is left to the author. */
@@ -29,40 +33,14 @@ const MAX_FIXABLE_LENGTH = 10;
 
 type MessageIds = 'preferTuple';
 
-/** The kind of length constraint applied to a `z.array(...)` schema. */
-type LengthConstraintKind = 'length' | 'min' | 'max';
-
-/**
- * Length constraints by canonical name.
- * Both API styles reduce to these via `canonicalizeZodConstraintName`,
- * so chained methods `.length()` / `.min()` / `.max()`, `zod`)
- * and standalone checks (`z.length()` / `z.minLength()` / `z.maxLength()`, `zod/mini`)
- * are matched by the same three entries.
- */
-const LENGTH_CONSTRAINT_KINDS: ReadonlyMap<string, LengthConstraintKind> = new Map<
-  ZodExportName,
-  LengthConstraintKind
->([
-  ['length', 'length'],
-  ['minLength', 'min'],
-  ['maxLength', 'max'],
-]);
-
-interface LengthCandidate {
-  kind: LengthConstraintKind;
-  constraint: ZodSchemaConstraint;
-  /** The AST node of the count argument (e.g. the `2` in `.length(2)`). */
-  countArgument: TSESTree.Node | null;
-}
-
 interface RepeatState {
-  tracker: Pick<ZodSchemaImportTracker, 'resolveZodExport' | 'resolveZodSchema'>;
+  file: Pick<ZodFile, 'resolveExport' | 'resolveSchema'>;
   sourceCode: Readonly<SourceCode>;
   /** Verdicts on nodes every copy shares, so one used twice is walked once. */
   settled: Map<TSESTree.Node, boolean>;
 }
 
-/** Schema methods trusted on a receiver the tracker cannot resolve, such as an imported schema. */
+/** Schema methods trusted on a receiver that cannot be resolved, such as an imported schema. */
 const RECEIVER_METHODS: ReadonlySet<string> = new Set([
   ...METADATA_DROPPING_METHODS,
   ...ZOD_MUTATING_CHECK_NAMES,
@@ -117,10 +95,10 @@ function isGlobalBuiltin(
 }
 
 /** The zod export or schema method a call names, `null` for any other call. */
-function getZodCallName(call: TSESTree.CallExpression, { tracker }: RepeatState): string | null {
+function getZodCallName(call: TSESTree.CallExpression, { file }: RepeatState): string | null {
   const { callee } = call;
   if (callee.type === AST_NODE_TYPES.Identifier) {
-    return tracker.resolveZodExport(callee)?.name ?? null;
+    return file.resolveExport(callee)?.name ?? null;
   }
   const name =
     callee.type === AST_NODE_TYPES.MemberExpression ? getStaticPropertyName(callee) : null;
@@ -129,8 +107,8 @@ function getZodCallName(call: TSESTree.CallExpression, { tracker }: RepeatState)
       isZodChainedCheckName(name) ||
       isZodCheckMethodName(name) ||
       isZodMetadataWritingMethod(name) ||
-      tracker.resolveZodExport(callee) !== null ||
-      tracker.resolveZodSchema(call) !== null)
+      file.resolveExport(callee) !== null ||
+      file.resolveSchema(call) !== null)
     ? name
     : null;
 }
@@ -150,15 +128,6 @@ function isSharedNodeRepeatable(
   const result = walk(node);
   state.settled.set(node, result);
   return result;
-}
-
-function isFunction(
-  node: TSESTree.Node,
-): node is TSESTree.ArrowFunctionExpression | TSESTree.FunctionExpression {
-  return (
-    node.type === AST_NODE_TYPES.ArrowFunctionExpression ||
-    node.type === AST_NODE_TYPES.FunctionExpression
-  );
 }
 
 /**
@@ -195,7 +164,7 @@ function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
           const getter = followArgumentValue(state.sourceCode, argument);
           return (
             getter !== null &&
-            isFunction(getter) &&
+            isFunctionNode(getter) &&
             isSharedNodeRepeatable(getter.body, state, walk)
           );
         });
@@ -203,14 +172,11 @@ function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
       const checks = isZodCheckMethodName(name);
       const copiedIndex = CHECK_COPYING_EXPORTS.get(name);
       return node.arguments.every((argument, index) => {
-        if (
-          checks ||
-          (index === copiedIndex && state.tracker.resolveZodExport(node.callee) !== null)
-        ) {
+        if (checks || (index === copiedIndex && state.file.resolveExport(node.callee) !== null)) {
           const value = followArgumentValue(state.sourceCode, argument);
           return (
             value !== null &&
-            (isFunction(value) ||
+            (isFunctionNode(value) ||
               (value.type === AST_NODE_TYPES.CallExpression &&
                 isSharedNodeRepeatable(value, state, walk)))
           );
@@ -268,7 +234,7 @@ function isRepeatable(node: TSESTree.Node, state: RepeatState): boolean {
  * Builds the `create` function for the `prefer-tuple-over-array-length` rule.
  *
  * Detection is API-style agnostic:
- * length constraints are collected via `collectZodSchemaConstraints`,
+ * length constraints are read from `ZodSchema#constraints`,
  * so chained methods (`.length()` / `.min()` / `.max()`, `zod`)
  * and standalone checks passed to `.check(...)` (`z.length()` / `z.minLength()` / `z.maxLength()`, `zod/mini`)
  * are recognized by the same logic, whichever style the plugin's API uses.
@@ -277,120 +243,54 @@ export function buildPreferTupleOverArrayLengthCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const tracker = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-      sourceCode: context.sourceCode,
-    });
-    const {
-      createSchemaVisitor,
-      collectZodChainMethods,
-      collectZodSchemaConstraints,
-      isZodFactoryChainItem,
-    } = tracker;
+    const file = scope.read(context);
 
-    return createSchemaVisitor({
-      schemaType: 'array',
-      onSchema(node, zodSchemaMeta): void {
-        const methods = collectZodChainMethods(node);
-        // After a property access (`z.array(x).element.length(2)`) the checks are another schema's.
-        const head = methods.at(0);
-        if (!head || !isZodFactoryChainItem(head)) {
-          return;
-        }
-
-        const allConstraints = collectZodSchemaConstraints(node);
+    return file.visitSchemas({
+      factory: 'array',
+      onSchema(schema): void {
+        const { node, factoryCall, typeEnd } = schema;
         // `z.array(x).array().min(2)`: past a type-changing method the checks bound another schema.
-        const typeChangeAt = allConstraints.findIndex(
-          (it) => it.origin === 'chained' && ZOD_TYPE_CHANGING_METHODS.includes(it.name),
-        );
-        const constraints =
-          typeChangeAt === -1 ? allConstraints : allConstraints.slice(0, typeChangeAt);
+        const constraints = schema.constraints.filter((it) => it.callIndex < typeEnd);
 
-        const candidates: Array<LengthCandidate> = [];
-        for (const constraint of constraints) {
+        const bounds = constraints.flatMap((constraint) => {
           const canonical = canonicalizeZodConstraintName(constraint, 'array');
-          const candidateKind =
-            canonical === null ? undefined : LENGTH_CONSTRAINT_KINDS.get(canonical);
-          if (candidateKind) {
-            candidates.push({
-              kind: candidateKind,
-              constraint,
-              countArgument: constraint.node.arguments.at(0) ?? null,
-            });
-          }
-        }
+          const bound = getZodCheckDescriptor(canonical)?.bound;
+          const count = readIntegerLiteralValue(constraint.node.arguments.at(0) ?? null);
+          // `nonempty` has a fixed value, and on its own is left alone.
+          return bound?.domain === 'length' && bound.fixedValue === undefined
+            ? [{ kind: bound.kind, constraint, count }]
+            : [];
+        });
 
-        // Nothing to flag. (`nonempty` on its own is left alone.)
-        if (candidates.length === 0) {
+        if (bounds.length === 0) {
           return;
         }
 
-        // `.nonempty()` is itself a typed length constraint:
-        // a fix that keeps it would produce a tuple carrying a method tuples don't have.
-        const hasNonempty = constraints.some((it) => it.name === 'nonempty');
-
-        const lengthCandidates = candidates.filter((it) => it.kind === 'length');
-        const minCandidates = candidates.filter((it) => it.kind === 'min');
-        const maxCandidates = candidates.filter((it) => it.kind === 'max');
-
-        // Decide the reported kind, where the element count comes from,
-        // and which constraints the autofix removes (`null` → report-only).
-        let kind: LengthConstraintKind;
-        let countArgument: TSESTree.Node | null;
-        let removable: Array<ZodSchemaConstraint> | null;
-
-        if (candidates.length === 1 && lengthCandidates.length === 1 && !hasNonempty) {
-          // `length(n)` sole → fixed-length tuple.
-          const [only] = lengthCandidates;
-          kind = 'length';
-          ({ countArgument } = only);
-          removable = [only.constraint];
-        } else if (
-          candidates.length === 2 &&
-          minCandidates.length === 1 &&
-          maxCandidates.length === 1 &&
-          !hasNonempty
-        ) {
-          // min + max with equal literal bounds ≡ exact length → fixed tuple.
-          const [min] = minCandidates;
-          const [max] = maxCandidates;
-          const minValue = readIntegerLiteralValue(min.countArgument);
-          const maxValue = readIntegerLiteralValue(max.countArgument);
-
-          kind = 'length';
-          ({ countArgument } = min);
-          removable =
-            minValue !== null && minValue === maxValue ? [min.constraint, max.constraint] : null;
-        } else if (candidates.length === 1 && minCandidates.length === 1 && !hasNonempty) {
-          // `min(n)` sole → rest tuple.
-          const [only] = minCandidates;
-          kind = 'min';
-          ({ countArgument } = only);
-          removable = [only.constraint];
-        } else {
-          // `max()` alone, several constraints, or a `nonempty()` companion → report-only.
-          const chosen = lengthCandidates.at(0) ?? candidates[0];
-          ({ kind, countArgument } = chosen);
-          removable = null;
-        }
+        const [{ kind, count }] = bounds;
+        const min = bounds.find((it) => it.kind === 'lower');
+        const max = bounds.find((it) => it.kind === 'upper');
+        const isEqualPair = bounds.length === 2 && min !== undefined && min.count === max?.count;
+        // `min(n)` alone is a rest tuple, `length(n)` or an equal pair a fixed one; the rest is report-only.
+        const hasRest = bounds.length === 1 && kind === 'lower';
+        const hasTupleForm =
+          (bounds.length === 1 ? kind !== 'upper' : isEqualPair) &&
+          // A tuple has no `.nonempty()`.
+          !constraints.some((it) => it.name === 'nonempty');
+        const removable = bounds.map((it) => it.constraint);
 
         context.report({
           node,
           messageId: 'preferTuple',
           fix(fixer) {
             // What follows may not exist on the tuple the fix builds.
-            if (readsZodSchemaKind(context.sourceCode, head.node)) {
+            if (readsZodSchemaKind(context.sourceCode, factoryCall.node)) {
               return null;
             }
 
-            // `max` has no behavior-preserving tuple form,
-            // and `removable` is null when the constraints don't reduce to a single length.
-            if (kind === 'max' || removable === null) {
+            if (!hasTupleForm) {
               return null;
             }
 
-            const count = readIntegerLiteralValue(countArgument);
             if (count === null || count > MAX_FIXABLE_LENGTH) {
               return null;
             }
@@ -402,33 +302,22 @@ export function buildPreferTupleOverArrayLengthCreate(
 
             // The tuple checks its length first: a check that rewrites the array before the bound
             // (`.overwrite(dedupe).min(2)`) would then run after it.
-            const lastRemovable = Math.max(...removable.map((it) => constraints.indexOf(it)));
-            if (
-              constraints
-                .slice(0, lastRemovable)
-                .some((it) => ZOD_MUTATING_CHECK_NAMES.includes(it.name)) ||
-              hasOpaqueZodCheck({
-                methods,
-                constraints,
-                fromChainIndex: 1,
-                toChainIndex: Math.max(...removable.map((it) => it.chainIndex)),
-              })
-            ) {
+            if (removable.some((it) => mayRewriteZodValueBetween(schema, null, it))) {
               return null;
             }
 
             // Bail on named imports (e.g. `array(...)`):
             // rewriting to `tuple(...)` would require a `tuple` import we cannot safely add.
-            if (zodSchemaMeta.schemaDecl === 'named') {
+            if (!factoryCall.member) {
               return null;
             }
 
             // Need exactly one argument (the element schema) to build the tuple.
-            if (!head.member || head.node.arguments.length !== 1) {
+            if (factoryCall.node.arguments.length !== 1) {
               return null;
             }
 
-            const [element] = head.node.arguments;
+            const [element] = factoryCall.node.arguments;
             if (element.type === AST_NODE_TYPES.SpreadElement) {
               return null;
             }
@@ -436,14 +325,13 @@ export function buildPreferTupleOverArrayLengthCreate(
             // A tuple lets trailing items be left out when their schema takes `undefined`.
             if (
               count > 0 &&
-              mayAcceptUndefined(element, { tracker, sourceCode: context.sourceCode })
+              mayAcceptUndefined(element, { file, sourceCode: context.sourceCode })
             ) {
               return null;
             }
 
             const removeFixes = buildZodConstraintsRemoveFix({
               fixer,
-              methods,
               constraints: removable,
               sourceCode: context.sourceCode,
             });
@@ -452,11 +340,11 @@ export function buildPreferTupleOverArrayLengthCreate(
             }
 
             // The tuple evaluates the element once per copy instead of once.
-            const copies = kind === 'min' ? count + 1 : count;
+            const copies = hasRest ? count + 1 : count;
             if (
               copies !== 1 &&
               !isRepeatable(element, {
-                tracker,
+                file,
                 sourceCode: context.sourceCode,
                 settled: new Map(),
               })
@@ -468,10 +356,10 @@ export function buildPreferTupleOverArrayLengthCreate(
             const items = Array.from({ length: count }, () => elementText).join(', ');
             // `min(n)` → a rest tuple `z.tuple([el × n], el)` (at least n items);
             // `length(n)` → a fixed tuple `z.tuple([el × n])`.
-            const tupleArguments = kind === 'min' ? `[${items}], ${elementText}` : `[${items}]`;
+            const tupleArguments = hasRest ? `[${items}], ${elementText}` : `[${items}]`;
 
             return [
-              fixer.replaceText(head.member.property, 'tuple'),
+              fixer.replaceText(factoryCall.member.property, 'tuple'),
               fixer.replaceText(element, tupleArguments),
               ...removeFixes,
             ];

@@ -55,11 +55,11 @@ z.int32().int().min(1);
 z.int32().min(1);
 ```
 
-The removal works with named imports too, and is withheld only when a comment would be dropped or the receiver is parenthesized.
+The removal works with named imports too, and is withheld only when a comment would be dropped, the receiver is parenthesized or the method name is computed.
 The rewrite reports but does **not** fix these cases, because the replacement cannot be written safely:
 
 - A named import (`import { number } from 'zod'; number().int()`) — the fix would need a new import for the top-level factory
-- A chain reached through a computed member (`z['number']().int()`), which the chain walker cannot name
+- A factory or method with a computed name (`z['number']().int()`)
 - A factory called with arguments (`z.number({ error: '…' }).int()`), which the replacement would drop
 - A type-changing method before the deprecated one, which the replacement would then run ahead of
 

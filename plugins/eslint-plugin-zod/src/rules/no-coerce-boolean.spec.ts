@@ -158,11 +158,15 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
         z.coerce['boolean']();
       `,
     ),
-    report(
-      'method called after a property access — reported without a suggestion',
+    suggest(
+      'method called after a property access',
       dedent`
         import * as z from 'zod';
         z.coerce.boolean().safeParse(input).success.toString();
+      `,
+      dedent`
+        import * as z from 'zod';
+        z.stringbool().safeParse(input).success.toString();
       `,
     ),
     report(

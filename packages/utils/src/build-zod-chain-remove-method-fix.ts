@@ -1,32 +1,25 @@
 import type { TSESTree } from '@typescript-eslint/types';
-import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { hasCommentInRange } from './has-comment-in-range.js';
 import { hasParenthesizedReceiver } from './has-parenthesized-receiver.js';
 import type { RuleFix, RuleFixer, SourceCode } from './rule-types.js';
+import type { ZodCall } from './zod-schema.js';
 
 /**
- * Remove one call from a zod method chain, e.g. `z.number().min(0).finite()` → `z.number().min(0)`.
- * `null` when the call's receiver is parenthesized (`(z.number()).finite()`) or a comment sits in the removed text.
+ * Remove one method from a chain, e.g. `z.number().min(0).finite()` → `z.number().min(0)`.
+ * `null` for a computed name, a parenthesized receiver (`(z.number()).finite()`), or when a comment would be dropped.
  */
 export function buildZodChainRemoveMethodFix(opts: {
   fixer: RuleFixer;
-  methods: Array<{ name: string; node: TSESTree.CallExpression }>;
-  removeIndex: number;
+  /** A method, never the factory. */
+  method: ZodCall;
   sourceCode: Pick<SourceCode, 'getAllComments'>;
 }): RuleFix | null {
-  const { fixer, methods, removeIndex, sourceCode } = opts;
-  const prev = removeIndex > 0 ? methods.at(removeIndex - 1)?.node : undefined;
-  const toRemove = methods.at(removeIndex)?.node;
-  if (
-    !prev ||
-    !toRemove ||
-    (toRemove.callee.type === AST_NODE_TYPES.MemberExpression &&
-      hasParenthesizedReceiver(toRemove.callee))
-  ) {
+  const { fixer, method, sourceCode } = opts;
+  const { member, node } = method;
+  if (!member || hasParenthesizedReceiver(member)) {
     return null;
   }
-
-  const range: TSESTree.Range = [prev.range[1], toRemove.range[1]];
+  const range: TSESTree.Range = [member.object.range[1], node.range[1]];
   return hasCommentInRange(sourceCode, range) ? null : fixer.removeRange(range);
 }

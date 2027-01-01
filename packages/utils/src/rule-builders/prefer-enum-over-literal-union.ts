@@ -10,38 +10,28 @@ export function buildPreferEnumOverLiteralUnionCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<'useEnum'>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, detectZodSchemaRootNode, collectZodChainMethods } =
-      scope.createTracker({ kind: 'value', settings: context.settings });
+    const file = scope.read(context);
 
     /** A bare `z.literal('…')`'s source text: a chained method or a params argument would be lost. */
     function literalText(element: TSESTree.ArrayExpression['elements'][number]): string | null {
+      const literal = element && file.getChain(element);
       if (
-        element?.type !== AST_NODE_TYPES.CallExpression ||
-        detectZodSchemaRootNode(element)?.schemaType !== 'literal' ||
-        collectZodChainMethods(element).length !== 1 ||
-        element.arguments.length !== 1
+        literal?.factory !== 'literal' ||
+        literal.calls.length !== 1 ||
+        literal.node.arguments.length !== 1
       ) {
         return null;
       }
-      const [argument] = element.arguments;
+      const [argument] = literal.node.arguments;
       return argument.type === AST_NODE_TYPES.Literal && typeof argument.value === 'string'
         ? argument.raw
         : null;
     }
 
-    return createSchemaVisitor({
-      schemaType: 'union',
-      onSchema(node, zodSchemaMeta): void {
-        const methods = collectZodChainMethods(node);
-        const union = methods.find((it) => it.name === 'union');
-
-        if (!union) {
-          return;
-        }
-
-        const unionNode = union.node;
-
-        const unionArgument = unionNode.arguments.at(0);
+    return file.visitSchemas({
+      factory: 'union',
+      onSchema({ node, factoryCall }): void {
+        const unionArgument = factoryCall.node.arguments.at(0);
         if (
           unionArgument?.type !== AST_NODE_TYPES.ArrayExpression ||
           unionArgument.elements.length === 0
@@ -58,12 +48,9 @@ export function buildPreferEnumOverLiteralUnionCreate(
           node,
           messageId: 'useEnum',
           fix(fixer) {
+            const callee = factoryCall.member;
             // What follows may not exist on the enum the fix builds.
-            if (readsZodSchemaKind(context.sourceCode, union.node)) {
-              return null;
-            }
-
-            if (zodSchemaMeta.schemaDecl === 'named' || !union.member) {
+            if (!callee || readsZodSchemaKind(context.sourceCode, factoryCall.node)) {
               return null;
             }
 
@@ -73,7 +60,7 @@ export function buildPreferEnumOverLiteralUnionCreate(
             }
 
             return [
-              fixer.replaceText(union.member.property, 'enum'),
+              fixer.replaceText(callee.property, 'enum'),
               fixer.replaceText(unionArgument, `[${zodLiteralStrings.join(', ')}]`),
             ];
           },

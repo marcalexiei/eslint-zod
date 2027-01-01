@@ -4,17 +4,11 @@ import { buildPreferTopLevelFactoryCreate } from '@eslint-zod/utils/rule-pattern
 
 import { createZodPluginRule } from '../meta.js';
 
-const TOP_LEVEL_STRING_FORMATS_URL = 'https://zod.dev/v4?id=top-level-string-formats';
-
 interface Options {
   ignore?: ReadonlyArray<ZodStringFormatMethodName>;
 }
 
 type MessageIds = 'preferTopLevelStringFormat';
-
-const ZOD_STRING_FORMAT_METHOD_NAMES = ZOD_STRING_FORMAT_METHODS.map(
-  ({ sourceMethodName }) => sourceMethodName,
-);
 
 export const preferTopLevelStringFormats = createZodPluginRule<[Options], MessageIds>({
   name: 'prefer-top-level-string-formats',
@@ -24,7 +18,6 @@ export const preferTopLevelStringFormats = createZodPluginRule<[Options], Messag
     docs: {
       description:
         'Prefer top-level string format schemas over deprecated `z.string().<format>()` methods',
-      url: TOP_LEVEL_STRING_FORMATS_URL,
     },
     messages: {
       preferTopLevelStringFormat:
@@ -39,7 +32,7 @@ export const preferTopLevelStringFormats = createZodPluginRule<[Options], Messag
             description: 'Top-level string format methods to ignore for this rule.',
             items: {
               type: 'string',
-              enum: [...ZOD_STRING_FORMAT_METHOD_NAMES],
+              enum: ZOD_STRING_FORMAT_METHODS.map((it) => it.sourceMethodName),
             },
             uniqueItems: true,
           },

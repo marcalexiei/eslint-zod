@@ -1,8 +1,7 @@
 import type { ZodExportName, ZodIsoMemberName, ZodMethodName } from '@eslint-zod/zod-api';
-import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
-import type { ZodSchemaConstraint } from './collect-zod-schema-constraints.js';
 import type { ZodSchemaBaseType } from './get-zod-schema-base-type.js';
+import type { ZodSchemaConstraint } from './zod-schema.js';
 import { ZOD_STRING_FORMAT_METHODS } from './zod-string-format-methods.js';
 import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
 
@@ -12,74 +11,44 @@ const NUMERIC = ['number', 'bigint'] as const;
 const COMPARABLE = ['number', 'bigint', 'date'] as const;
 const SIZED = ['set', 'map'] as const;
 
-/**
- * The `iso.*` member formats (`z.iso.date()`, …). Their factory resolves to the
- * `iso` namespace, so they are named with a dotted canonical name and are
- * deliberately absent from {@link ZOD_STRING_FORMAT_NAMES}.
- */
-const ISO_FORMAT_NAMES = ZOD_STRING_FORMAT_METHODS.map(
-  ({ replacementMethodName }) => replacementMethodName,
-).filter((name) => name.startsWith('iso.'));
-
 /** A canonical check name: a standalone check, a chained-only spelling (`nonempty`) or an `iso.*` member. */
 type CanonicalCheckName = ZodExportName | ZodIsoMemberName | ('nonempty' & ZodMethodName);
 
 /** The checks with a meaning of their own; the string formats are added below. */
 const CHECK_DESCRIPTOR_ENTRIES: ReadonlyArray<readonly [CanonicalCheckName, ZodCheckDescriptor]> = [
   // length
-  [
-    'minLength',
-    { appliesTo: STRING_OR_ARRAY, bound: { kind: 'lower', domain: 'length', inclusive: true } },
-  ],
-  [
-    'maxLength',
-    { appliesTo: STRING_OR_ARRAY, bound: { kind: 'upper', domain: 'length', inclusive: true } },
-  ],
+  ['minLength', { appliesTo: STRING_OR_ARRAY, bound: { kind: 'lower', domain: 'length' } }],
+  ['maxLength', { appliesTo: STRING_OR_ARRAY, bound: { kind: 'upper', domain: 'length' } }],
   ['length', { appliesTo: STRING_OR_ARRAY, bound: { kind: 'exact', domain: 'length' } }],
   [
     'nonempty',
-    {
-      appliesTo: STRING_OR_ARRAY,
-      bound: { kind: 'lower', domain: 'length', inclusive: true, fixedValue: 1 },
-    },
+    { appliesTo: STRING_OR_ARRAY, bound: { kind: 'lower', domain: 'length', fixedValue: 1 } },
   ],
   // size
-  ['minSize', { appliesTo: SIZED, bound: { kind: 'lower', domain: 'size', inclusive: true } }],
-  ['maxSize', { appliesTo: SIZED, bound: { kind: 'upper', domain: 'size', inclusive: true } }],
+  ['minSize', { appliesTo: SIZED, bound: { kind: 'lower', domain: 'size' } }],
+  ['maxSize', { appliesTo: SIZED, bound: { kind: 'upper', domain: 'size' } }],
   ['size', { appliesTo: SIZED, bound: { kind: 'exact', domain: 'size' } }],
   // value bounds
-  ['gt', { appliesTo: COMPARABLE, bound: { kind: 'lower', domain: 'value', inclusive: false } }],
-  ['gte', { appliesTo: COMPARABLE, bound: { kind: 'lower', domain: 'value', inclusive: true } }],
-  ['lt', { appliesTo: COMPARABLE, bound: { kind: 'upper', domain: 'value', inclusive: false } }],
-  ['lte', { appliesTo: COMPARABLE, bound: { kind: 'upper', domain: 'value', inclusive: true } }],
+  ['gt', { appliesTo: COMPARABLE, bound: { kind: 'lower', domain: 'value', exclusive: true } }],
+  ['gte', { appliesTo: COMPARABLE, bound: { kind: 'lower', domain: 'value' } }],
+  ['lt', { appliesTo: COMPARABLE, bound: { kind: 'upper', domain: 'value', exclusive: true } }],
+  ['lte', { appliesTo: COMPARABLE, bound: { kind: 'upper', domain: 'value' } }],
   [
     'positive',
     {
       appliesTo: NUMERIC,
-      bound: { kind: 'lower', domain: 'value', inclusive: false, fixedValue: 0 },
+      bound: { kind: 'lower', domain: 'value', exclusive: true, fixedValue: 0 },
     },
   ],
   [
     'negative',
     {
       appliesTo: NUMERIC,
-      bound: { kind: 'upper', domain: 'value', inclusive: false, fixedValue: 0 },
+      bound: { kind: 'upper', domain: 'value', exclusive: true, fixedValue: 0 },
     },
   ],
-  [
-    'nonnegative',
-    {
-      appliesTo: NUMERIC,
-      bound: { kind: 'lower', domain: 'value', inclusive: true, fixedValue: 0 },
-    },
-  ],
-  [
-    'nonpositive',
-    {
-      appliesTo: NUMERIC,
-      bound: { kind: 'upper', domain: 'value', inclusive: true, fixedValue: 0 },
-    },
-  ],
+  ['nonnegative', { appliesTo: NUMERIC, bound: { kind: 'lower', domain: 'value', fixedValue: 0 } }],
+  ['nonpositive', { appliesTo: NUMERIC, bound: { kind: 'upper', domain: 'value', fixedValue: 0 } }],
   // numeric shape
   ['multipleOf', { appliesTo: NUMERIC, multipleOf: true }],
   ['int', { appliesTo: ['number'], intMarker: true }],
@@ -97,44 +66,31 @@ const CHECK_DESCRIPTOR_ENTRIES: ReadonlyArray<readonly [CanonicalCheckName, ZodC
  * (`minLength`, `gte`, …) plus the string formats, which behave like checks
  * whether they are written as a factory (`z.uuid()`) or chained on a string.
  */
-const CHECK_DESCRIPTORS = new Map<string, ZodCheckDescriptor>([
+const CHECK_DESCRIPTORS = new Map<string | null, ZodCheckDescriptor>([
   ...CHECK_DESCRIPTOR_ENTRIES,
-  // string formats — the top-level factories plus the dotted `iso.*` members
-  ...[...ZOD_STRING_FORMAT_NAMES, ...ISO_FORMAT_NAMES].map((name): [string, ZodCheckDescriptor] => [
+  ...ZOD_STRING_FORMAT_NAMES.map((name): [string, ZodCheckDescriptor] => [
     name,
     { appliesTo: STRING, format: true },
   ]),
 ]);
 
-/** Checks spelled the same chained (`.gte()`) and standalone (`z.gte()`). */
-const SAME_SPELLING_CHECKS: ReadonlyArray<ZodMethodName & CanonicalCheckName> = [
-  'gt',
-  'gte',
-  'lt',
-  'lte',
-  'positive',
-  'negative',
-  'nonnegative',
-  'nonpositive',
-  'multipleOf',
-  'int',
-  'includes',
-  'startsWith',
-  'endsWith',
-  'lowercase',
-  'uppercase',
-  'regex',
-  'nonempty',
-];
+/** Checks with no chained method of that name: `.min()` and `.max()` are resolved per base type below. */
+const STANDALONE_ONLY_CHECKS: ReadonlySet<string> = new Set<CanonicalCheckName>([
+  'minLength',
+  'maxLength',
+  'minSize',
+  'maxSize',
+]);
 
 /**
- * Chained (`zod`) spellings whose canonical name does not depend on the base
- * type. `step` is the deprecated spelling of `multipleOf`; the rest are spelled
- * the same either way.
+ * Chained (`zod`) spellings whose canonical name does not depend on the base type:
+ * every other check is spelled the same either way, and `step` is the deprecated `multipleOf`.
  */
-const CHAINED_COMMON: ReadonlyArray<readonly [ZodMethodName, CanonicalCheckName]> = [
-  ...SAME_SPELLING_CHECKS.map((name) => [name, name] as const),
-  ['step', 'multipleOf'],
+const CHAINED_COMMON: ReadonlyArray<readonly [string, CanonicalCheckName]> = [
+  ...CHECK_DESCRIPTOR_ENTRIES.filter(([name]) => !STANDALONE_ONLY_CHECKS.has(name)).map(
+    ([name]) => [name, name] as const,
+  ),
+  ['step' satisfies ZodMethodName, 'multipleOf'],
 ];
 
 /**
@@ -143,18 +99,12 @@ const CHAINED_COMMON: ReadonlyArray<readonly [ZodMethodName, CanonicalCheckName]
  * as the same check.
  */
 const CHAINED_STRING_FORMATS: ReadonlyArray<readonly [ZodMethodName, CanonicalCheckName]> =
-  ZOD_STRING_FORMAT_METHODS.map(
-    ({ sourceMethodName, replacementMethodName }): [ZodMethodName, CanonicalCheckName] => [
-      sourceMethodName,
-      replacementMethodName,
-    ],
-  );
+  ZOD_STRING_FORMAT_METHODS.map((it) => [it.sourceMethodName, it.replacementMethodName] as const);
 
-/** `.min()` / `.max()` bound a length, a value or a size, and `.length()` / `.size()` pin one. */
+/** `.min()` / `.max()` bound a length, a value or a size. */
 const LENGTH_BOUNDS: ReadonlyArray<readonly [ZodMethodName, CanonicalCheckName]> = [
   ['min', 'minLength'],
   ['max', 'maxLength'],
-  ['length', 'length'],
 ];
 const VALUE_BOUNDS: ReadonlyArray<readonly [ZodMethodName, CanonicalCheckName]> = [
   ['min', 'gte'],
@@ -163,7 +113,6 @@ const VALUE_BOUNDS: ReadonlyArray<readonly [ZodMethodName, CanonicalCheckName]> 
 const SIZE_BOUNDS: ReadonlyArray<readonly [ZodMethodName, CanonicalCheckName]> = [
   ['min', 'minSize'],
   ['max', 'maxSize'],
-  ['size', 'size'],
 ];
 
 /**
@@ -201,8 +150,8 @@ export type ZodCheckDomain = 'length' | 'size' | 'value';
 export interface ZodCheckBound {
   kind: 'lower' | 'upper' | 'exact';
   domain: ZodCheckDomain;
-  /** Whether the bound includes its value; irrelevant for `exact`. */
-  inclusive?: boolean;
+  /** Whether the bound leaves its own value out. */
+  exclusive?: true;
   /** Bound value implied by the check itself (e.g. `positive()` = `> 0`). */
   fixedValue?: number;
 }
@@ -233,9 +182,9 @@ export function isZodChainedCheckName(name: string): boolean {
 /**
  * Looks up what a check means by its canonical name (see
  * {@link canonicalizeZodConstraintName}). Returns `null` for names the
- * vocabulary does not model — callers should skip those rather than guess.
+ * vocabulary does not model, a `null` one included — callers should skip those rather than guess.
  */
-export function getZodCheckDescriptor(canonicalName: string): ZodCheckDescriptor | null {
+export function getZodCheckDescriptor(canonicalName: string | null): ZodCheckDescriptor | null {
   return CHECK_DESCRIPTORS.get(canonicalName) ?? null;
 }
 
@@ -246,8 +195,7 @@ export function getZodCheckDescriptor(canonicalName: string): ZodCheckDescriptor
  *
  * Chained names are type-dependent, hence the `baseType` argument: `.min()` is
  * `minLength` on a string, `gte` on a number and `minSize` on a set.
- * `.check(...)` arguments are already canonical, except the `minimum` / `maximum` aliases
- * and the `iso.*` formats, whose factory resolves to the `iso` namespace and is read from the callee.
+ * `.check(...)` arguments are already canonical, except the `minimum` / `maximum` aliases.
  *
  * Returns `null` when the spelling has no canonical form for that base type —
  * an unknown method, or one that does not constrain the value.
@@ -260,22 +208,11 @@ export function getZodCheckDescriptor(canonicalName: string): ZodCheckDescriptor
  * ```
  */
 export function canonicalizeZodConstraintName(
-  constraint: ZodSchemaConstraint,
+  constraint: Pick<ZodSchemaConstraint, 'name' | 'origin'>,
   baseType: ZodSchemaBaseType,
 ): string | null {
-  if (constraint.origin === 'check-argument') {
-    if (constraint.name !== 'iso') {
-      return CHECK_ARGUMENT_ALIASES.get(constraint.name) ?? constraint.name;
-    }
-
-    // `z.iso.date()` detects as `iso`; read the member name to tell the ISO
-    // formats apart.
-    const { callee } = constraint.node;
-    return callee.type === AST_NODE_TYPES.MemberExpression &&
-      callee.property.type === AST_NODE_TYPES.Identifier
-      ? `iso.${callee.property.name}`
-      : null;
-  }
-
-  return CHAINED_CANONICAL.get(baseType)?.get(constraint.name) ?? null;
+  const { name, origin } = constraint;
+  return origin === 'check-argument'
+    ? (CHECK_ARGUMENT_ALIASES.get(name) ?? name)
+    : (CHAINED_CANONICAL.get(baseType)?.get(name) ?? null);
 }

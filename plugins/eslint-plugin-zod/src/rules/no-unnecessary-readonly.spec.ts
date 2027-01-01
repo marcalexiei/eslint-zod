@@ -21,6 +21,13 @@ ruleTester.run(noUnnecessaryReadonly.name, noUnnecessaryReadonly, {
       `,
     },
     {
+      name: 'method of a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().parse(input).readonly();
+      `,
+    },
+    {
       name: 'readonly after a rewrite of the frozen value',
       code: dedent`
         import * as z from 'zod';
@@ -109,7 +116,7 @@ ruleTester.run(noUnnecessaryReadonly.name, noUnnecessaryReadonly, {
       `,
     },
     {
-      name: 'computed factory with a type-changing method — the chain walker cannot see `.transform()`',
+      name: 'computed factory with a type-changing method',
       code: dedent`
         import * as z from 'zod';
         z['string']().transform((s) => [s]).readonly();
@@ -151,6 +158,17 @@ ruleTester.run(noUnnecessaryReadonly.name, noUnnecessaryReadonly, {
       dedent`
         import { coerce } from 'zod';
         coerce.string();
+      `,
+    ),
+    suggest(
+      'an ISO string format',
+      dedent`
+        import * as z from 'zod';
+        z.iso.date().readonly();
+      `,
+      dedent`
+        import * as z from 'zod';
+        z.iso.date();
       `,
     ),
     report(

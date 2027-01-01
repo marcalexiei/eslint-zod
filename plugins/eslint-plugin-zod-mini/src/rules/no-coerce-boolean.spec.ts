@@ -136,11 +136,15 @@ ruleTester.run(noCoerceBoolean.name, noCoerceBoolean, {
                 z.object({ isUrgent: z.optional(z.stringbool()) });
               `,
     ),
-    report(
-      'method called after a property access — reported without a suggestion',
+    suggest(
+      'method called after a property access',
       dedent`
         import * as z from 'zod/mini';
         z.coerce.boolean().safeParse(input).success.toString();
+      `,
+      dedent`
+        import * as z from 'zod/mini';
+        z.stringbool().safeParse(input).success.toString();
       `,
     ),
     report(

@@ -69,7 +69,7 @@ Suggestions are withheld when the edit would discard comments.
 ## Limitations
 
 Analysis is local and does not require TypeScript type information.
-Dynamic property names, optional chains, and unawaited promise chains are not analyzed.
+Dynamic property names, optional calls (`core.safeParse?.(Schema, data)`), and unawaited promise chains are not analyzed.
 
 Stored parse results are ignored when they escape, are exported, are reassigned, have an explicit type annotation, or are used beyond reading `success`.
 Destructuring with defaults, rest properties, or additional properties is ignored.

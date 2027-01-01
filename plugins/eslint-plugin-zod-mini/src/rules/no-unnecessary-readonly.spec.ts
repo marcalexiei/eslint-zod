@@ -130,15 +130,30 @@ ruleTester.run(noUnnecessaryReadonly.name, noUnnecessaryReadonly, {
         z.readonly();
       `,
     },
-    {
-      name: 'computed readonly wrapper — the chain walker cannot name it',
-      code: dedent`
+  ],
+  invalid: [
+    suggest(
+      'an ISO string format',
+      dedent`
+        import * as z from 'zod/mini';
+        z.readonly(z.iso.date());
+      `,
+      dedent`
+        import * as z from 'zod/mini';
+        z.iso.date();
+      `,
+    ),
+    suggest(
+      'computed readonly wrapper',
+      dedent`
         import * as z from 'zod/mini';
         z['readonly'](z.string());
       `,
-    },
-  ],
-  invalid: [
+      dedent`
+        import * as z from 'zod/mini';
+        z.string();
+      `,
+    ),
     suggest(
       'readonly on a coerced number schema',
       dedent`

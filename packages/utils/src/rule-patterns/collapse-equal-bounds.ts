@@ -2,23 +2,19 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { buildZodChainRemoveMethodFix } from '../build-zod-chain-remove-method-fix.js';
-import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import type { ZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
-import { getZodSchemaFactoryName } from '../get-zod-schema-factory-name.js';
 import { hasCommentInRange } from '../has-comment-in-range.js';
-import { hasOpaqueZodCheck } from '../has-opaque-zod-check.js';
+import { mayRewriteZodValueBetween } from '../has-opaque-zod-check.js';
 import { readIntegerLiteralValue } from '../read-integer-literal-value.js';
 import type { RuleContext, RuleFix, RuleFixer, RuleListener, SourceCode } from '../rule-types.js';
 import type { ZodCheckDomain } from '../zod-check-vocabulary.js';
 import { canonicalizeZodConstraintName, getZodCheckDescriptor } from '../zod-check-vocabulary.js';
+import type { ZodFile } from '../zod-file.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
-import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
-import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
+import type { ZodSchemaConstraint } from '../zod-schema.js';
 
 interface DomainBound {
-  /** Position in the constraint list, i.e. source order. */
-  index: number;
   kind: 'lower' | 'upper' | 'exact';
   constraint: ZodSchemaConstraint;
 }
@@ -38,25 +34,20 @@ function buildBoundRenameFix(opts: {
   fixer: RuleFixer;
   constraint: ZodSchemaConstraint;
   exactCheckName: string;
-  getNamedImportLocal: (originalName: string) => string | undefined;
+  file: ZodFile;
 }): RuleFix | null {
-  const { fixer, constraint, exactCheckName, getNamedImportLocal } = opts;
+  const { fixer, constraint, exactCheckName, file } = opts;
   const { callee } = constraint.node;
 
-  // A named import needs a binding for the exact check; a fixer cannot add one.
   if (callee.type === AST_NODE_TYPES.Identifier) {
-    const localName = getNamedImportLocal(exactCheckName);
-
-    return localName === undefined ? null : fixer.replaceText(callee, localName);
+    const text = file.getExportText(exactCheckName, callee, file.getImport(callee));
+    return text === null ? null : fixer.replaceText(callee, text);
   }
 
   // Chained method or namespaced check — only the property name changes,
   // and a computed one (`z['minLength'](3)`) has no name to change.
-  return callee.type !== AST_NODE_TYPES.MemberExpression ||
-    callee.computed ||
-    callee.property.type !== AST_NODE_TYPES.Identifier
-    ? null
-    : fixer.replaceText(callee.property, exactCheckName);
+  const member = file.getChain(constraint.node)?.calls.at(-1)?.member;
+  return member ? fixer.replaceText(member.property, exactCheckName) : null;
 }
 
 /**
@@ -66,30 +57,23 @@ function buildBoundRenameFix(opts: {
  */
 function buildBoundRemoveFix(opts: {
   fixer: RuleFixer;
-  methods: Array<{ name: string; node: TSESTree.CallExpression }>;
   constraint: ZodSchemaConstraint;
   sourceCode: SourceCode;
 }): RuleFix | null {
-  const { fixer, methods, constraint, sourceCode } = opts;
+  const { fixer, constraint, sourceCode } = opts;
+  const { call, node, origin } = constraint;
+  const callArguments = call.node.arguments;
 
-  if (constraint.origin === 'chained' || constraint.argumentCount === 1) {
-    return buildZodChainRemoveMethodFix({
-      fixer,
-      methods,
-      removeIndex: constraint.chainIndex,
-      sourceCode,
-    });
+  if (origin === 'chained' || callArguments.length === 1) {
+    return buildZodChainRemoveMethodFix({ fixer, method: call, sourceCode });
   }
 
-  const callArguments = constraint.checkNode.arguments;
-  const { argumentIndex } = constraint;
-  const target = callArguments[argumentIndex];
-
-  // `argumentCount > 1` guarantees a neighbour to swallow the separator with.
+  // There is a neighbour to swallow the separator with.
+  const index = callArguments.indexOf(node);
   const range: TSESTree.Range =
-    argumentIndex === 0
-      ? [target.range[0], callArguments[1].range[0]]
-      : [callArguments[argumentIndex - 1].range[1], target.range[1]];
+    index === 0
+      ? [node.range[0], callArguments[1].range[0]]
+      : [callArguments[index - 1].range[1], node.range[1]];
 
   return hasCommentInRange(sourceCode, range) ? null : fixer.removeRange(range);
 }
@@ -128,55 +112,25 @@ export function buildCollapseEqualBoundsCreate<TMessageIds extends string>(
   options: CollapseEqualBoundsOptions<TMessageIds>,
 ): (context: Readonly<RuleContext<TMessageIds>>) => RuleListener {
   const { scope, baseTypes, domain, messageId } = options;
-  const exactCheckName: string = domain;
 
   return function create(context) {
-    const {
-      createSchemaVisitor,
-      collectZodChainMethods,
-      collectZodSchemaConstraints,
-      getNamedImportLocal,
-      isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value', settings: context.settings });
+    const file = scope.read(context);
 
-    return createSchemaVisitor({
-      onSchema(node, zodSchemaMeta): void {
-        const factoryName = getZodSchemaFactoryName(zodSchemaMeta) ?? zodSchemaMeta.schemaType;
-        const baseType = getZodSchemaBaseType(factoryName);
+    return file.visitSchemas({
+      onSchema(schema): void {
+        const { node, factory, typeEnd } = schema;
+        const baseType = factory === null ? null : getZodSchemaBaseType(factory);
         if (baseType === null || !baseTypes.includes(baseType)) {
           return;
         }
 
-        // After a property access (`z.set(x).def.valueType.min(3).max(3)`) the bounds are another schema's.
-        const head = collectZodChainMethods(node).at(0);
-        if (head && !isZodFactoryChainItem(head)) {
-          return;
-        }
-
-        // Empty when the chain runs through a computed member (`z['string']().min(3).max(3)`):
-        // nothing to pair up.
-        const constraints = collectZodSchemaConstraints(node);
+        // `.min(3).array().max(3)`: what follows bounds another schema.
+        const constraints = schema.constraints.filter((it) => it.callIndex < typeEnd);
 
         const bounds: Array<DomainBound> = [];
-        const mutatingIndexes: Array<number> = [];
-
-        for (const [index, constraint] of constraints.entries()) {
-          // `.min(3).array().max(3)`: what follows bounds another schema.
-          if (
-            constraint.origin === 'chained' &&
-            ZOD_TYPE_CHANGING_METHODS.includes(constraint.name)
-          ) {
-            break;
-          }
-
-          if (ZOD_MUTATING_CHECK_NAMES.includes(constraint.name)) {
-            mutatingIndexes.push(index);
-            continue;
-          }
-
+        for (const constraint of constraints) {
           const canonicalName = canonicalizeZodConstraintName(constraint, baseType);
-          const bound =
-            canonicalName === null ? undefined : getZodCheckDescriptor(canonicalName)?.bound;
+          const bound = getZodCheckDescriptor(canonicalName)?.bound;
 
           if (bound?.domain !== domain) {
             continue;
@@ -187,45 +141,26 @@ export function buildCollapseEqualBoundsCreate<TMessageIds extends string>(
             return;
           }
 
-          bounds.push({ index, kind: bound.kind, constraint });
+          bounds.push({ kind: bound.kind, constraint });
         }
-
-        const lowerBounds = bounds.filter((it) => it.kind === 'lower');
-        const upperBounds = bounds.filter((it) => it.kind === 'upper');
 
         // An exact check already present, or a repeated bound, is a conflict.
-        if (bounds.length !== 2 || lowerBounds.length !== 1 || upperBounds.length !== 1) {
+        const [firstBound, secondBound] = bounds;
+        if (
+          bounds.length !== 2 ||
+          firstBound.kind === secondBound.kind ||
+          bounds.some((it) => it.kind === 'exact')
+        ) {
           return;
         }
 
-        const [lowerBound] = lowerBounds;
-        const [upperBound] = upperBounds;
-
-        const lowerValue = readBoundValue(lowerBound.constraint);
-        if (lowerValue === null || lowerValue !== readBoundValue(upperBound.constraint)) {
+        const value = readBoundValue(firstBound.constraint);
+        if (value === null || value !== readBoundValue(secondBound.constraint)) {
           return;
         }
-
-        const [firstBound, secondBound] =
-          lowerBound.index < upperBound.index ? [lowerBound, upperBound] : [upperBound, lowerBound];
 
         // `.min(3).trim().max(3)`: the second bound sees the trimmed value.
-        const mutatesBetween = mutatingIndexes.some(
-          (index) => index > firstBound.index && index < secondBound.index,
-        );
-        if (mutatesBetween) {
-          return;
-        }
-
-        // A callback, or a `.check(...)` argument that is not a zod call, may mutate too.
-        if (
-          hasOpaqueZodCheck({
-            methods: collectZodChainMethods(node),
-            constraints,
-            fromChainIndex: firstBound.constraint.chainIndex,
-            toChainIndex: secondBound.constraint.chainIndex,
-          })
-        ) {
+        if (mayRewriteZodValueBetween(schema, firstBound.constraint, secondBound.constraint)) {
           return;
         }
 
@@ -236,8 +171,8 @@ export function buildCollapseEqualBoundsCreate<TMessageIds extends string>(
             const renameFix = buildBoundRenameFix({
               fixer,
               constraint: firstBound.constraint,
-              exactCheckName,
-              getNamedImportLocal,
+              exactCheckName: domain,
+              file,
             });
             if (renameFix === null) {
               return null;
@@ -245,7 +180,6 @@ export function buildCollapseEqualBoundsCreate<TMessageIds extends string>(
 
             const removeFix = buildBoundRemoveFix({
               fixer,
-              methods: collectZodChainMethods(node),
               constraint: secondBound.constraint,
               sourceCode: context.sourceCode,
             });

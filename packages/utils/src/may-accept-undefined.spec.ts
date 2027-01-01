@@ -1,19 +1,14 @@
-import type { TSESTree } from '@typescript-eslint/types';
 import { describe, expect, it } from 'vitest';
 
 import { mayAcceptUndefined } from './may-accept-undefined.js';
-import { track } from './spec-helpers.js';
+import { lastExpression, read } from './spec-helpers.js';
 import { zodImportScope, zodMiniImportScope } from './zod-import-scope.js';
 
 function check(code: string, scope = zodImportScope): boolean {
-  const { find, tracker, sourceCode } = track(
-    `import * as z from '${scope.sources[0]}';\n${code}`,
-    { scope },
-  );
-  const { expression } = find<TSESTree.ExpressionStatement>(
-    'Program > ExpressionStatement:last-child',
-  );
-  return mayAcceptUndefined(expression, { tracker, sourceCode });
+  const { find, file, sourceCode } = read(`import * as z from '${scope.sources[0]}';\n${code}`, {
+    scope,
+  });
+  return mayAcceptUndefined(lastExpression(find), { file, sourceCode });
 }
 
 describe(mayAcceptUndefined, () => {

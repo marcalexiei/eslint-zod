@@ -6,7 +6,6 @@ import { createZodPluginRule } from '../meta.js';
 import {
   INTEGER_NUMBER_FACTORIES,
   NON_INTEGER_NUMBER_FACTORIES,
-  isNumberSchema,
 } from '../utils/number-factories.js';
 
 type MessageIds = 'useInt' | 'removeSafe' | 'useIntMethod';
@@ -43,20 +42,12 @@ export const noNumberSchemaWithSafe = createZodPluginRule({
   create(context: Readonly<RuleContext<MessageIds>>): RuleListener {
     const topLevel = createTopLevel(context);
 
-    const { createSchemaVisitor, findZodChainedMethod } = zodImportScope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
-
     // No top-level factory coerces, so a coerced number keeps its factory and takes `.int()`.
-    const coerced = createSchemaVisitor({
-      schemaType: 'coerce',
-      onSchema(node, zodSchemaMeta): void {
-        if (!isNumberSchema(zodSchemaMeta)) {
-          return;
-        }
-        const safe = findZodChainedMethod(node, zodSchemaMeta, 'safe');
-        if (safe === null) {
+    const coerced = zodImportScope.read(context).visitSchemas({
+      factory: 'coerce.number',
+      onSchema({ node, methods }): void {
+        const safe = methods.find((it) => it.name === 'safe');
+        if (!safe) {
           return;
         }
 
@@ -69,10 +60,6 @@ export const noNumberSchemaWithSafe = createZodPluginRule({
     });
 
     return {
-      ImportDeclaration(node): void {
-        topLevel.ImportDeclaration?.(node);
-        coerced.ImportDeclaration?.(node);
-      },
       CallExpression(node): void {
         topLevel.CallExpression?.(node);
         coerced.CallExpression?.(node);

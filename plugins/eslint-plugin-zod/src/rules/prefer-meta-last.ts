@@ -1,7 +1,8 @@
 import {
-  getZodMetadataKeys,
   hasCommentInRange,
   hasParenthesizedReceiver,
+  mayWriteZodDescription,
+  mayWriteZodMetadataId,
   zodImportScope,
 } from '@eslint-zod/utils';
 
@@ -22,28 +23,17 @@ export const preferMetaLast = createZodPluginRule({
   },
   defaultOptions: [],
   create(context) {
-    const {
-      createSchemaVisitor,
-      collectZodChainMethods,
-      getZodSchemaChainEnd,
-      isZodFactoryChainItem,
-    } = zodImportScope.createTracker({ kind: 'value', settings: context.settings });
-
-    return createSchemaVisitor({
-      onSchema(node): void {
-        const fullChain = collectZodChainMethods(node);
-
-        const chain = fullChain.slice(0, getZodSchemaChainEnd(fullChain));
-
-        const metaMembers = chain.map((method) =>
-          method.name === 'meta' && !isZodFactoryChainItem(method) ? method.member : null,
+    return zodImportScope.read(context).visitSchemas({
+      onSchema({ methods }): void {
+        const metaMembers = methods.map((method) =>
+          method.name === 'meta' ? method.member : null,
         );
 
         // Trailing `.meta()` calls are fine; the ones before the last other method are not.
         const lastOtherIndex = metaMembers.lastIndexOf(null);
-        const misplaced = chain.flatMap((method, index) => {
+        const misplaced = methods.flatMap((method, index) => {
           const member = metaMembers[index];
-          return member && index < lastOtherIndex ? [{ node: method.node, member }] : [];
+          return member && index < lastOtherIndex ? [{ ...method, member }] : [];
         });
         if (misplaced.length === 0) {
           return;
@@ -59,31 +49,28 @@ export const preferMetaLast = createZodPluginRule({
             }
 
             // OpenAPI libraries read `.meta()` differently depending on where it is called.
-            if (chain.some((method) => method.name === 'openapi')) {
+            if (methods.some((method) => method.name === 'openapi')) {
               return null;
             }
 
             const firstMisplaced = metaMembers.findIndex((member) => member !== null);
             const passed = new Set(
-              chain.slice(firstMisplaced, lastOtherIndex + 1).map((method) => method.name),
+              methods.slice(firstMisplaced, lastOtherIndex + 1).map((method) => method.name),
             );
             // Later writers win, registries are unreadable, and a clone drops an earlier `id`.
             if (
               passed.has('register') ||
-              misplaced.some((it) => {
-                const keys = getZodMetadataKeys(it.node);
-                return (
-                  keys === null ||
-                  keys.has('id') ||
-                  (passed.has('describe') && keys.has('description'))
-                );
-              })
+              misplaced.some(
+                (it) =>
+                  mayWriteZodMetadataId(it) ||
+                  (passed.has('describe') && mayWriteZodDescription(it)),
+              )
             ) {
               return null;
             }
 
             const source = context.sourceCode;
-            // The text between the receiver and `.meta` is dropped by the move.
+            // A comment before `.meta` would move with it, away from the code it is about.
             if (
               misplaced.some((it) =>
                 hasCommentInRange(source, [it.member.object.range[1], it.member.property.range[0]]),
@@ -94,14 +81,14 @@ export const preferMetaLast = createZodPluginRule({
 
             // Moved together and in order, so a later `.meta()` still overrides an earlier one.
             const suffix = misplaced
-              .map((it) => source.getText(it.node).slice(source.getText(it.member.object).length))
+              .map((it) => source.text.slice(it.member.object.range[1], it.node.range[1]))
               .join('');
 
             return [
               ...misplaced.map((it) =>
                 fixer.removeRange([it.member.object.range[1], it.node.range[1]]),
               ),
-              fixer.insertTextAfterRange(chain[lastOtherIndex].node.range, suffix),
+              fixer.insertTextAfter(methods[lastOtherIndex].node, suffix),
             ];
           },
         });

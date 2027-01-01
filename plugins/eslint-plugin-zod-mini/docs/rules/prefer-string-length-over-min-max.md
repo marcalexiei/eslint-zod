@@ -92,7 +92,7 @@ The rule stays silent — it does not report — when the pair is not provably t
 
 It reports **without** an autofix when the checks come from named imports and `length` is not among them (`import { minLength, maxLength } from 'zod/mini'`), since the fix cannot add the missing import.
 
-A chain reached through a computed member (`z['string']().check(…)`) is not analyzed.
+A bound reached through a computed member (`z.string().check(z['minLength'](3), z.maxLength(3))`) is reported without a fix.
 
 ## When Not To Use It
 

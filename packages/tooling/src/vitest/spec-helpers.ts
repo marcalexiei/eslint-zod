@@ -9,6 +9,7 @@ interface ConfigLike {
 
 /** The parts of a registered rule the helpers read. */
 interface RuleLike {
+  create: (context: object) => unknown;
   meta: { deprecated?: boolean | object; docs?: { url?: string } };
 }
 
@@ -67,15 +68,10 @@ export function getNonDeprecatedRuleNames(plugin: PluginLike): Array<string> {
 export function getRuleDocReferences(
   plugin: PluginLike,
 ): Array<{ ruleName: string; docFileName: string | undefined }> {
-  return Object.entries(getRules(plugin)).map(([ruleName, rule]) => {
-    const ruleDocsURL = rule.meta.docs?.url;
-    const docFileName = ruleDocsURL?.split('/').pop();
-
-    return {
-      ruleName,
-      docFileName: docFileName === undefined ? undefined : path.basename(docFileName, '.md'),
-    };
-  });
+  return Object.entries(getRules(plugin)).map(([ruleName, { meta }]) => ({
+    ruleName,
+    docFileName: meta.docs?.url && path.basename(meta.docs.url, '.md'),
+  }));
 }
 
 /**
@@ -99,8 +95,7 @@ export function getRuleNamesIgnoringSettings(
   plugin: PluginLike,
   settingsKey: string,
 ): Array<string> {
-  const rules = (plugin.rules ?? {}) as Record<string, { create: (context: object) => unknown }>;
-  return Object.entries(rules)
+  return Object.entries(getRules(plugin))
     .filter(([, rule]) => {
       const read = new Set<PropertyKey>();
       const settings = new Proxy(
@@ -112,7 +107,7 @@ export function getRuleNamesIgnoringSettings(
           },
         },
       );
-      rule.create({ settings, options: [], sourceCode: {} });
+      rule.create({ settings, options: [], sourceCode: { ast: { body: [] } } });
       return !read.has(settingsKey);
     })
     .map(([ruleName]) => ruleName)

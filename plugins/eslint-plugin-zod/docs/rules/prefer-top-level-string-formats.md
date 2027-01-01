@@ -72,7 +72,7 @@ z.email().min(1);
 The rule reports but does **not** fix these cases, because the replacement cannot be written safely:
 
 - A named import (`import { string } from 'zod'; string().email()`) — the fix would need a new import for the top-level factory
-- A chain reached through a computed member (`z['string']().email()`), which the chain walker cannot name
+- A factory or method with a computed name (`z['string']().email()`)
 - A factory called with arguments (`z.string({ error: '…' }).email()`), which the replacement would drop
 - A mutating or type-changing method or a `.check()` before the deprecated one (`z.string().trim().email()`), which the format would then run ahead of
 - Two deprecated formats in one chain (`z.string().guid().uuid()`): the top-level factory has no format methods to keep the second

@@ -3,7 +3,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import esquery from 'esquery';
 
 import type { OptionsWithDefaults } from '../create-rule-creator.js';
-import { getStaticPropertyName } from '../get-static-property-name.js';
+import { findStaticProperty } from '../get-static-property-name.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 
@@ -21,10 +21,7 @@ export function buildSchemaErrorPropertyStyleCreate(
   options: Readonly<OptionsWithDefaults<[SchemaErrorPropertyStyleOptions]>>,
 ) => RuleListener {
   return function create(context, [{ selector, example }]) {
-    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
+    const file = scope.read(context);
 
     let parsedSelector: ReturnType<typeof esquery.parse>;
 
@@ -43,16 +40,12 @@ export function buildSchemaErrorPropertyStyleCreate(
       return {};
     }
 
-    return createSchemaVisitor({
-      onSchema(node, zodSchemaMeta): void {
-        // `node` is the outermost call: the params belong to the `refine` / `custom` call itself.
-        const chain = collectZodChainMethods(node);
-        const calls = chain.filter((it) => it.name === 'refine').map((it) => it.node);
-        if (zodSchemaMeta.schemaType === 'custom') {
-          calls.push(chain.at(0)?.node ?? node);
-        }
-
-        for (const call of calls) {
+    return file.visitSchemas({
+      onSchema({ calls }): void {
+        for (const { name, node: call } of calls) {
+          if (name !== 'refine' && name !== 'custom') {
+            continue;
+          }
           // Error should be the second parameter, if not present stop processing
           const params = call.arguments.at(1);
 
@@ -65,11 +58,7 @@ export function buildSchemaErrorPropertyStyleCreate(
               break;
 
             case AST_NODE_TYPES.ObjectExpression:
-              errorMessageNode = params.properties.find(
-                (property): property is TSESTree.ObjectExpressionProperty =>
-                  property.type === AST_NODE_TYPES.Property &&
-                  getStaticPropertyName(property) === 'error',
-              )?.value;
+              errorMessageNode = findStaticProperty(params, 'error')?.value;
               break;
 
             // no default

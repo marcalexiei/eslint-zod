@@ -12,11 +12,10 @@ type NodeOrToken = TSESTree.Node | TSESTree.Token;
 
 type ReportLocation = Readonly<TSESTree.Position> | Readonly<TSESTree.SourceLocation>;
 
-interface ScopeDefinitionOf<TType extends string, TNode, TParent> {
+interface ScopeDefinitionOf<TType extends string, TNode> {
   readonly type: TType;
   readonly name: TSESTree.Node;
   readonly node: TNode;
-  readonly parent: TParent;
 }
 
 type RuleFunction<TNode = never> = (node: TNode) => void;
@@ -38,10 +37,7 @@ export interface RuleFix {
 
 export interface RuleFixer {
   insertTextAfter: (nodeOrToken: NodeOrToken, text: string) => RuleFix;
-  insertTextAfterRange: (range: Readonly<TSESTree.Range>, text: string) => RuleFix;
   insertTextBefore: (nodeOrToken: NodeOrToken, text: string) => RuleFix;
-  insertTextBeforeRange: (range: Readonly<TSESTree.Range>, text: string) => RuleFix;
-  remove: (nodeOrToken: NodeOrToken) => RuleFix;
   removeRange: (range: Readonly<TSESTree.Range>) => RuleFix;
   replaceText: (nodeOrToken: NodeOrToken, text: string) => RuleFix;
   replaceTextRange: (range: Readonly<TSESTree.Range>, text: string) => RuleFix;
@@ -77,17 +73,15 @@ export type ScopeDefinition =
       | TSESTree.ImportDefaultSpecifier
       | TSESTree.ImportNamespaceSpecifier
       | TSESTree.ImportSpecifier
-      | TSESTree.TSImportEqualsDeclaration,
-      TSESTree.ImportDeclaration | TSESTree.TSImportEqualsDeclaration
+      | TSESTree.TSImportEqualsDeclaration
     >
-  | ScopeDefinitionOf<'Variable', TSESTree.VariableDeclarator, TSESTree.VariableDeclaration>
+  | ScopeDefinitionOf<'Variable', TSESTree.VariableDeclarator>
   | ScopeDefinitionOf<
       'FunctionName',
       | TSESTree.FunctionDeclaration
       | TSESTree.FunctionExpression
       | TSESTree.TSDeclareFunction
-      | TSESTree.TSEmptyBodyFunctionExpression,
-      null
+      | TSESTree.TSEmptyBodyFunctionExpression
     >
   | ScopeDefinitionOf<
       | 'CatchClause'
@@ -98,8 +92,7 @@ export type ScopeDefinition =
       | 'TSEnumName'
       | 'TSModuleName'
       | 'Type',
-      TSESTree.Node,
-      TSESTree.Node | null
+      TSESTree.Node
     >;
 
 export interface ScopeReference {
@@ -123,15 +116,14 @@ export interface Scope {
 
 export interface TokenSearchOptions {
   filter?: (token: TSESTree.Token) => boolean;
-  includeComments?: boolean;
-  skip?: number;
 }
 
 export interface SourceCode {
+  readonly ast: TSESTree.Program;
   getAllComments: () => Array<TSESTree.Comment>;
   getDeclaredVariables: (node: TSESTree.Node) => ReadonlyArray<ScopeVariable>;
   getScope: (node: TSESTree.Node) => Scope;
-  getText: (node?: NodeOrToken, beforeCount?: number, afterCount?: number) => string;
+  getText: (node: NodeOrToken) => string;
   getTokenAfter: (nodeOrToken: NodeOrToken, options?: TokenSearchOptions) => TSESTree.Token | null;
   getTokenBefore: (nodeOrToken: NodeOrToken, options?: TokenSearchOptions) => TSESTree.Token | null;
   text: string;

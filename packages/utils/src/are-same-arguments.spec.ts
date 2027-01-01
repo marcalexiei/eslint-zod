@@ -1,16 +1,15 @@
-import { parseCode } from '@eslint-zod/tooling/vitest/parse-code';
 import type { TSESTree } from '@typescript-eslint/types';
 import { describe, expect, it } from 'vitest';
 
 import { areSameArguments } from './are-same-arguments.js';
-import type { SourceCode } from './rule-types.js';
+import { read } from './spec-helpers.js';
 
 /** Compares the arguments of the `f(...)` and `g(...)` calls in `code`. */
 function compare(code: string): boolean {
-  const { find, sourceCode } = parseCode(code);
+  const { find, sourceCode } = read(code);
   const argumentsOf = (name: string): Array<TSESTree.CallExpressionArgument> =>
     find<TSESTree.CallExpression>(`CallExpression[callee.name="${name}"]`).arguments;
-  return areSameArguments(argumentsOf('f'), argumentsOf('g'), sourceCode as unknown as SourceCode);
+  return areSameArguments(argumentsOf('f'), argumentsOf('g'), sourceCode);
 }
 
 describe(areSameArguments, () => {

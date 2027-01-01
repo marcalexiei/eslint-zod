@@ -8,6 +8,13 @@ const ruleTester = new RuleTester();
 ruleTester.run(preferMeta.name, preferMeta, {
   valid: [
     {
+      name: 'method of a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.any().parse(input).describe('label');
+      `,
+    },
+    {
       name: 'namespace import',
       code: dedent`
         import * as z from 'zod';

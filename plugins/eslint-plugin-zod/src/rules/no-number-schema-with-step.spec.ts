@@ -8,6 +8,13 @@ const ruleTester = new RuleTester();
 ruleTester.run(noNumberSchemaWithStep.name, noNumberSchemaWithStep, {
   valid: [
     {
+      name: 'method of a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.number().parse(input).step(2);
+      `,
+    },
+    {
       name: 'z.number() with multipleOf',
       code: dedent`
         import * as z from 'zod';
@@ -105,13 +112,16 @@ ruleTester.run(noNumberSchemaWithStep.name, noNumberSchemaWithStep, {
       `,
     },
     {
-      name: 'computed factory — reported but not fixed, the chain walker cannot name it',
+      name: 'computed factory',
       code: dedent`
         import * as z from 'zod';
         z['number']().step(2);
       `,
       errors: [{ messageId: 'useMultipleOf' }],
-      output: null,
+      output: dedent`
+        import * as z from 'zod';
+        z['number']().multipleOf(2);
+      `,
     },
     {
       name: 'number factory aliased to `step`, chaining a real `.step()`',

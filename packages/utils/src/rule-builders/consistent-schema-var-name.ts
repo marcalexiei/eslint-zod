@@ -1,11 +1,8 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import type { OptionsWithDefaults } from '../create-rule-creator.js';
-import { getZodChainedMethodNames } from '../get-zod-chained-method-names.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
-import { ZOD_NON_SCHEMA_PRODUCING_METHODS } from '../zod-non-schema-producing-methods.js';
-import { isZodSchemaFactoryCall } from '../zod-schema-factory-names.js';
 
 /** Prepends `before`, capitalizing `name` after a prefix that ends in a letter so the result stays camelCase. */
 function addPrefix(before: string, name: string): string {
@@ -26,32 +23,16 @@ export function buildConsistentSchemaVarNameCreate(
   options: Readonly<OptionsWithDefaults<[ConsistentSchemaVarNameOptions]>>,
 ) => RuleListener {
   return function create(context, [{ before, after }]) {
-    const { importDeclarationListener, detectZodSchemaRootNode } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
+    const file = scope.read(context);
+    if (file.imports.length === 0) {
+      return {};
+    }
 
     return {
-      ImportDeclaration: importDeclarationListener,
       VariableDeclarator(node): void {
-        const initNode = node.init;
-
-        if (initNode?.type !== AST_NODE_TYPES.CallExpression) {
-          return;
-        }
-
-        const meta = detectZodSchemaRootNode(initNode);
-
-        // Detection accepts any `z.foo()`, so a helper that returns something other than a schema
-        // (`z.toJSONSchema(schema)`, `z.registry()`) reaches here too.
-        if (!meta || !isZodSchemaFactoryCall(meta)) {
-          return;
-        }
-
-        // `meta` names property accesses too, so a parse result is seen through `.parse(input).tags.map(fn)`.
-        const chainNames = new Set([meta.schemaType, ...getZodChainedMethodNames(meta)]);
-
-        if (ZOD_NON_SCHEMA_PRODUCING_METHODS.some((it) => chainNames.has(it))) {
+        const schema = node.init && file.getChain(node.init);
+        // A codec is often named after its conversion (`stringToDate`).
+        if (!schema?.isProven || schema.binding || schema.factory === 'codec') {
           return;
         }
 
@@ -60,19 +41,17 @@ export function buildConsistentSchemaVarNameCreate(
         }
 
         const { name } = node.id;
-
         const nameLower = name.toLowerCase();
-        const matchesBarePrefix = Boolean(before) && nameLower === before.toLowerCase();
-        const matchesBareSuffix = Boolean(after) && nameLower === after.toLowerCase();
+        const matchesBarePrefix = nameLower === before.toLowerCase();
+        const matchesBareSuffix = nameLower === after.toLowerCase();
+        const validPrefix = name.startsWith(before);
+        const validSuffix = name.endsWith(after);
 
-        if ((!before && matchesBareSuffix) || (!after && matchesBarePrefix)) {
-          return;
-        }
-
-        const validPrefix = !before || name.startsWith(before);
-        const validSuffix = !after || name.endsWith(after);
-
-        if (validPrefix && validSuffix) {
+        if (
+          (validPrefix && validSuffix) ||
+          (!before && matchesBareSuffix) ||
+          (!after && matchesBarePrefix)
+        ) {
           return;
         }
 

@@ -1,6 +1,8 @@
+import type { TSESTree } from '@typescript-eslint/types';
+
 import type { Settings } from './rule-types.js';
-import { trackZodSchemaImports } from './track-zod-schema-imports.js';
-import type { ZodSchemaImportTracker, ZodTrackerOptions } from './track-zod-schema-imports.js';
+import { ZodFile } from './zod-file.js';
+import type { ZodFileContext } from './zod-file.js';
 
 const isName = (value: unknown): value is string => typeof value === 'string' && value !== '';
 
@@ -37,6 +39,12 @@ export class ZodImportScope {
 
   /** The plugin's key under `settings`, also its name after `eslint-plugin-`. */
   readonly settingsKey: string;
+
+  // Keyed by the AST: Oxlint reuses one `sourceCode` object for every file.
+  readonly #files = new WeakMap<
+    TSESTree.Program,
+    Array<{ settings: Readonly<Settings>; includeTypes: boolean; file: ZodFile }>
+  >();
 
   constructor(settingsKey: string, sources: ReadonlyArray<string>) {
     this.settingsKey = settingsKey;
@@ -89,22 +97,22 @@ export class ZodImportScope {
   }
 
   /**
-   * Creates an import tracker bound to this scope and the sources users add.
-   * Call it once per `create(...)` — a tracker accumulates one file's imports.
-   *
-   * `kind` is required — `'value'` for a rule resolving calls, `'all'` for a type position.
-   * Both wrong answers fail silently.
-   * `settings` is required too: without it, configured sources go unseen.
-   * Pass `sourceCode` to enable `resolveZodImport` / `resolveZodExport`.
-   *
-   * @example
-   * ```ts
-   * const { importDeclarationListener, detectZodSchemaRootNode } =
-   * zodImportScope.createTracker({ kind: 'value', settings: context.settings });
-   * ```
+   * The file being linted, as this scope sees it; every rule asking for it shares one.
+   * `includeTypes` also reads the type-only imports, for a rule on type positions.
    */
-  createTracker(options: ZodTrackerOptions): ZodSchemaImportTracker {
-    return trackZodSchemaImports(this, options);
+  read(context: ZodFileContext, { includeTypes = false } = {}): ZodFile {
+    const { ast } = context.sourceCode;
+    const files = this.#files.get(ast) ?? [];
+    this.#files.set(ast, files);
+    let entry = files.find(
+      (it) => it.settings === context.settings && it.includeTypes === includeTypes,
+    );
+    if (!entry) {
+      const file = new ZodFile(this, context, includeTypes);
+      entry = { settings: context.settings, includeTypes, file };
+      files.push(entry);
+    }
+    return entry.file;
   }
 }
 

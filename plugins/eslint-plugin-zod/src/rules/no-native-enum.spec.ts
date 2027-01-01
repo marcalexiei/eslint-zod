@@ -129,13 +129,16 @@ ruleTester.run(noNativeEnum.name, noNativeEnum, {
       output: null,
     },
     {
-      name: 'method called after a property access — reported but not fixed',
+      name: 'method called after a property access',
       code: dedent`
         import * as z from 'zod';
         z.nativeEnum(Color).options.map((value) => value);
       `,
       errors: [{ messageId: 'useEnum' }],
-      output: null,
+      output: dedent`
+        import * as z from 'zod';
+        z.enum(Color).options.map((value) => value);
+      `,
     },
   ],
 });

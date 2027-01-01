@@ -1,29 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ZodSchemaConstraint } from './collect-zod-schema-constraints.js';
-import { trackChain } from './spec-helpers.js';
+import { readSchema } from './spec-helpers.js';
 import {
   canonicalizeZodConstraintName,
   getZodCheckDescriptor,
   isZodChainedCheckName,
 } from './zod-check-vocabulary.js';
-import { ZOD_IMMUTABLE_SCHEMA_TYPES } from './zod-immutable-schema-types.js';
 import { zodMiniImportScope } from './zod-import-scope.js';
 import { ZOD_MUTATING_CHECK_NAMES } from './zod-mutating-check-names.js';
 import { ZOD_NON_SCHEMA_PRODUCING_METHODS } from './zod-non-schema-producing-methods.js';
+import { ZOD_OBJECT_METHODS } from './zod-object-methods.js';
+import { ZOD_RECORD_FACTORY_NAMES } from './zod-record-factory-names.js';
+import type { ZodSchemaConstraint } from './zod-schema.js';
 import { ZOD_STRING_FORMAT_METHODS } from './zod-string-format-methods.js';
 import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
+import { ZOD_TYPE_CHANGING_METHODS } from './zod-type-changing-methods.js';
 
 /** The first constraint of a `zod` chain. */
 function chained(code: string): ZodSchemaConstraint {
-  const { tracker, call } = trackChain(code);
-  return tracker.collectZodSchemaConstraints(call)[0];
+  return readSchema(code).schema.constraints[0];
 }
 
 /** The constraint a `zod/mini` check adds to `z.string()`. */
 function checkArgument(check: string): ZodSchemaConstraint {
-  const { tracker, call } = trackChain(`z.string().check(${check})`, zodMiniImportScope);
-  return tracker.collectZodSchemaConstraints(call)[0];
+  return readSchema(`z.string().check(${check})`, zodMiniImportScope).schema.constraints[0];
 }
 
 describe(canonicalizeZodConstraintName, () => {
@@ -60,6 +60,7 @@ describe(canonicalizeZodConstraintName, () => {
     ['z.minimum(1)', 'number', 'gte'],
     ['z.maximum(1)', 'number', 'lte'],
     ['z.iso.datetime()', 'string', 'iso.datetime'],
+    ["z.iso['datetime']()", 'string', 'iso.datetime'],
   ] as const)('resolves the check %s to `%s`', (check, baseType, canonical) => {
     expect(canonicalizeZodConstraintName(checkArgument(check), baseType)).toBe(canonical);
   });
@@ -68,38 +69,30 @@ describe(canonicalizeZodConstraintName, () => {
     expect(canonicalizeZodConstraintName(chained('z.string().brand()'), 'string')).toBeNull();
     // A base type with no chained bounds.
     expect(canonicalizeZodConstraintName(chained('z.string().min(1)'), 'boolean')).toBeNull();
-    // Computed, so the ISO format cannot be read.
-    expect(
-      canonicalizeZodConstraintName(checkArgument("z.iso['datetime']()"), 'string'),
-    ).toBeNull();
   });
 });
 
 describe(getZodCheckDescriptor, () => {
-  it('describes bounds with their domain and inclusivity', () => {
+  it('describes bounds with their domain and exclusivity', () => {
     expect(getZodCheckDescriptor('minLength')?.bound).toStrictEqual({
       kind: 'lower',
       domain: 'length',
-      inclusive: true,
     });
     expect(getZodCheckDescriptor('gt')?.bound).toStrictEqual({
       kind: 'lower',
       domain: 'value',
-      inclusive: false,
+      exclusive: true,
     });
     expect(getZodCheckDescriptor('positive')?.bound?.fixedValue).toBe(0);
   });
 
   it('returns null for names the vocabulary does not model', () => {
     expect(getZodCheckDescriptor('brand')).toBeNull();
+    expect(getZodCheckDescriptor(null)).toBeNull();
   });
 
   it('describes every canonical string format as a string format check', () => {
-    const canonicalFormats = ZOD_STRING_FORMAT_METHODS.map(
-      ({ replacementMethodName }) => replacementMethodName,
-    );
-
-    for (const name of [...ZOD_STRING_FORMAT_NAMES, ...canonicalFormats]) {
+    for (const name of ZOD_STRING_FORMAT_NAMES) {
       expect(getZodCheckDescriptor(name)).toStrictEqual({ appliesTo: ['string'], format: true });
     }
   });
@@ -107,32 +100,16 @@ describe(getZodCheckDescriptor, () => {
 
 describe('vocabulary tables are frozen', () => {
   it.each([
-    ['ZOD_IMMUTABLE_SCHEMA_TYPES', ZOD_IMMUTABLE_SCHEMA_TYPES],
     ['ZOD_MUTATING_CHECK_NAMES', ZOD_MUTATING_CHECK_NAMES],
     ['ZOD_NON_SCHEMA_PRODUCING_METHODS', ZOD_NON_SCHEMA_PRODUCING_METHODS],
+    ['ZOD_OBJECT_METHODS', ZOD_OBJECT_METHODS],
+    ['ZOD_RECORD_FACTORY_NAMES', ZOD_RECORD_FACTORY_NAMES],
     ['ZOD_STRING_FORMAT_NAMES', ZOD_STRING_FORMAT_NAMES],
     ['ZOD_STRING_FORMAT_METHODS', ZOD_STRING_FORMAT_METHODS],
+    ['ZOD_TYPE_CHANGING_METHODS', ZOD_TYPE_CHANGING_METHODS],
   ])('%s cannot be mutated at runtime', (_name, table) => {
     expect(Object.isFrozen(table)).toBe(true);
     expect(() => (table as Array<unknown>).push('injected')).toThrow(TypeError);
-  });
-});
-
-describe('vocabulary tables agree with each other', () => {
-  it('replaces each chained format with a known top-level factory or an `iso.*` member', () => {
-    for (const { replacementMethodName } of ZOD_STRING_FORMAT_METHODS) {
-      if (replacementMethodName.startsWith('iso.')) {
-        continue;
-      }
-      expect(ZOD_STRING_FORMAT_NAMES).toContain(replacementMethodName);
-    }
-  });
-
-  it('treats every top-level string format as an immutable schema type', () => {
-    // They all parse to `string`. A hand-copied list once dropped `mac`.
-    for (const formatName of ZOD_STRING_FORMAT_NAMES) {
-      expect(ZOD_IMMUTABLE_SCHEMA_TYPES).toContain(formatName);
-    }
   });
 });
 

@@ -158,13 +158,16 @@ ruleTester.run(preferStringSchemaWithTrim.name, preferStringSchemaWithTrim, {
       output: null,
     },
     {
-      name: 'method called on a parse result — reported without a fix',
+      name: 'method called on a parse result',
       code: dedent`
         import * as z from 'zod';
         z.string().safeParse(input).data?.toUpperCase();
       `,
       errors: [{ messageId: 'addTrim' }],
-      output: null,
+      output: dedent`
+        import * as z from 'zod';
+        z.string().trim().safeParse(input).data?.toUpperCase();
+      `,
     },
   ],
 });

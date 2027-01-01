@@ -7,11 +7,8 @@ import tseslint from 'typescript-eslint';
 type Range = readonly [number, number];
 
 const fixer: SpecFixer = {
-  insertTextAfter: (node, text) => fixer.insertTextAfterRange(node.range, text),
-  insertTextAfterRange: ([, end], text) => ({ range: [end, end], text }),
-  insertTextBefore: (node, text) => fixer.insertTextBeforeRange(node.range, text),
-  insertTextBeforeRange: ([start], text) => ({ range: [start, start], text }),
-  remove: (node) => fixer.removeRange(node.range),
+  insertTextAfter: ({ range: [, end] }, text) => ({ range: [end, end], text }),
+  insertTextBefore: ({ range: [start] }, text) => ({ range: [start, start], text }),
   removeRange: (range) => ({ range, text: '' }),
   replaceText: (node, text) => ({ range: node.range, text }),
   replaceTextRange: (range, text) => ({ range, text }),
@@ -26,10 +23,7 @@ export interface SpecFix {
 /** A fixer that works on ranges, so it accepts any node type. */
 export interface SpecFixer {
   insertTextAfter: (node: { range: Range }, text: string) => SpecFix;
-  insertTextAfterRange: (range: Range, text: string) => SpecFix;
   insertTextBefore: (node: { range: Range }, text: string) => SpecFix;
-  insertTextBeforeRange: (range: Range, text: string) => SpecFix;
-  remove: (node: { range: Range }) => SpecFix;
   removeRange: (range: Range) => SpecFix;
   replaceText: (node: { range: Range }, text: string) => SpecFix;
   replaceTextRange: (range: Range, text: string) => SpecFix;
@@ -37,7 +31,6 @@ export interface SpecFixer {
 
 /** A parsed file as a rule sees it: parents and scopes set. */
 export interface ParsedCode {
-  program: TSESTree.Program;
   sourceCode: SourceCode;
   /** The first node matching an esquery selector; throws when none does. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- callers name the node type
@@ -103,5 +96,5 @@ export function parseCode(code: string): ParsedCode {
     }
     return output;
   };
-  return { program, sourceCode, find, findAll, applyFix };
+  return { sourceCode, find, findAll, applyFix };
 }

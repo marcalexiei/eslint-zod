@@ -46,10 +46,7 @@ export function buildZodWrapperUnwrapFix(opts: {
   }
 
   // Only the argument's text survives.
-  if (
-    hasCommentInRange(sourceCode, [wrapperCall.range[0], inner.range[0]]) ||
-    hasCommentInRange(sourceCode, [inner.range[1], wrapperCall.range[1]])
-  ) {
+  if (hasCommentInRange(sourceCode, wrapperCall.range, [inner])) {
     return null;
   }
 

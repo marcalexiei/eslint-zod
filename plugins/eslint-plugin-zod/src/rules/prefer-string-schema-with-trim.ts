@@ -1,5 +1,4 @@
 import { zodImportScope } from '@eslint-zod/utils';
-import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
 import { isRecordKeySchema } from '../utils/is-record-key-schema.js';
@@ -19,38 +18,21 @@ export const preferStringSchemaWithTrim = createZodPluginRule({
   },
   defaultOptions: [],
   create(context) {
-    const { createSchemaVisitor, collectZodChainMethods, isZodSchemaOfType } =
-      zodImportScope.createTracker({
-        kind: 'value',
-        settings: context.settings,
-      });
+    const file = zodImportScope.read(context);
 
-    return createSchemaVisitor({
-      schemaType: 'string',
-      onSchema(node, zodSchemaMeta): void {
-        if (isRecordKeySchema(node, isZodSchemaOfType)) {
-          return;
-        }
-
-        const methods = collectZodChainMethods(node);
-
-        if (methods.some((it) => it.name === 'trim')) {
+    return file.visitSchemas({
+      factory: 'string',
+      onSchema(schema): void {
+        const { node, factoryCall, methods } = schema;
+        if (isRecordKeySchema(schema, file) || methods.some((it) => it.name === 'trim')) {
           return;
         }
 
         context.report({
           node,
           messageId: 'addTrim',
-          fix(fixer) {
-            // Empty for a computed factory (`z['string']()`), which detection still resolves,
-            // and resumed at a later call after a property access (`z.string().safeParse(x).data.at(0)`) —
-            // report it, just without a fix.
-            const factoryCall = methods.at(0);
-            return zodSchemaMeta.schemaDecl === 'named' ||
-              factoryCall?.member?.object.type !== AST_NODE_TYPES.Identifier
-              ? null
-              : fixer.insertTextAfter(factoryCall.node, '.trim()');
-          },
+          fix: (fixer) =>
+            factoryCall.member ? fixer.insertTextAfter(factoryCall.node, '.trim()') : null,
         });
       },
     });

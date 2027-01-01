@@ -3,14 +3,9 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { findVariable } from '../find-variable.js';
 import { getBindingInitializer, isTypeAssertion } from '../get-binding-initializer.js';
-import { getZodChainedMethodNames } from '../get-zod-chained-method-names.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
-import { isZodNonSchemaHelperCall } from '../zod-non-schema-helper-names.js';
-import {
-  ZOD_NON_SCHEMA_PRODUCING_METHODS,
-  chainsZodNonSchemaMethod,
-} from '../zod-non-schema-producing-methods.js';
+import type { ZodSchema } from '../zod-schema.js';
 
 type MessageIds = 'dynamicValue';
 type Context = Readonly<RuleContext<MessageIds>>;
@@ -28,47 +23,30 @@ export function buildNoDynamicSchemaValueCreate(
   scope: ZodImportScope,
 ): (context: Context) => RuleListener {
   return function create(context) {
-    const {
-      createSchemaVisitor,
-      detectZodSchemaRootNode,
-      collectZodChainMethods,
-      isZodFactoryChainItem,
-      resolveZodSchema,
-      getImportedSchemaCalls,
-    } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-      sourceCode: context.sourceCode,
-    });
+    const file = scope.read(context);
 
     /** Identifier definitions being resolved, so `const a = a` cannot recurse forever. */
     const resolving = new Set<TSESTree.Node>();
     /** Whether a call on an import is static, so a schema reused many times is checked once. */
     const importedSchemas = new Map<TSESTree.CallExpression, boolean>();
 
-    // A check (`z.refine(fn)`) counts as a schema; a parse result or a helper call is a value.
-    function isNestedSchema(node: TSESTree.CallExpression): boolean {
-      const meta = detectZodSchemaRootNode(node);
-      return meta
-        ? !isZodNonSchemaHelperCall(meta) && !chainsZodNonSchemaMethod(meta)
-        : resolveZodSchema(node) !== null;
-    }
-
     // The visitor never reaches the calls on an import, so their arguments are checked here.
-    function isImportedSchema(
-      node: TSESTree.CallExpression,
+    function isStaticSchema(
+      { node, calls, source }: ZodSchema,
       isStatic: (value: TSESTree.Expression) => boolean,
     ): boolean {
+      if (source) {
+        return true;
+      }
       const known = importedSchemas.get(node);
       if (known !== undefined) {
         return known;
       }
       // Reached again while it resolves, it is a cycle: `const a = imported.or(a.optional())`.
       importedSchemas.set(node, false);
-      const result =
-        getImportedSchemaCalls(node)?.every((call) =>
-          call.arguments.every((it) => isStatic(unwrapSpread(it))),
-        ) ?? false;
+      const result = calls.every((call) =>
+        call.node.arguments.every((it) => isStatic(unwrapSpread(it))),
+      );
       importedSchemas.set(node, result);
       return result;
     }
@@ -151,43 +129,23 @@ export function buildNoDynamicSchemaValueCreate(
             (!node.computed || isStaticExpression(node.property)) && isStaticExpression(node.object)
           );
 
-        case AST_NODE_TYPES.CallExpression:
-          return isNestedSchema(node) || isImportedSchema(node, isStaticExpression);
+        // A check (`z.refine(fn)`) counts as a schema; a parse result or a helper call is a value.
+        case AST_NODE_TYPES.CallExpression: {
+          const schema = file.getChain(node);
+          return schema !== null && isStaticSchema(schema, isStaticExpression);
+        }
 
         default:
           return false;
       }
     }
 
-    return createSchemaVisitor({
+    return file.visitSchemas({
       // A local schema's calls (`base.extend({…})`) take arguments too.
       localSchemas: true,
-      onSchema(node, meta): void {
-        // Detection accepts any `z.foo()`, and a helper that does not build a schema
-        // (`z.prettifyError(err)`, `z.parse(schema, input)`) takes runtime values by design.
-        if (isZodNonSchemaHelperCall(meta)) {
-          return;
-        }
-
-        const chain = collectZodChainMethods(node);
-        // Empty on a computed member (`z['string']()`) — collectZodChainMethods is all-or-nothing,
-        // so fall back to the one call we know about.
-        // `.parse(input)` and its kin end the schema: from there on, arguments are runtime values.
-        // Only a method counts: `z.codec(…)` is a factory that list names too.
-        const names = getZodChainedMethodNames(meta);
-        const end = names.findIndex((name) => ZOD_NON_SCHEMA_PRODUCING_METHODS.includes(name));
-        // The chain may resume after a property access (`….parse(x).tags.split(sep)`),
-        // so its methods are the last ones named.
-        const chainedItems = chain.filter((item) => !isZodFactoryChainItem(item));
-        const offset = names.length - chainedItems.length;
-        const schemaChain = chain.filter((item) => {
-          const position = chainedItems.indexOf(item);
-          return position === -1 || end === -1 || offset + position < end;
-        });
-        const calls = chain.length > 0 ? schemaChain.map((item) => item.node) : [node];
-
-        for (const call of calls) {
-          for (const argument of call.arguments) {
+      onSchema({ ownCalls }): void {
+        for (const { node } of ownCalls) {
+          for (const argument of node.arguments) {
             const expression = unwrapSpread(argument);
             if (!isStaticExpression(expression)) {
               context.report({ node: expression, messageId: 'dynamicValue' });

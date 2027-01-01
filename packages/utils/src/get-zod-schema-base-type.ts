@@ -1,53 +1,7 @@
-import type { ZodExportName } from '@eslint-zod/zod-api';
+import type { ZodExportName, ZodIsoMemberName } from '@eslint-zod/zod-api';
 
+import { ZOD_OBJECT_METHODS } from './zod-object-methods.js';
 import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
-
-const NUMBER_SUBTYPE_NAMES: ReadonlyArray<ZodExportName> = [
-  'int',
-  'int32',
-  'uint32',
-  'float32',
-  'float64',
-];
-
-const BIGINT_SUBTYPE_NAMES: ReadonlyArray<ZodExportName> = ['int64', 'uint64'];
-
-const OTHER_FACTORY_BASE_TYPES: ReadonlyArray<readonly [ZodExportName, ZodSchemaBaseType]> = [
-  // booleans — `stringbool` parses a string INPUT but outputs a boolean,
-  // and checks run against the output
-  ['boolean', 'boolean'],
-  ['stringbool', 'boolean'],
-
-  ['date', 'date'],
-  ['array', 'array'],
-  ['object', 'object'],
-  ['strictObject', 'object'],
-  ['looseObject', 'object'],
-  ['set', 'set'],
-  ['map', 'map'],
-  ['literal', 'literal'],
-  ['any', 'any'],
-  ['unknown', 'unknown'],
-  ['never', 'never'],
-];
-
-const BASE_TYPES = new Map<string, ZodSchemaBaseType>([
-  // strings — `string` itself, the `iso` namespace (member factories such as `z.iso.date()`),
-  // and every top-level format factory, which all parse to `string`.
-  ['string' satisfies ZodExportName, 'string'],
-  ['iso' satisfies ZodExportName, 'string'],
-  ...ZOD_STRING_FORMAT_NAMES.map((name): [string, ZodSchemaBaseType] => [name, 'string']),
-
-  // numbers
-  ['number' satisfies ZodExportName, 'number'],
-  ...NUMBER_SUBTYPE_NAMES.map((name): [string, ZodSchemaBaseType] => [name, 'number']),
-
-  // bigints
-  ['bigint' satisfies ZodExportName, 'bigint'],
-  ...BIGINT_SUBTYPE_NAMES.map((name): [string, ZodSchemaBaseType] => [name, 'bigint']),
-
-  ...OTHER_FACTORY_BASE_TYPES,
-]);
 
 /**
  * Category of values a schema factory parses to.
@@ -68,13 +22,37 @@ export type ZodSchemaBaseType =
   | 'unknown'
   | 'never';
 
-/** Every name {@link getZodSchemaBaseType} maps, including the `iso` namespace. */
+const FACTORIES: ReadonlyArray<
+  readonly [ZodSchemaBaseType, ReadonlyArray<ZodExportName | ZodIsoMemberName>]
+> = [
+  ['string', ['string', ...ZOD_STRING_FORMAT_NAMES]],
+  ['number', ['number', 'int', 'int32', 'uint32', 'float32', 'float64']],
+  ['bigint', ['bigint', 'int64', 'uint64']],
+  // `stringbool` parses a string, but checks run against its boolean output.
+  ['boolean', ['boolean', 'stringbool']],
+  ['date', ['date']],
+  ['array', ['array']],
+  ['object', ZOD_OBJECT_METHODS],
+  ['set', ['set']],
+  ['map', ['map']],
+  ['literal', ['literal']],
+  ['any', ['any']],
+  ['unknown', ['unknown']],
+  ['never', ['never']],
+];
+
+const BASE_TYPES = new Map<string, ZodSchemaBaseType>(
+  FACTORIES.flatMap(([baseType, names]) => names.map((name) => [name, baseType] as const)),
+);
+
+/** Every name {@link getZodSchemaBaseType} maps. */
 export const ZOD_BASE_TYPE_NAMES = Object.freeze([...BASE_TYPES.keys()]);
 
 /**
- * Maps a schema factory name (the `schemaType` of `detectZodSchemaRootNode`) to its base type category,
- * or `null` for factories the caller should not reason about (`union`, `tuple`, `enum`, `custom`, wrappers, …).
+ * Maps a schema factory name (a `ZodSchema`'s `factory`) to its base type category,
+ * or `null` for factories the caller should not reason about (`union`, `custom`, wrappers, …).
+ * `coerce.number` builds the same schema as `number`.
  */
-export function getZodSchemaBaseType(schemaType: string): ZodSchemaBaseType | null {
-  return BASE_TYPES.get(schemaType) ?? null;
+export function getZodSchemaBaseType(factory: string): ZodSchemaBaseType | null {
+  return BASE_TYPES.get(factory.replace(/^coerce\./u, '')) ?? null;
 }

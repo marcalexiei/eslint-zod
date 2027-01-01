@@ -81,6 +81,7 @@ z.enum(['foo', 'bar']);
 Autofix is **not applied** when:
 
 - The union is referenced via named imports (e.g. `import { union, literal } from 'zod/mini'`)
+- The factory is accessed with a computed member (e.g. `z['union']([…])`)
 
 In these cases, the rule will still report but will not modify the code.
 

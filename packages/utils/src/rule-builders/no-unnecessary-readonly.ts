@@ -1,16 +1,15 @@
 import type { ZodExportName } from '@eslint-zod/zod-api';
 import type { TSESTree } from '@typescript-eslint/types';
-import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
-import { buildZodConstraintsRemoveFix } from '../build-zod-constraints-remove-fix.js';
+import { buildZodChainRemoveMethodFix } from '../build-zod-chain-remove-method-fix.js';
 import { buildZodWrapperUnwrapFix } from '../build-zod-wrapper-unwrap-fix.js';
-import { getZodSchemaFactoryName } from '../get-zod-schema-factory-name.js';
-import { getOpaqueCheckChainIndexes, mayRewriteZodValue } from '../has-opaque-zod-check.js';
+import { getOpaqueCheckIndexes, mayRewriteZodValue } from '../has-opaque-zod-check.js';
+import { isZodImmutableFactoryName } from '../is-zod-immutable-factory-name.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
 import type { ReportFixFunction, RuleContext, RuleListener } from '../rule-types.js';
-import { ZOD_IMMUTABLE_SCHEMA_TYPES } from '../zod-immutable-schema-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
-import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
+import { restoresZodMetadata } from '../zod-metadata.js';
+import type { ZodCall, ZodSchema } from '../zod-schema.js';
 
 type MessageIds = 'unnecessaryReadonly' | 'removeReadonly';
 
@@ -40,124 +39,100 @@ type Immutability = 'immutable' | 'readonly' | 'unknown';
  * Builds the `create` function for the `no-unnecessary-readonly` rule.
  *
  * Handles both API spellings with the same logic:
- * the chained `.readonly()` method (`zod`) is found via `collectZodSchemaConstraints`,
- * and the `z.readonly(inner)` wrapper (`zod/mini`) via the schema root's factory.
+ * the chained `.readonly()` method (`zod`) and the `z.readonly(inner)` wrapper (`zod/mini`).
  * A `readonly` is reported when the schema it wraps is already immutable —
- * its base type is a primitive/scalar (`ZOD_IMMUTABLE_SCHEMA_TYPES`, looked up through passthrough wrappers such as `optional`) or it is itself already `readonly`.
+ * its base type is a primitive/scalar (`isZodImmutableFactoryName`, looked up through passthrough wrappers such as `optional`) or it is itself already `readonly`.
  */
 export function buildNoUnnecessaryReadonlyCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const {
-      createSchemaVisitor,
-      detectZodSchemaRootNode,
-      collectZodChainMethods,
-      collectZodSchemaConstraints,
-      getZodChainFactory,
-      restoresZodMetadata,
-    } = scope.createTracker({ kind: 'value', settings: context.settings });
+    const { sourceCode } = context;
+    const file = scope.read(context);
 
-    /** Immutability of the schema `node` builds, up to `endIndex` of its chain. */
-    function classify(node: TSESTree.Node | undefined, endIndex?: number): Immutability {
-      if (node?.type !== AST_NODE_TYPES.CallExpression) {
+    /** The schema written as a factory's first argument. */
+    function readArgument({ node }: ZodCall): ZodSchema | null {
+      const argument = node.arguments.at(0);
+      return argument ? file.getChain(argument) : null;
+    }
+
+    /** Immutability of `schema`, up to the call at `endIndex`. */
+    function classify(schema: ZodSchema | null, endIndex?: number): Immutability {
+      if (!schema || schema.factory === null || schema.binding) {
         return 'unknown';
       }
-      const meta = detectZodSchemaRootNode(node);
-      if (!meta) {
-        return 'unknown';
-      }
-      const { schemaType } = meta;
-      const chain = collectZodChainMethods(node);
-      const factory = getZodChainFactory(node);
-      // After a property access (`z.string().pipe(x).out.readonly()`) the factory says nothing about the chain.
-      if (chain.length > 0 && !factory) {
+      const { factory, calls, constraints } = schema;
+      const names = calls.slice(0, endIndex).map((it) => it.name);
+      if (schema.typeEnd < names.length) {
         return 'unknown';
       }
 
-      const precedingNames = chain.slice(1, endIndex).map((it) => it.name);
-
-      if (precedingNames.some((name) => ZOD_TYPE_CHANGING_METHODS.includes(name))) {
-        return 'unknown';
-      }
-      const constraints = collectZodSchemaConstraints(node);
       const rewriteIndexes = new Set([
-        ...getOpaqueCheckChainIndexes(chain, constraints),
-        ...constraints.filter((it) => mayRewriteZodValue(it.name)).map((it) => it.chainIndex),
+        ...getOpaqueCheckIndexes(schema),
+        ...constraints.filter((it) => mayRewriteZodValue(it.name)).map((it) => it.callIndex),
       ]);
       // `default` and `catch` skip the inner `readonly`, and a rewrite replaces what it froze.
-      const bypassAt = precedingNames.findLastIndex(
-        (name, index) => BYPASSING_WRAPPERS.has(name) || rewriteIndexes.has(index + 1),
+      const bypassAt = names.findLastIndex(
+        (name, index) => index > 0 && (BYPASSING_WRAPPERS.has(name) || rewriteIndexes.has(index)),
       );
-      if (
-        precedingNames.lastIndexOf('readonly') > bypassAt ||
-        (schemaType === 'readonly' && bypassAt === -1)
-      ) {
+      // Index 0 is the `z.readonly(inner)` wrapper.
+      if (names.lastIndexOf('readonly') > bypassAt) {
         return 'readonly';
       }
-      if (ZOD_IMMUTABLE_SCHEMA_TYPES.includes(getZodSchemaFactoryName(meta) ?? schemaType)) {
+      if (isZodImmutableFactoryName(factory)) {
         return 'immutable';
       }
-      if (PASSTHROUGH_WRAPPERS.has(schemaType)) {
+      if (PASSTHROUGH_WRAPPERS.has(factory)) {
         // A passthrough wrapper is as immutable as its first argument.
-        const inner = classify(factory?.node.arguments.at(0));
-        return inner === 'readonly' && (bypassAt !== -1 || BYPASSING_WRAPPERS.has(schemaType))
+        const inner = classify(readArgument(calls[0]));
+        return inner === 'readonly' && (bypassAt !== -1 || BYPASSING_WRAPPERS.has(factory))
           ? 'unknown'
           : inner;
       }
       return 'unknown';
     }
 
-    return createSchemaVisitor({
-      onSchema(node, zodSchemaMeta): void {
-        const methods = collectZodChainMethods(node);
-        const { sourceCode } = context;
-        const report = (
-          call: TSESTree.CallExpression,
-          restoresMetadata: boolean,
-          remove: ReportFixFunction,
-        ): void => {
-          context.report({
-            node: call,
-            messageId: 'unnecessaryReadonly',
-            suggest: [
-              {
-                messageId: 'removeReadonly',
-                fix: (fixer): ReturnType<ReportFixFunction> =>
-                  restoresMetadata || readsZodSchemaKind(sourceCode, call) ? null : remove(fixer),
-              },
-            ],
-          });
-        };
+    function report(
+      call: TSESTree.CallExpression,
+      restoresMetadata: boolean,
+      remove: ReportFixFunction,
+    ): void {
+      context.report({
+        node: call,
+        messageId: 'unnecessaryReadonly',
+        suggest: [
+          {
+            messageId: 'removeReadonly',
+            fix: (fixer): ReturnType<ReportFixFunction> =>
+              restoresMetadata || readsZodSchemaKind(sourceCode, call) ? null : remove(fixer),
+          },
+        ],
+      });
+    }
 
+    return file.visitSchemas({
+      onSchema(schema): void {
         // Wrapper form: `z.readonly(inner)` (`zod/mini`).
-        if (zodSchemaMeta.schemaType === 'readonly') {
-          const wrapperCall = getZodChainFactory(node)?.node;
-          const inner =
-            wrapperCall?.arguments.length === 1 ? wrapperCall.arguments.at(0) : undefined;
-          if (wrapperCall && classify(inner) !== 'unknown') {
-            report(
-              wrapperCall,
-              inner?.type === AST_NODE_TYPES.CallExpression && restoresZodMetadata(inner),
-              (fixer) => buildZodWrapperUnwrapFix({ fixer, sourceCode, wrapperCall }),
+        const { factory, factoryCall } = schema;
+        if (factory === 'readonly' && factoryCall?.node.arguments.length === 1) {
+          const wrapperCall = factoryCall.node;
+          const inner = readArgument(factoryCall);
+          if (inner && classify(inner) !== 'unknown') {
+            report(wrapperCall, restoresZodMetadata(inner), (fixer) =>
+              buildZodWrapperUnwrapFix({ fixer, sourceCode, wrapperCall }),
             );
           }
         }
 
         // Chained form: `schema.readonly()` (`zod`).
-        for (const constraint of collectZodSchemaConstraints(node)) {
+        for (const [index, method] of schema.calls.entries()) {
           if (
-            constraint.origin === 'chained' &&
-            constraint.name === 'readonly' &&
-            classify(node, constraint.chainIndex) !== 'unknown'
+            method.name === 'readonly' &&
+            method !== factoryCall &&
+            classify(schema, index) !== 'unknown'
           ) {
-            report(constraint.node, restoresZodMetadata(node, constraint.chainIndex), (fixer) =>
-              buildZodConstraintsRemoveFix({
-                fixer,
-                methods,
-                constraints: [constraint],
-                sourceCode,
-              }),
+            report(method.node, restoresZodMetadata(schema, index), (fixer) =>
+              buildZodChainRemoveMethodFix({ fixer, method, sourceCode }),
             );
           }
         }

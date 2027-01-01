@@ -1,7 +1,7 @@
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
-import { getStaticPropertyName } from '../get-static-property-name.js';
+import { findStaticProperty } from '../get-static-property-name.js';
 import { hasCommentInRange } from '../has-comment-in-range.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
@@ -12,14 +12,9 @@ export function buildRequireErrorMessageCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
-
-    return createSchemaVisitor({
-      onSchema(node): void {
-        for (const { name, node: call } of collectZodChainMethods(node)) {
+    return scope.read(context).visitSchemas({
+      onSchema({ calls }): void {
+        for (const { name, node: call } of calls) {
           if (name !== 'refine' && name !== 'custom') {
             continue;
           }
@@ -33,14 +28,8 @@ export function buildRequireErrorMessageCreate(
             continue;
           }
 
-          const findProperty = (key: string): TSESTree.ObjectExpressionProperty | undefined =>
-            params.properties.findLast(
-              (property): property is TSESTree.ObjectExpressionProperty =>
-                property.type === AST_NODE_TYPES.Property &&
-                getStaticPropertyName(property) === key,
-            );
-          const error = findProperty('error');
-          const message = findProperty('message');
+          const error = findStaticProperty(params, 'error');
+          const message = findStaticProperty(params, 'message');
 
           if (error && message) {
             context.report({

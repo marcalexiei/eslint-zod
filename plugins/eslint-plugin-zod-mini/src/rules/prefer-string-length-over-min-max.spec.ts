@@ -274,6 +274,20 @@ ruleTester.run(preferStringLengthOverMinMax.name, preferStringLengthOverMinMax, 
       `,
     },
     {
+      name: 'keeps the named style of the check on a schema built from the namespace',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import { length, maxLength, minLength } from 'zod/mini';
+        z.string().check(minLength(3), maxLength(3))
+      `,
+      errors: [{ messageId: 'preferStringLength' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        import { length, maxLength, minLength } from 'zod/mini';
+        z.string().check(length(3))
+      `,
+    },
+    {
       name: 'fires on a nested schema',
       code: dedent`
         import * as z from 'zod/mini';

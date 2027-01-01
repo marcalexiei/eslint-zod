@@ -2,10 +2,13 @@ import type { ZodExportName, ZodMethodName } from '@eslint-zod/zod-api';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
+import { skipTypeAssertions } from '../get-binding-initializer.js';
+import { getStaticPropertyName } from '../get-static-property-name.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
 import { ZOD_RECORD_FACTORY_NAMES } from '../zod-record-factory-names.js';
+import { isZodCheckMethodName } from '../zod-schema.js';
 
 type MessageIds = 'noTransformInRecordKey';
 
@@ -17,73 +20,51 @@ const TRANSFORM_NAMES: ReadonlySet<string> = new Set([
 /**
  * Builds the `create` function for the `no-transform-in-record-key` rule.
  *
- * Looks for a transform or a mutating check in a `z.record()` key schema —
- * both its factory (`z.record(z.transform(fn), …)`) and its constraints,
- * which cover chained methods in `zod` and `.check(...)` arguments in `zod/mini`.
+ * Looks for a transform or a mutating check in a `z.record()` key:
+ * its factory (`z.transform(fn)`), a chained method in `zod`, or a `.check(...)` argument in `zod/mini`.
+ * A key is a schema by position, so a chain on a parameter or a function's result counts too.
  */
 export function buildNoTransformInRecordKeyCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const {
-      createSchemaVisitor,
-      detectZodSchemaRootNode,
-      collectZodChainMethods,
-      collectZodSchemaConstraints,
-      isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value', settings: context.settings });
+    const file = scope.read(context);
 
-    function findTransform(schema: TSESTree.CallExpression): TSESTree.Node | undefined {
-      // The factory itself can be the transform; the constraint list starts after it.
-      const factory = detectZodSchemaRootNode(schema);
-      if (factory && TRANSFORM_NAMES.has(factory.schemaType)) {
-        return schema;
+    /** The first transform written in `key`; a variable it continues from is not followed. */
+    function findTransform(key: TSESTree.Node | undefined): TSESTree.Node | undefined {
+      if (key?.type !== AST_NODE_TYPES.CallExpression) {
+        return undefined;
       }
-
-      const constraint = collectZodSchemaConstraints(schema).find((it) =>
-        TRANSFORM_NAMES.has(it.name),
-      );
-      if (constraint) {
-        return constraint.node;
+      const { callee } = key;
+      const factory = file.resolveExport(callee)?.name;
+      const member = !factory && callee.type === AST_NODE_TYPES.MemberExpression ? callee : null;
+      const method = member && getStaticPropertyName(member);
+      const earlier = member && findTransform(skipTypeAssertions(member.object));
+      if (earlier) {
+        return earlier;
       }
-
-      // `z.pipe(z.string(), z.transform(fn))`: the transform is one of the piped schemas.
-      if (factory?.schemaType === 'pipe') {
-        for (const argument of schema.arguments) {
-          const found =
-            argument.type === AST_NODE_TYPES.CallExpression ? findTransform(argument) : undefined;
-          if (found) {
-            return found;
-          }
+      if (TRANSFORM_NAMES.has(factory ?? method ?? '')) {
+        return key;
+      }
+      // `z.pipe(z.string(), z.transform(fn))`, `.check(z.trim())`
+      if (factory !== 'pipe' && !(method && isZodCheckMethodName(method))) {
+        return undefined;
+      }
+      for (const argument of key.arguments) {
+        const found = findTransform(argument);
+        if (found) {
+          return found;
         }
       }
-
       return undefined;
     }
 
-    return createSchemaVisitor({
-      schemaType: ZOD_RECORD_FACTORY_NAMES,
-      onSchema(node): void {
-        // `node` is the outermost call, which is not the `record()` one once something is chained on it.
-        const head = collectZodChainMethods(node).at(0);
-        // After a property access (`z.record(k, v).keyType.or(…)`) the chain is not the record's.
-        if (head && !isZodFactoryChainItem(head)) {
-          return;
-        }
-        const recordCall = head?.node ?? node;
-        const keySchema = recordCall.arguments.at(0);
-
-        if (keySchema?.type !== AST_NODE_TYPES.CallExpression) {
-          return;
-        }
-
-        const reportNode = findTransform(keySchema);
-
-        if (reportNode) {
-          context.report({
-            node: reportNode,
-            messageId: 'noTransformInRecordKey',
-          });
+    return file.visitSchemas({
+      factory: ZOD_RECORD_FACTORY_NAMES,
+      onSchema({ factoryCall }): void {
+        const node = findTransform(factoryCall.node.arguments.at(0));
+        if (node) {
+          context.report({ node, messageId: 'noTransformInRecordKey' });
         }
       },
     });

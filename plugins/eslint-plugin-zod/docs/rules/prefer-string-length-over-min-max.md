@@ -86,7 +86,7 @@ The rule stays silent — it does not report — when the pair is not provably t
 - `.nonempty()` paired with `.max(1)` — equivalent, but collapsing it would drop a spelling the author chose deliberately
 - More bounds than a single pair, or an exact length already present (`z.string().length(3).min(3)`) — that is [`no-conflicting-checks`](./no-conflicting-checks.md)' subject
 
-A chain reached through a computed member (`z['string']().min(3).max(3)`) is not analyzed.
+A bound with a computed name (`z.string()['min'](3).max(3)`) is reported without a fix.
 
 ## When Not To Use It
 

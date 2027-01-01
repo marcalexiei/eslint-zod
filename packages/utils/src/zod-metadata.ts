@@ -2,11 +2,13 @@ import type { ZodMethodName } from '@eslint-zod/zod-api';
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
-import type { ZodSchemaConstraint } from './collect-zod-schema-constraints.js';
 import { skipTypeAssertions } from './get-binding-initializer.js';
 import { getStaticPropertyName } from './get-static-property-name.js';
-import { getOpaqueCheckChainIndexes } from './has-opaque-zod-check.js';
+import { getOpaqueCheckIndexes } from './has-opaque-zod-check.js';
+import type { ZodSchema, ZodSchemaConstraint } from './zod-schema.js';
 import { ZOD_TYPE_CHANGING_METHODS } from './zod-type-changing-methods.js';
+
+type MetadataCall = Pick<ZodSchemaConstraint, 'name' | 'node'>;
 
 // `.openapi()` is added by `@hono/zod-openapi` and `zod-to-openapi`.
 const METADATA_WRITING_METHODS: ReadonlySet<string> = new Set([
@@ -14,44 +16,20 @@ const METADATA_WRITING_METHODS: ReadonlySet<string> = new Set([
   'openapi',
 ]);
 
-/** The keys written by inline object arguments, `null` when they cannot be read. */
-function getObjectArgumentsKeys(
-  args: ReadonlyArray<TSESTree.CallExpressionArgument>,
-): ReadonlySet<string> | null {
-  const keys = new Set<string>();
-  for (const argument of args) {
-    // Only an inline object: one held in a variable can gain a key later.
-    const value =
-      argument.type === AST_NODE_TYPES.SpreadElement ? null : skipTypeAssertions(argument);
-    if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
-      return null;
-    }
-    for (const property of value.properties) {
-      const key =
-        property.type === AST_NODE_TYPES.Property ? getStaticPropertyName(property) : null;
-      if (key === null) {
-        return null;
-      }
-      keys.add(key);
-    }
-  }
-  return keys;
-}
-
-/** The keys `.register(registry, meta?)` writes: only its second argument is metadata. */
-function getRegisteredMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<string> | null {
-  const { arguments: args } = call;
-  return args.length > 2 || args.some((it) => it.type === AST_NODE_TYPES.SpreadElement)
-    ? null
-    : getObjectArgumentsKeys(args.slice(1));
-}
-
-function mayHoldId(keys: ReadonlySet<string> | null): boolean {
-  return keys === null || keys.has('id');
+/** Whether a metadata argument may write `key`: anything but an inline object may, as a variable can gain a key later. */
+function mayWriteKey(argument: TSESTree.CallExpressionArgument | undefined, key: string): boolean {
+  const value = argument && skipTypeAssertions(argument);
+  return (
+    value?.type !== AST_NODE_TYPES.ObjectExpression ||
+    value.properties.some((it) => {
+      const name = it.type === AST_NODE_TYPES.Property ? getStaticPropertyName(it) : null;
+      return name === null || name === key;
+    })
+  );
 }
 
 /** Methods building a new schema that does not inherit the metadata. */
-const METADATA_DROPPING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
+export const METADATA_DROPPING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
   'catch',
   'catchall',
   'default',
@@ -80,10 +58,7 @@ const METADATA_DROPPING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
 ]);
 
 function endsMetadata(name: string): boolean {
-  return (
-    METADATA_DROPPING_METHODS.has(name) ||
-    (name !== 'apply' && ZOD_TYPE_CHANGING_METHODS.includes(name))
-  );
+  return METADATA_DROPPING_METHODS.has(name) || ZOD_TYPE_CHANGING_METHODS.includes(name);
 }
 
 /** Whether a method writes metadata. */
@@ -91,58 +66,54 @@ export function isZodMetadataWritingMethod(name: string): boolean {
   return METADATA_WRITING_METHODS.has(name);
 }
 
-/**
- * The keys a metadata call writes, read from its inline object arguments.
- * `null` when they cannot be read: no argument, a string, a registry, or a variable.
- */
-export function getZodMetadataKeys(call: TSESTree.CallExpression): ReadonlySet<string> | null {
-  return call.arguments.length === 0 ? null : getObjectArgumentsKeys(call.arguments);
-}
-
 /** Whether a call may register a metadata `id`. */
-export function mayWriteZodMetadataId(check: Pick<ZodSchemaConstraint, 'name' | 'node'>): boolean {
-  switch (check.name) {
+export function mayWriteZodMetadataId({ name, node }: MetadataCall): boolean {
+  const first = node.arguments.at(0);
+  const second = node.arguments.at(1);
+  switch (name) {
     // `.openapi()` may name a component, which its generators treat like an `id`.
     case 'openapi':
       return true;
     case 'meta':
-      return mayHoldId(getZodMetadataKeys(check.node));
+      return mayWriteKey(first, 'id');
+    // `.register(registry, meta?)`
     case 'register':
-      return mayHoldId(getRegisteredMetadataKeys(check.node));
+      return (
+        first?.type === AST_NODE_TYPES.SpreadElement ||
+        (second !== undefined && mayWriteKey(second, 'id'))
+      );
     default:
       return false;
   }
 }
 
 /** Whether a call may replace the description. */
-export function mayWriteZodDescription(check: Pick<ZodSchemaConstraint, 'name' | 'node'>): boolean {
-  if (!isZodMetadataWritingMethod(check.name)) {
-    return false;
-  }
-  // `.openapi()` returns a schema outside zod's registry, so a later `.describe()` is still read.
-  if (check.name === 'openapi') {
-    return true;
-  }
-  const keys = getZodMetadataKeys(check.node);
-  return keys === null || keys.has('description');
+export function mayWriteZodDescription({ name, node }: MetadataCall): boolean {
+  return (
+    // `.openapi()` returns a schema outside zod's registry, so a later `.describe()` is still read.
+    name === 'openapi' ||
+    (isZodMetadataWritingMethod(name) && mayWriteKey(node.arguments.at(0), 'description'))
+  );
 }
 
-/** Whether removing the call at `chainIndex` would bring back metadata it dropped. */
+/**
+ * Whether removing the call at `index` would bring back metadata it dropped (`.meta({ title: 't' }).readonly()`).
+ * Without an index, whether removing a wrapper around the schema would.
+ */
 export function restoresZodMetadata(
-  methods: ReadonlyArray<{ name: string; node: TSESTree.CallExpression }>,
-  constraints: ReadonlyArray<ZodSchemaConstraint>,
-  chainIndex: number,
+  schema: Pick<ZodSchema, 'calls' | 'constraints'>,
+  index = schema.calls.length,
 ): boolean {
-  if (methods.slice(chainIndex + 1).some((it) => endsMetadata(it.name))) {
+  const { calls, constraints } = schema;
+  if (calls.slice(index + 1).some((it) => endsMetadata(it.name))) {
     return false;
   }
-  const opaqueIndexes = getOpaqueCheckChainIndexes(methods, constraints);
-  for (let index = chainIndex - 1; index >= 0; index -= 1) {
-    const { name } = methods[index];
+  const opaqueIndexes = getOpaqueCheckIndexes(schema);
+  for (let current = index - 1; current >= 0; current -= 1) {
+    const { name } = calls[current];
     if (
-      name === 'apply' ||
-      opaqueIndexes.includes(index) ||
-      constraints.some((it) => it.chainIndex === index && isZodMetadataWritingMethod(it.name))
+      opaqueIndexes.includes(current) ||
+      constraints.some((it) => it.callIndex === current && isZodMetadataWritingMethod(it.name))
     ) {
       return true;
     }
@@ -152,5 +123,3 @@ export function restoresZodMetadata(
   }
   return false;
 }
-
-export { METADATA_DROPPING_METHODS };

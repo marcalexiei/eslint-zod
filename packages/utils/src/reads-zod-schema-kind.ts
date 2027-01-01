@@ -18,6 +18,15 @@ const KIND_READING_METHODS: ReadonlySet<string> = new Set<ZodMethodName>([
 const KIND_READ_IN_SOURCE =
   /\.\s*(?:_zod|apply|def|element|options|removeCatch|removeDefault|unwrap)\b|\binstanceof\s+[\w$.]*Zod(?!(?:Real)?Error\b)/u;
 
+/** Keyed by the AST: Oxlint reuses one `sourceCode` object for every file. */
+const kindReadCache = new WeakMap<TSESTree.Program, boolean>();
+
+function readsAnyKind({ ast, text }: Readonly<SourceCode>): boolean {
+  const reads = kindReadCache.get(ast) ?? KIND_READ_IN_SOURCE.test(text);
+  kindReadCache.set(ast, reads);
+  return reads;
+}
+
 function readsKindFrom(
   expression: TSESTree.Expression,
   sourceCode: Readonly<SourceCode>,
@@ -70,7 +79,7 @@ function readsKindFrom(
       return false;
     default:
       // Once passed, stored or returned, any kind read in the file may be of this schema.
-      return KIND_READ_IN_SOURCE.test(sourceCode.text);
+      return readsAnyKind(sourceCode);
   }
 }
 

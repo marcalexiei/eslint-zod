@@ -8,6 +8,14 @@ const ruleTester = new RuleTester();
 ruleTester.run(preferLooseObject.name, preferLooseObject, {
   valid: [
     {
+      name: 'modifier on a property, whose factory is not written here',
+      code: dedent`
+        import * as z from 'zod';
+        z.object({ a: z.object({ b: z.string() }) }).shape.a.passthrough();
+        z.object({ a: z.object({ b: z.string() }) }).shape.a.partial().passthrough();
+      `,
+    },
+    {
       name: 'looseObject is valid',
       code: dedent`
         import { z } from 'zod';
@@ -191,7 +199,7 @@ ruleTester.run(preferLooseObject.name, preferLooseObject, {
       errors: [{ messageId: 'preferLooseObject' }],
     },
     {
-      name: 'computed object access is reported but not fixed — the chain walker cannot name it',
+      name: 'computed object access is reported without a fix',
       code: dedent`
         import * as z from 'zod';
         z['object']({ a: z.string() }).passthrough();
@@ -206,16 +214,6 @@ ruleTester.run(preferLooseObject.name, preferLooseObject, {
         z.object({ a: z.string() }).catchall(z.string()).loose();
       `,
       errors: [{ messageId: 'preferLooseObject' }],
-      output: null,
-    },
-    {
-      name: 'modifier called after a property access — reported without a fix, and must not crash',
-      code: dedent`
-        import * as z from 'zod';
-        z.object({ a: z.object({ b: z.string() }) }).shape.a.passthrough();
-        z.object({ a: z.object({ b: z.string() }) }).shape.a.partial().passthrough();
-      `,
-      errors: [{ messageId: 'preferLooseObject' }, { messageId: 'preferLooseObject' }],
       output: null,
     },
     {

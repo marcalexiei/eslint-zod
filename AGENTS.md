@@ -40,7 +40,7 @@ Reach for it when a spec has more than a handful of suggestion cases; `prefer-va
 
 `parseCode` parses through ESLint with the typescript-eslint parser, so a spec of a utils helper works on the nodes a rule would see rather than hand-built mocks.
 `find`/`findAll` pick nodes by esquery selector, and `applyFix` returns the code after a fix, so a fix helper is asserted on its output text.
-In `@eslint-zod/utils`, `src/spec-helpers.ts` adds `track(code)` and `trackChain(code)`, which feed a tracker the file's imports.
+In `@eslint-zod/utils`, `src/spec-helpers.ts` adds `read(code)`, which gives the code's `ZodFile`, and `readSchema(code)`, the `ZodSchema` of its last call.
 
 Every entry uses **named exports only** — the per-package config file is where the tool's expected `export default` is written. The spec helpers return data only: all `describe`/`it` blocks and `expect` assertions stay in each plugin's own spec. The package is consumed source-only and is never built or published; changes to it need no changeset.
 
@@ -73,14 +73,13 @@ Each plugin is scoped to its own import sources via the `ZodImportScope` class i
 - `zodMiniImportScope` (`eslint-plugin-zod-mini`) — `'zod/mini'`, `'zod/v4-mini'`
 - `zodCoreImportScope` (`eslint-plugin-zod-core`) — `'zod/v4/core'`
 
-There is no 'all' scope — rules in `eslint-plugin-zod` never fire on `zod/mini` imports and vice versa. Rules see only the scope's imports through its tracker.
+There is no 'all' scope — rules in `eslint-plugin-zod` never fire on `zod/mini` imports and vice versa. Rules see only the scope's imports, through `scope.read(context)`.
 
 Users add sources per plugin through `settings.<plugin>.importSources` (`zod`, `zod-mini`, `zod-core`).
 `scope.getSources(context.settings)` reads them, along with the scope's own sources.
 A `{ source, export }` entry is a module whose one export is zod's namespace (`@hono/zod-openapi` exports `z`), so only that specifier is tracked.
-`createTracker` therefore requires `settings: context.settings`: omitting it would silently ignore them.
 `scope.isAllowed` still means the built-in sources only, which is all `consistent-import` and `consistent-import-source` report on,
-and a fixer that adds a named import must check the tracker's `acceptsNamedZodImports(declaration)` first.
+and a fixer that adds a named import must check `file.acceptsNamedImports(declaration)` first.
 
 ### Shared utilities (`@eslint-zod/utils`)
 
@@ -93,91 +92,100 @@ and a fixer that adds a named import must check the tracker's `acceptsNamedZodIm
 
 The builder and pattern groups are exposed by a single wildcard exports-map entry each (`./rule-builders/*`, `./rule-patterns/*`), so adding a file is enough — there is no per-file entry to keep in sync. Every file in those directories is therefore public: helpers that are not builders or patterns live at `src/` root instead (e.g. `import-syntax-helpers.ts`, re-exported through `consistent-import`).
 
-`IMPORT_SYNTAXES` and `ImportSyntax` are exported from `@eslint-zod/utils/rule-builders/consistent-import` (not from the root).
-They list every syntax the builder can enforce, not what a plugin offers:
+The `ImportSyntax` type is exported from `@eslint-zod/utils/rule-builders/consistent-import` (not from the root).
+It lists every syntax the builder can enforce, not what a plugin offers:
 each plugin declares its own `SYNTAXES` tuple for the schema `enum`.
 When that tuple is a strict subset, it is also the builder's type argument, so `defaultOptions` cannot name a syntax the plugin does not offer.
 
-AST helpers in `@eslint-zod/utils` (most are internal, imported by relative path; the README lists the root exports):
+**Every rule reads zod through two classes**, `ZodFile` (`zod-file.ts`) and `ZodSchema` (`zod-schema.ts`):
 
-- `scope.createTracker(options)` — tracks namespace and named imports; returns an object with `createSchemaVisitor`, `isZodNamespace`, `getNamedImportOriginal` (local name → zod export name), `getNamedImportLocal` (zod export name → local name, for fixers that must write a call site: `import { nullable } from 'zod'` → `getNamedImportLocal('nullish')`, `undefined` when that export was never imported), `collectZodChainMethods`, `collectZodSchemaConstraints`, and listener hooks
-- `resolveZodImport(node)` / `resolveZodExport(node)` (tracker methods) — the zod import a node resolves to, as `{ name, local, declaration }`.
-  Unlike `isZodNamespace`, which matches a local name anywhere in the file, these honour lexical scope, so a shadowed `z` resolves to `null`.
-  Reach for them — with `getZodImportBindings()` — whenever a fixer must write a call site against a specific import declaration or add a specifier to one; that is what `prefer-validate` needs and what a name-only lookup cannot give.
-  They require a tracker built with `sourceCode` and throw otherwise.
-- `resolveZodSchema(node)` (tracker method) — the `ZodSchemaMeta` of the schema an expression evaluates to, followed through bindings that are never reassigned: with `const base = z.string()`, `base.optional()` gives `methods: ['string', 'optional']`.
-  Detection only sees chains rooted at a zod import, so this is how a rule reaches a schema bound to a local variable.
-  `null` unless every step is provably a schema: a non-zod import, a parse result, a helper call or a destructured binding is not one.
-  `createSchemaVisitor({ localSchemas: true })` builds detection on it. `no-dynamic-schema-value` opts in, and so do four report-only rules: `no-schema-with-is-optional`, `no-schema-with-is-nullable` and the two `deprecated-schema-property` rules.
-  `union-intersection-style` opts in too: its fix only rewrites the local `.or()` / `.and()` call.
-  Of the `problem` rules (proposal 29), `no-conflicting-checks`, `no-duplicate-schema-methods` and `no-optional-and-default-together` read the whole schema through `collectZodSchemaChain`,
-  while `no-throw-in-refine` and `require-brand-type-parameter` only need the local chain.
-  The other rules still miss `base.optional()`.
-  Opt one in only after checking its fixer: `node` is the local call, so a fix cannot reach the methods behind the binding.
-  It requires a tracker built with `sourceCode` and throws otherwise.
-  What counts as such a binding is decided by the module-local `getBindingInitializer` (`src/get-binding-initializer.ts`):
-  declared once, with a plain name, and never reassigned, whether `const`, `let` or `var`; a type of the same name does not count.
-  `getIdentifierValue(sourceCode, identifier)` in the same file is that initializer with `as`, `satisfies` and `!` skipped,
-  and `getArgumentValue(sourceCode, argument)` is a call argument's value read the same way (`null` for a spread).
-  `followIdentifierValue(sourceCode, value)` follows a chain of such variables (`const alias = base`), `null` on a cycle,
-  and `followArgumentValue(sourceCode, argument)` does the same from a call argument.
-  `isTypeAssertion(node)` beside `skipTypeAssertions` tells those three nodes apart; use it rather than listing them, unless `<T>x` counts too.
-  `prefer-validate`, `no-dynamic-schema-value`, `no-reshape-on-refined-object`, `consistent-object-property-key-style` and `no-duplicate-schema-methods` follow variables through them too, so all rules agree.
-- `getImportedSchemaCalls(node)` (tracker method) — the calls building `node` from a non-zod import, when every one is a known schema method (`imported.optional()`), `null` otherwise.
-  It is a bet on the method names where `resolveZodSchema` is a proof, so use it only where a wrong guess is cheap, and never to fix.
-  `makeSchema().optional()` and a call straight on a module namespace (`helpers.optional()`) are not matched.
-  `no-dynamic-schema-value` reads it to accept such a call as static.
-  `createSchemaVisitor({ onImportedSchema })` visits the outermost call of these chains, in a file that imports zod:
-  `no-optional-and-default-together` reports a pair written there.
-  It requires a tracker built with `sourceCode` and throws otherwise.
-- `collectZodSchemaChain(node)` (tracker method) — the chain of the schema `node` builds, followed through the same bindings as `resolveZodSchema`, with `localStart` (the first call written at `node`) and `binding` (the variable it continues from).
-  A rule reading it reports only on calls from `localStart` on: the earlier ones are the binding's, reported on its own chain and shared with its other uses, so a fix never touches them.
-  Its constraints come from `collectZodChainConstraints(methods)`, kept apart so that a rule computes them only when it reads them.
+```ts
+return scope.read(context).visitSchemas({
+  factory: 'string', // omit for any schema; a list works too
+  onSchema({ node, factoryCall, methods }) {
+    /* … */
+  },
+});
+```
+
+`scope.read(context)` gives the file being linted as a `ZodFile`, one per file, shared by every rule.
+It follows references by lexical scope, so a shadowed `z` is never zod and an import may come after its use.
+`{ includeTypes: true }` also reads type-only imports, for a rule on **type positions** (`consistent-schema-output-type-style` is the one such rule):
+elsewhere those bindings are erased at runtime, and a call site must not see them.
+
+- `visitSchemas({ factory?, localSchemas?, importedSchemas?, onSchema })` — **the standard shape for a schema rule.**
+  `onSchema` runs once per schema, on its whole chain.
+  In a file without a zod import it returns `{}`, so the linter skips the rule.
+  Spread it to add visitor keys; a rule with another listener returns `{}` itself when `file.imports` is empty.
+  - `localSchemas` also visits a chain on a local variable (`const base = z.string(); base.optional()`).
+    Opt a rule in only after checking its fixer: the calls behind the variable are shared with its other uses, so a fix must leave them alone.
+  - `importedSchemas` also visits a chain on another module's import (`imported.optional()`), whose `source` is `null`.
+    It is a bet on the method names, so use it only where a wrong guess is cheap, and never to fix.
+    `makeSchema().optional()` and a call straight on a module namespace (`helpers.optional()`) are not matched.
+- `getChain(node)` — the chain a call ends, as a `ZodSchema`: of a schema, a check (`z.minLength(1)`) or another module's import.
+  Use it to read what is **written** in a call, and `resolveSchema` to ask whether a value is a schema.
+  `null` for a helper (`z.toJSONSchema(schema)`), a parse result and any other value.
+- `resolveSchema(node)` — the schema any expression is **proven** to hold, followed through variables that are never reassigned.
+  `null` for a check, an imported chain, a property or a helper's result.
+- `isSchemaOrProperty(node)` — whether an expression is a proven schema or a property of one (`user.shape.name`)
+- `getImport(identifier)` / `resolveExport(node)` — the zod import an identifier refers to, and the export an expression names (`z.iso.date` → `iso.date`)
+- `getExportText(name, at, source)` — how a fixer must write an export at a node (`union` or `z.union`, in the style of `source` when both are imported), `null` when no import provides it there
+
+A `ZodSchema` is the run of calls building **one schema**.
+A method that does not return a schema (`.parse(x)`, `.meta()` without arguments) ends it,
+and a property access starts another one: `z.object({…}).partial().shape.a.optional()` holds two.
+
+- `factory` — the export building it, **its namespace included**: `string`, `iso.date`, `coerce.number`.
+  A rule on numbers must list `coerce.number` too if it covers it.
+  `null` when unknown: after a property access, or on an imported schema.
+- `calls` — every call, the factory first; `factoryCall` and `methods` split them, so no rule has to tell a factory from a method
+- `binding`, `ownStart`, `ownCalls` — the local variable the chain continues from, and the calls written here rather than behind it.
+  `binding` is also set after a property of the variable (`user.shape.a.optional()`), where no call sits behind it.
+  A rule reports only on its own calls: the others are reported on the variable's chain, and a fix never touches them.
   A call behind the variable cannot be deleted, so "one of two calls is redundant" holds only inline:
   compare arguments across the variable with `areSameArguments` (`src/are-same-arguments.ts`), never by source text.
-  All-or-nothing like `collectZodChainMethods`, and it requires a tracker built with `sourceCode`.
-- `createTracker({ kind })` — **required**: which specifiers the tracker records.
-  `'value'` skips `import type { … }` and `{ type … }`; those bindings are erased at runtime, so a rule resolving a call site must not see them — that is every rule but one.
-  `'type'` keeps only those, and `'all'` keeps both, which is what a rule reading a **type position** needs, since either import form can put a name there (`consistent-schema-output-type-style` is the one such rule).
-  It has no default because both wrong answers fail silently: a `'value'` tracker in a type-position rule sees nothing, and an `'all'` tracker in a call-site rule reports on calls that do not exist at runtime
-- `createSchemaVisitor({ schemaType?, localSchemas?, onSchema, onImportedSchema? })` (tracker method) — **the standard shape for a schema rule.** It builds the `{ ImportDeclaration, CallExpression }` visitor the rule returns, wiring `importDeclarationListener`, running `detectZodSchemaRootNode`, and applying the `schemaType` filter (one name, or a list — a `readonly` tuple narrows `meta.schemaType` to its members). Hand-wiring those two listeners is a silent-failure footgun: omit `ImportDeclaration` and detection returns `null` for the whole file with no type or lint error. With `localSchemas: true` (and a tracker built with `sourceCode`) it also visits a chain rooted at a local schema binding, `meta` describing the whole schema — see `resolveZodSchema`. Spread the result to add visitor keys; only a rule whose primary listener is not `CallExpression` (`consistent-schema-var-name`, `consistent-schema-output-type-style`, the `deprecated-schema-property` pattern) still uses `importDeclarationListener` directly, and so does `no-reshape-on-refined-object`, which visits every call because a local helper's result can be a schema
-- `detectZodSchemaRootNode()` (tracker method) — finds the outermost Zod call expression in a chain and describes it. Member names are read with `getStaticPropertyName`, so a call or factory through a variable key (`z[name]()`) is not detected; a property read through a variable or an index (`shape[key]`, `items[0]`) is kept in `methods` as `[]`, and any other computed key is not detected. A call followed only by property accesses (`z.string().safeParse(x).success`) is the outermost one. It does **not** return the node: the result always describes the node you passed in. Its `methods` are names only and include computed members (`z['uuid']()`); use `collectZodChainMethods` when a fixer needs the nodes, since that walk only names plain-identifier properties
-- `collectZodChainMethods()` (tracker method) — the chain as `{ name, node, member }` items. The head of a named-import chain carries the export name, so `import { custom as c }; c()` gives `custom`. `member` is the call's callee typed as a plain member expression, so a fixer reads `item.member.property` or `item.member.object` instead of casting `node.callee`; it is `null` only for a bare named-import factory (`string()`), never past index 0. The walk stops at a property access (`z.object({…}).shape.a.optional()` gives `[optional]`), so `chain[0]` is the factory only when nothing but calls precede it: tell a factory from a method by `member.object`, not by the index. The tracker's `isZodFactoryChainItem(item)` does that check, sub-namespaces (`z.coerce.boolean()`) included, and `getZodChainFactory(node)` returns the head only when it is the factory; on a local schema (`base.optional()`) the first item is a method, since its root is not a zod import. A rule that reasons from the factory's type reads `collectZodSchemaChain` (`no-conflicting-checks`) or bails on such a chain (`prefer-tuple-over-array-length`), and one that rewrites the factory withholds its fix (`no-native-enum`). **All-or-nothing:** either every call from the start of the chain to the outermost one is named — so `chain[i]` matches `collectZodSchemaConstraints`' `chainIndex` — or the array is empty. It is never a partial chain missing its leading calls. Detection is deliberately more permissive: `z['string']().min(1)` _is_ a zod schema, so `onSchema` still fires while the chain is empty. A rule that indexes the chain must therefore handle the empty case; the established convention is to **report without a fix** rather than skip the schema (see `no-native-enum`, `prefer-string-schema-with-trim`)
-- `getZodSchemaChainEnd(chain, { typeChange? })` (tracker method) — where the schema ends in a chain: the first method, factory excluded, not called on a schema (`.parse()` and its kin), or `chain.length`.
-  With `typeChange` a method giving another schema ends it too. Slice or bound a chain with it rather than searching `ZOD_NON_SCHEMA_PRODUCING_METHODS` inline;
-  a rule reading only `meta.methods` names still searches the list
-- `getZodChainedMethodNames(meta)` — the method names chained _onto_ a schema, factory removed. `ZodSchemaMeta.methods` is asymmetric — the factory is a member for a namespace schema (`z.number().safe()` → `['number', 'safe']`) but the callee identifier for a named import (`number().safe()` → `['safe']`) — so a bare `methods.includes('safe')` also matches `import { number as safe }`. Use this for "does this schema chain method X?", and reserve `collectZodChainMethods` for when a fixer needs the node
-- `findZodChainedMethod(node, meta, methodName)` (tracker method) — the two combined, for rules that flag a deprecated chained call: presence decided on `getZodChainedMethodNames`, callee taken from `collectZodChainMethods`. `null` means not chained; a match with `member: null` means chained but unnameable, so **report without a fix**. Takes one name or a list (first chained wins). Backs `no-number-schema-with-finite`, `no-number-schema-with-step` and the `prefer-top-level-factory` pattern
-- `isZodSchemaOfType()` (tracker method) — like `detectZodSchemaRootNode` but for a single factory, and the call need not be outermost (`z.number().isInt` accesses a property on an inner call)
-- `getZodSchemaBaseType()` — maps a schema factory name (`detectZodSchemaRootNode`'s `schemaType`) to its base type category (`string` — including the top-level string formats —, `number`, `bigint`, `array`, `object`, `literal`, `any`/`unknown`/`never`, …); returns `null` for factories rules should not reason about
-- `collectZodSchemaConstraints()` (tracker method) — flattens a schema chain into a normalized list of constraints (`ZodSchemaConstraint`), covering both API styles: chained methods (`.min(2)`, `zod`) become `origin: 'chained'` items and recognized zod calls among `.check(...)` arguments (`z.minLength(2)`, `zod/mini`) become `origin: 'check-argument'` items. **This is the standard way to navigate a schema's checks in rules shared between plugins** — detection differs per API style, but rule logic written against the constraint list works unchanged in `zod` and `zod-mini`. Names are left as written (chained `.min()` means `gte` on numbers but `minLength` on strings) — pass them through `canonicalizeZodConstraintName` below rather than mapping them per rule.
-  `isZodCheckMethodName(name)` in the same file tells `.check(...)` and its alias `.with(...)` from the other chained methods; use it rather than comparing names inline.
+- `typeEnd` — index of the first method giving a schema of another type (`.array()`, `.pipe()`), past which a check is about something else
+- `constraints` — the chained methods and the zod calls passed to `.check(...)` as one list (`ZodSchemaConstraint`).
+  **This is the standard way to read a schema's checks in a rule shared between plugins**:
+  a chained `.min(2)` (`zod`) has `origin: 'chained'` and `z.minLength(2)` in `.check(...)` (`zod/mini`) has `origin: 'check-argument'`.
+  Names are left as written, so pass them through `canonicalizeZodConstraintName` below.
+  `isZodCheckMethodName(name)` tells `.check(...)` and its alias `.with(...)` from the other methods.
+- `isProven` — whether it surely builds a schema: `false` for a standalone check, an unknown export and an imported chain.
+  Schemas from `resolveSchema` always are; check it on the ones from `getChain` and `visitSchemas` when a check must not count.
+
+A `ZodCall` is `{ name, node, member }`, where `member` is the callee a fixer can rename in place.
+It is `null` for a bare named import (`string()`) and a computed name (`z['string']()`): **report without a fix** there.
+
+Other helpers (most are internal, imported by relative path; the README lists the root exports):
+
+- `getIdentifierValue(sourceCode, identifier)` (`src/get-binding-initializer.ts`) — the initializer of a variable that is
+  declared once, with a plain name, and never reassigned, whether `const`, `let` or `var`, with `as`, `satisfies` and `!` skipped.
+  `getArgumentValue(sourceCode, argument)` is a call argument's value read the same way (`null` for a spread).
+  `followArgumentValue` also follows a chain of such variables (`const alias = base`), `null` on a cycle.
+  `isTypeAssertion(node)` tells those three nodes apart; use it rather than listing them, unless `<T>x` counts too.
+- `isFunctionNode(node)` (internal) — whether a node is a function, declared, expressed or as an arrow
+- `getZodSchemaBaseType(factory)` — maps a factory to its base type category (`string`, string formats and `iso.*` included, `number`, `bigint`, `array`, `object`, …); `null` for factories rules should not reason about
 - `buildZodChainRemoveMethodFix` / `buildZodChainReplacementFix` — fixer helpers
-- `hasCommentInRange(sourceCode, range)` — whether a comment sits inside a range. A fixer that removes or rewrites text must check it and withhold the fix rather than drop the comment; the chain fixer helpers always do, so they take a required `sourceCode`
+- `hasCommentInRange(sourceCode, range, kept?)` — whether a comment sits inside a range, outside the nodes whose text the fix keeps. A fixer that removes or rewrites text must check it and withhold the fix rather than drop the comment; the chain fixer helpers always do, so they take a required `sourceCode`
 - `readsZodSchemaKind(sourceCode, call)` — whether later code may depend on the kind of schema `call` builds: a property read, `instanceof`, or `.unwrap()`, `.removeDefault()`, `.removeCatch()`, `.apply()`, directly or through a local variable. Once the schema is passed, stored or returned, any such read in the file counts; other files are not seen. A fixer that removes a wrapper or swaps the schema must withhold its fix there.
-- `restoresZodMetadata(node, chainIndex?)` (tracker method) — whether removing a call would bring back metadata it dropped (`.meta({ title: 't' }).readonly()`), which a fixer must also withhold on.
-  With a `sourceCode` it also reads the calls behind a local binding; `chainIndex` still indexes `node`'s own chain
+- `restoresZodMetadata(schema, index?)` — whether removing the call at `index` would bring back metadata it dropped (`.meta({ title: 't' }).readonly()`), which a fixer must also withhold on
 - `isZodMetadataWritingMethod(name)` (internal) — whether a method writes metadata: `.describe()`, `.meta()`, `.register()`, and `.openapi()`.
   `@hono/zod-openapi` and `zod-to-openapi` add `.openapi()` to Zod's prototype, so it is the one non-Zod name the rules know.
-- `getZodMetadataKeys(call)` — the keys a `.meta()` call writes, `null` when they cannot be read.
+- `mayWriteZodDescription(call)` — whether a metadata call may replace the description.
   A fixer moving `.meta()` withholds its fix past `.register()`, in any chain with `.openapi()`, and past `.describe()` when `.meta()` may write `description`
-- `mayWriteZodMetadataId(call)` (internal) — whether a metadata call may register an `id`, which `z.toJSONSchema()` rejects when two schemas share it.
+- `mayWriteZodMetadataId(call)` — whether a metadata call may register an `id`, which `z.toJSONSchema()` rejects when two schemas share it.
   A fixer that copies a schema's text withholds its fix on it (`prefer-tuple-over-array-length`)
 - `hasParenthesizedReceiver(member)` — whether a member's object is parenthesized (`(z.string()).min(1)`). A fixer that cuts at `member.object.range[1]` must check it and withhold the fix, or it leaves the closing parenthesis behind; both helpers above already do
 - `buildZodConstraintsRemoveFix` — removes a set of `ZodSchemaConstraint`s from a chain, whatever their origin: chained constraints are removed as methods; check-argument constraints remove the whole containing `.check(...)`, but only when every argument of that call is targeted (never orphans an unrelated check). Returns `null` when removal is unsafe, so callers report without fixing.
 - `buildZodWrapperUnwrapFix` — replaces a single-argument wrapper call with its argument (e.g. `z.readonly(z.string())` → `z.string()`), preserving any chain on the wrapper; returns `null` when the call doesn't have exactly one non-spread argument, when that argument is not an identifier, member or call and the wrapper is not itself an argument (it could need parentheses), or when a comment would be dropped.
-- `zodImportScope` / `zodMiniImportScope` / `zodCoreImportScope` — pre-built `ZodImportScope` instances; `scope.isAllowed(source)` checks the built-in sources only, so a rule reads imports through the tracker, which also sees configured ones
-- `ZOD_NON_SCHEMA_PRODUCING_METHODS` — array of method names that do not return a schema (parse, codec, error formatters)
-- `isZodSchemaFactoryName(name)` / `isZodSchemaFactoryCall(meta)` — whether a factory, or a detected chain, builds a schema.
-  Detection accepts any `z.<name>()`, so a rule acting on "this is a schema" must gate on the call form —
-  otherwise it reports `z.toJSONSchema(schema)` and `z.prettifyError(err)` too
-- `isZodNonSchemaHelperCall(meta)` — the weaker gate for the same problem: it skips the top-level helpers
-  but keeps standalone checks (`z.minLength(1)`), which are part of a schema expression without being factories.
-  Reach for it when a rule inspects a schema's calls rather than the schema itself
+- `ZOD_NON_SCHEMA_PRODUCING_METHODS` — array of method names that do not return a schema (parse, error formatters)
+- `isZodSchemaFactoryName(name)` / `isZodNonSchemaHelperName(name)` — whether calling an export builds a schema (`string`, `_default`, core's `_string`), or gives neither a schema nor a check (`toJSONSchema`, `locales.en`).
+  `getChain` already applies both, so a rule needs neither: it gets `null` for a helper, and `isProven` tells schemas from checks
 - `ZOD_MUTATING_CHECK_NAMES` — array of Zod check names that mutate the validated value (`trim`, `toLowerCase`, `toUpperCase`, `normalize`, `overwrite`, `slugify`); used in `zod` as chained methods and in `zod-mini` as standalone `.check(...)` arguments (`slugify` exists in `zod` only)
 - `ZOD_RECORD_FACTORY_NAMES` — the record factories, whose first argument is the key schema; shared by `no-transform-in-record-key` and the trim rules' record-key guard
-- `ZOD_IMMUTABLE_SCHEMA_TYPES` — array of schema factory names whose parsed output is already immutable (primitives/scalars, number sub-types, top-level string formats); container factories are intentionally absent. It is **derived** from the names `getZodSchemaBaseType` maps to a primitive base type, plus the scalars it does not map, rather than restating them — a hand-copied duplicate of the string formats had already silently dropped `mac`
-- `ZOD_STRING_FORMAT_NAMES` — array of top-level string-format factory names (`email`, `uuid`, `ipv4`, …) that all parse to `string`; single source of truth shared by `getZodSchemaBaseType`, `ZOD_IMMUTABLE_SCHEMA_TYPES` and format-aware rules (the `iso.*` member formats are intentionally absent)
+- `isZodImmutableFactoryName(factory)` (internal) — whether a factory's parsed output is already immutable (primitives/scalars, number sub-types, string formats, `iso.*` included); containers are not. It reads `getZodSchemaBaseType` rather than restating its names, plus the scalars that one does not map
+- `ZOD_STRING_FORMAT_NAMES` — array of every string-format factory name (`email`, `uuid`, `iso.date`, …), all parsing to `string`; shared by `getZodSchemaBaseType` and the check vocabulary.
+  It is derived from `ZOD_STRING_FORMAT_METHODS`, plus the formats that never had a chained spelling
 
 `canonicalizeZodConstraintName(constraint, baseType)` / `getZodCheckDescriptor(name)` (`zod-check-vocabulary.ts`) — **the single source of truth for what a check is called and what it means.** Chained spellings are type-dependent (`.min()` is `minLength` on a string, `gte` on a number, `minSize` on a set) and deprecated chained formats reduce to their top-level replacement (`.datetime()` → `iso.datetime`). Rules must canonicalize through this rather than keeping a private spelling table — that duplication is what the module exists to prevent.
 `isZodChainedCheckName(name)` in the same module tells whether a chained method is one of those checks on any base type.
@@ -195,7 +203,7 @@ Four conventions the utils package holds to:
   It caught `preprocess` in `ZOD_TYPE_CHANGING_METHODS`, which no zod schema chains.
 - **The root barrel exports only what the plugins import.** The package is internal, so breaking changes are free: a helper used only inside `packages/utils/src/` is imported by relative path, and a root export goes when its last plugin consumer does.
 
-`ZOD_STRING_FORMAT_METHODS` — deprecated `z.string().<format>()` methods paired with the top-level factory replacing each. Read two ways: as a migration (`prefer-top-level-string-formats`) and as canonicalization (`no-conflicting-checks`). Related but distinct from `ZOD_STRING_FORMAT_NAMES`, which lists top-level factory names including formats that never had a chained spelling.
+`ZOD_STRING_FORMAT_METHODS` — deprecated `z.string().<format>()` methods paired with the top-level factory replacing each. Read two ways: as a migration (`prefer-top-level-string-formats`) and as canonicalization (`no-conflicting-checks`).
 
 Rule metadata (name, `meta`, `defaultOptions`) lives entirely per-plugin. When a rule's `create` logic is identical across plugins and differs only by import scope, extract a `build*Create(scope)` factory into `packages/utils/src/rule-builders/<rule-name>.ts` and import it in each plugin from `@eslint-zod/utils/rule-builders/<rule-name>` — the wildcard exports entry needs no per-file update.
 
@@ -203,7 +211,7 @@ A rule built from a builder passes no type arguments to `createZodPluginRule`:
 options and message ids are inferred from the builder's `create`, so a missing message or a wrong default is a type error.
 The builder exports its options interface only so that inferred type can be named in declaration output.
 
-When part of a shared rule's behavior is genuinely plugin-specific (i.e. it cannot be expressed through the shared constraint list), the rule builder defines the contract: it exports the options interface / function signature from the builder module, and each plugin implements that interface with its own behavior — plugins never fork or duplicate the shared logic itself. Prefer eliminating the custom part first (e.g. `prefer-tuple-over-array-length` used a `findLengthConstraint` strategy until `collectZodSchemaConstraints` made it unnecessary); reach for an exported contract only when a real per-plugin difference remains.
+When part of a shared rule's behavior is genuinely plugin-specific (i.e. it cannot be expressed through the shared constraint list), the rule builder defines the contract: it exports the options interface / function signature from the builder module, and each plugin implements that interface with its own behavior — plugins never fork or duplicate the shared logic itself. Prefer eliminating the custom part first (e.g. `prefer-tuple-over-array-length` used a `findLengthConstraint` strategy until `ZodSchema#constraints` made it unnecessary); reach for an exported contract only when a real per-plugin difference remains.
 
 ### Rule patterns
 
@@ -249,7 +257,7 @@ Everything else is local to `@eslint-zod/utils`:
   Its declarations import those types from `@eslint-zod/utils`.
 - `json-schema.ts` vendors typescript-eslint's JSON Schema types for `meta.schema`.
   A looser type there is the one thing its `RuleTester` rejects in a rule module, so the specs stop type-checking if the copy drifts.
-- `findVariable` is a local scope walk, exported for fixers that must check an import is not shadowed where they write; a scope definition's kind is compared as a string literal (`definition.type === 'ImportBinding'`).
+- `findVariable` is a local scope walk, with which `getExportText` skips an import shadowed where a fixer writes; a scope definition's kind is compared as a string literal (`definition.type === 'ImportBinding'`).
 
 Two rules for `rule-types.ts`:
 
@@ -286,16 +294,18 @@ Methods that ARE chained in `zod/mini`: `check()` and its alias `with()`, `brand
 
 ### Consequence for rule authoring
 
-Rules that look for chained methods (via `tracker.collectZodChainMethods`) work correctly in both plugins because `detectZodSchemaRootNode` identifies the outermost call — including calls in argument position (e.g. `z.refine(fn)` inside `.check(z.refine(fn))` is the root of its own expression).
+Rules that look for chained methods (`schema.methods`) work correctly in both plugins because `visitSchemas` visits every chain,
+including one in argument position: `z.refine(fn)` inside `.check(z.refine(fn))` is a chain of its own.
 
-The exception is `prefer-meta` in `eslint-plugin-zod-mini`: since `z.describe()` is not a chain method, it filters the visitor on the `describe` factory (`createSchemaVisitor({ schemaType: 'describe' })`) instead of searching the chain for a method.
-The builder takes that difference as its `api` argument (`ZodDescribeApiStyle`), as `prefer-validate` does.
+A rule on a name both styles use, such as `prefer-meta`, searches `schema.calls`, which holds the factory too:
+`.describe()` is a method in `zod`, and `z.describe()` the factory of its own chain in `zod/mini`.
+A builder whose logic must still tell the styles apart takes an `api` argument, as `prefer-validate` does.
 
 ## Shared rules between plugins
 
 A rule is shared when the same file name exists in both plugins' `src/rules/` (the list is derived from the filesystem, not maintained here). When updating any shared rule, its counterpart's docs, specs, and metadata must change in the same PR — follow the **`sync-zod-mini` skill** (`.agents/skills/sync-zod-mini/SKILL.md`), which has the zod → zod/mini translation table, the per-file sync checklist, and the cross-contamination greps.
 
-`eslint-plugin-zod-core` additionally shares `consistent-import`, `consistent-schema-output-type-style` and `no-duplicate-union-members` (built from the same rule builders with `zodCoreImportScope`). When updating any of those rules, keep the core counterpart's docs and specs in sync too, adapting examples to `zod/v4/core` imports.
+`eslint-plugin-zod-core` additionally shares `consistent-import`, `consistent-schema-output-type-style`, `no-duplicate-union-members` and `prefer-validate` (built from the same rule builders with `zodCoreImportScope`). When updating any of those rules, keep the core counterpart's docs and specs in sync too, adapting examples to `zod/v4/core` imports.
 `zod/v4/core` has no `union`/`enum` factories, only `_union(Class, members)` and friends, so `no-duplicate-union-members` reads each factory's member list at the index its table gives.
 Core's `consistent-import` offers only the `namespace` syntax: `named` means `import { z }`, and `zod/v4/core` has no `z` export.
 `default` is offered by `eslint-plugin-zod` only: `zod/mini`, `zod/v4-mini` and `zod/v4/core` have no default export.

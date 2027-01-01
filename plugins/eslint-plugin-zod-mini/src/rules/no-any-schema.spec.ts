@@ -14,6 +14,14 @@ const ruleTester = new RuleTester();
 ruleTester.run(noAnySchema.name, noAnySchema, {
   valid: [
     {
+      name: 'zod name shadowed by a local one',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import { any } from 'zod/mini';
+        function build(z, any) { return [z.any(), any()]; }
+      `,
+    },
+    {
       name: 'not triggered with another schema',
       code: dedent`
         import * as z from 'zod/mini';

@@ -6,13 +6,6 @@ import type { ZodImportScope } from '../zod-import-scope.js';
 type MessageIds = 'preferMeta';
 
 /**
- * How a plugin's Zod entry point exposes `describe`.
- * `schema-method` (`zod`) chains it: `z.string().describe('…')`.
- * `standalone` (`zod/mini`) calls it as a factory: `z.describe('…')`.
- */
-export type ZodDescribeApiStyle = 'schema-method' | 'standalone';
-
-/**
  * Builds the `create` function for the `prefer-meta` rule.
  *
  * Rewrites `describe(x)` to `meta({ description: x })`,
@@ -20,23 +13,12 @@ export type ZodDescribeApiStyle = 'schema-method' | 'standalone';
  */
 export function buildPreferMetaCreate(
   scope: ZodImportScope,
-  api: ZodDescribeApiStyle,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, collectZodChainMethods } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
-
-    return createSchemaVisitor({
-      schemaType: api === 'standalone' ? 'describe' : undefined,
-      onSchema(node): void {
-        const chain = collectZodChainMethods(node);
-        // In `standalone`, the factory heads the chain, and an empty chain (`z['describe'](…)`) is still reported.
-        const describe =
-          api === 'standalone' ? chain.at(0) : chain.find((it) => it.name === 'describe');
-
-        if (api === 'schema-method' && !describe) {
+    return scope.read(context).visitSchemas({
+      onSchema({ node, calls }): void {
+        const describe = calls.find((it) => it.name === 'describe');
+        if (!describe) {
           return;
         }
 
@@ -44,8 +26,8 @@ export function buildPreferMetaCreate(
           node,
           messageId: 'preferMeta',
           fix(fixer) {
-            const member = describe?.member;
-            const describeArg = describe?.node.arguments.at(0);
+            const { member } = describe;
+            const describeArg = describe.node.arguments.at(0);
 
             // A named import (`describe('…')`) has no property to rename,
             // and a missing or spread argument has no single value to wrap.

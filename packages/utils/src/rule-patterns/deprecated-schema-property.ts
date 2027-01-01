@@ -1,6 +1,5 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
-import { getZodSchemaFactoryName } from '../get-zod-schema-factory-name.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 
@@ -8,8 +7,8 @@ import type { ZodImportScope } from '../zod-import-scope.js';
 export interface DeprecatedSchemaPropertyOptions<TMessageIds extends string> {
   scope: ZodImportScope;
 
-  /** Schema factories the property is accessed on (e.g. `number`); `coerce.<name>()` counts as `<name>`. */
-  schemaType: ReadonlyArray<string>;
+  /** Schema factories the property is accessed on, e.g. `number` and `coerce.number`. */
+  factories: ReadonlyArray<string>;
 
   /** The deprecated property, accessed without calling it (e.g. `isInt`). */
   propertyName: string;
@@ -19,24 +18,21 @@ export interface DeprecatedSchemaPropertyOptions<TMessageIds extends string> {
 }
 
 /**
- * Flags a deprecated property access on a schema built by one of `schemaType` (`z.number().isInt`, or `amount.isInt` on a local schema).
+ * Flags a deprecated property access on a schema built by one of `factories` (`z.number().isInt`, or `amount.isInt` on a local schema).
  * Report-only: the replacement depends on surrounding code, so no fix is safe.
  */
 export function buildDeprecatedSchemaPropertyCreate<TMessageIds extends string>(
   options: DeprecatedSchemaPropertyOptions<TMessageIds>,
 ): (context: Readonly<RuleContext<TMessageIds>>) => RuleListener {
-  const { scope, schemaType, propertyName, messageId } = options;
+  const { scope, factories, propertyName, messageId } = options;
 
   return function create(context) {
-    const { importDeclarationListener, resolveZodSchema } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-      sourceCode: context.sourceCode,
-    });
+    const file = scope.read(context);
+    if (file.imports.length === 0) {
+      return {};
+    }
 
     return {
-      ImportDeclaration: importDeclarationListener,
-
       MemberExpression(node): void {
         if (
           node.computed ||
@@ -46,9 +42,8 @@ export function buildDeprecatedSchemaPropertyCreate<TMessageIds extends string>(
           return;
         }
         // Also a schema bound to a `const` (`amount.isInt`), the usual form.
-        const resolved = resolveZodSchema(node.object);
-        const factory = resolved && getZodSchemaFactoryName(resolved);
-        if (!factory || !schemaType.includes(factory)) {
+        const factory = file.resolveSchema(node.object)?.factory;
+        if (!factory || !factories.includes(factory)) {
           return;
         }
 

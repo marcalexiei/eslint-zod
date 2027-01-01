@@ -8,6 +8,20 @@ const ruleTester = new RuleTester();
 ruleTester.run(preferNullish.name, preferNullish, {
   valid: [
     {
+      name: 'method of a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.string().optional().parse(input).nullable();
+      `,
+    },
+    {
+      name: 'named import used as an object',
+      code: dedent`
+        import { optional, nullable, nullish, string } from 'zod';
+        optional.call(nullable(string()));
+      `,
+    },
+    {
       name: 'factory aliased to `optional` is still a string schema',
       code: dedent`
         import { string as optional } from 'zod';
@@ -58,6 +72,27 @@ ruleTester.run(preferNullish.name, preferNullish, {
     },
   ],
   invalid: [
+    {
+      name: 'parenthesized receiver — reported without a fix',
+      code: dedent`
+        import * as z from 'zod';
+        (z.string() as z.ZodString).optional().nullable();
+      `,
+      errors: [{ messageId: 'preferNullish' }],
+      output: null,
+    },
+    {
+      name: 'type assertion between the two methods',
+      code: dedent`
+        import * as z from 'zod';
+        (z.string().optional() as z.ZodType).nullable();
+      `,
+      errors: [{ messageId: 'preferNullish' }],
+      output: dedent`
+        import * as z from 'zod';
+        (z.string() as z.ZodType).nullish();
+      `,
+    },
     {
       name: 'fixed before unwrap() when the wrappers nest as nullish does',
       code: dedent`
@@ -169,15 +204,6 @@ ruleTester.run(preferNullish.name, preferNullish, {
         import { string } from 'zod';
         string().nullish();
       `,
-    },
-    {
-      name: 'named import used as an object — reported, but renaming the callee would delete the member call',
-      code: dedent`
-        import { optional, nullable, nullish, string } from 'zod';
-        optional.call(nullable(string()));
-      `,
-      errors: [{ messageId: 'preferNullish' }],
-      output: null,
     },
     {
       name: 'comment in the rewritten text — reported without a fix',

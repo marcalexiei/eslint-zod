@@ -1,7 +1,5 @@
 import type { ZodExportName } from '@eslint-zod/zod-api';
 
-import type { ZodSchemaMeta } from './detect-zod-schema-root-node.js';
-import { getZodChainedMethodNames } from './get-zod-chained-method-names.js';
 import { ZOD_BASE_TYPE_NAMES } from './get-zod-schema-base-type.js';
 
 /** The factories {@link ZOD_BASE_TYPE_NAMES} does not map. */
@@ -80,26 +78,18 @@ const FACTORIES_WITHOUT_BASE_TYPE: ReadonlyArray<ZodExportName> = [
  * Builds on {@link ZOD_BASE_TYPE_NAMES} rather than restating it.
  */
 const FACTORY_NAMES: ReadonlySet<string> = new Set([
-  // every factory with a base type; `iso` is a namespace, never called itself
-  ...ZOD_BASE_TYPE_NAMES.filter((name) => name !== 'iso'),
+  ...ZOD_BASE_TYPE_NAMES,
   ...FACTORIES_WITHOUT_BASE_TYPE,
 ]);
 
-/** Namespaces on `z` that are never called themselves — their members are the factories. */
-const FACTORY_NAMESPACES: ReadonlySet<string> = new Set<ZodExportName>(['iso', 'coerce']);
-
-/** True when `name` is a top-level Zod factory whose call evaluates to a schema. */
-export function isZodSchemaFactoryName(name: string): boolean {
-  return FACTORY_NAMES.has(name);
-}
-
 /**
- * True when a detected chain evaluates to a schema, i.e. its factory builds one.
- * Use it to keep a rule off the top-level helpers that merely consume a schema
- * (`z.toJSONSchema(schema)`, `z.prettifyError(err)`), which detection reports like any other call.
+ * Whether `name` is a factory whose call evaluates to a schema: `string`, `iso.date`, `coerce.number`,
+ * or with an underscore, `_default` and the `zod/v4/core` ones (`_string`, `_isoDate`).
  */
-export function isZodSchemaFactoryCall(meta: ZodSchemaMeta): boolean {
-  return FACTORY_NAMESPACES.has(meta.schemaType)
-    ? getZodChainedMethodNames(meta).length > 0
-    : isZodSchemaFactoryName(meta.schemaType);
+export function isZodSchemaFactoryName(name: string): boolean {
+  return (
+    FACTORY_NAMES.has(name.replace(/^_/u, '')) ||
+    // `z.late.object()` is `zod/v3` only.
+    /^(?:(?:iso|coerce|late)\.|_(?:iso|coerced)[A-Z])/u.test(name)
+  );
 }

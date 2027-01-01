@@ -8,6 +8,13 @@ const ruleTester = new RuleTester();
 ruleTester.run(noNumberSchemaWithSafe.name, noNumberSchemaWithSafe, {
   valid: [
     {
+      name: 'what `apply()` returns is unknown',
+      code: dedent`
+        import * as z from 'zod';
+        z.number().apply((schema) => schema).safe();
+      `,
+    },
+    {
       name: 'z.int()',
       code: dedent`
         import * as z from 'zod';
@@ -145,16 +152,7 @@ ruleTester.run(noNumberSchemaWithSafe.name, noNumberSchemaWithSafe, {
       output: null,
     },
     {
-      name: 'apply() before safe() — reported without a fix',
-      code: dedent`
-        import * as z from 'zod';
-        z.number().apply((schema) => schema).safe();
-      `,
-      errors: [{ messageId: 'useInt' }],
-      output: null,
-    },
-    {
-      name: 'computed factory — reported but not fixed, the chain walker cannot name it',
+      name: 'computed factory — reported without a fix',
       code: dedent`
         import * as z from 'zod';
         z['number']().safe();

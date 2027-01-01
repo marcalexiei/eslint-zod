@@ -1,15 +1,14 @@
-import { parseCode } from '@eslint-zod/tooling/vitest/parse-code';
 import type { TSESTree } from '@typescript-eslint/types';
 import { describe, expect, it } from 'vitest';
 
 import { readsZodSchemaKind } from './reads-zod-schema-kind.js';
-import type { SourceCode } from './rule-types.js';
+import { read } from './spec-helpers.js';
 
 /** Whether the code reads the kind of the schema built by the `.readonly()` call. */
 function readsKind(code: string): boolean {
-  const { find, sourceCode } = parseCode(`import * as z from 'zod';\n${code}`);
+  const { find, sourceCode } = read(`import * as z from 'zod';\n${code}`);
   const call = find<TSESTree.CallExpression>('CallExpression[callee.property.name="readonly"]');
-  return readsZodSchemaKind(sourceCode as unknown as SourceCode, call);
+  return readsZodSchemaKind(sourceCode, call);
 }
 
 describe(readsZodSchemaKind, () => {

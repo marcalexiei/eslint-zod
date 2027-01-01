@@ -1,139 +1,81 @@
-import { parseCode } from '@eslint-zod/tooling/vitest/parse-code';
-import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import type { TSESTree } from '@typescript-eslint/types';
 import { describe, expect, it } from 'vitest';
 
 import {
   followArgumentValue,
-  followIdentifierValue,
   getArgumentValue,
-  getBindingInitializer,
   getIdentifierValue,
   skipTypeAssertions,
 } from './get-binding-initializer.js';
-import type { ScopeDefinition, ScopeReference, ScopeVariable, SourceCode } from './rule-types.js';
-
-const init = { type: AST_NODE_TYPES.Literal, value: 1 } as unknown as TSESTree.Expression;
-
-function reference(write: { init?: boolean } | null): ScopeReference {
-  return {
-    identifier: { type: AST_NODE_TYPES.Identifier, name: 'value' } as TSESTree.Identifier,
-    init: write?.init,
-    isRead: () => !write,
-    isWrite: () => Boolean(write),
-  };
-}
-
-function variable({
-  type = 'Variable',
-  id = AST_NODE_TYPES.Identifier,
-  defs = 1,
-  references = [reference({ init: true }), reference(null)],
-}: {
-  type?: 'Variable' | 'Parameter';
-  id?: AST_NODE_TYPES.Identifier | AST_NODE_TYPES.ObjectPattern;
-  defs?: number;
-  references?: Array<ScopeReference>;
-} = {}): ScopeVariable {
-  const definition = { type, node: { id: { type: id }, init } } as unknown as ScopeDefinition;
-  return { name: 'value', defs: Array.from({ length: defs }, () => definition), references };
-}
-
-describe(getBindingInitializer, () => {
-  it('ignores a type sharing the name', () => {
-    const { find, sourceCode } = parseCode('const a = 1; type a = typeof a; interface a {} a;');
-    const identifier = find<TSESTree.Identifier>('ExpressionStatement > Identifier');
-    expect(getIdentifierValue(sourceCode as unknown as SourceCode, identifier)).toBe(
-      find('VariableDeclarator > Literal'),
-    );
-  });
-
-  it('returns the initializer of a binding that is never reassigned', () => {
-    expect(getBindingInitializer(variable())).toBe(init);
-  });
-
-  it('is null for a reassigned, re-declared, destructured or non-variable binding', () => {
-    const reassigned = variable({ references: [reference({ init: true }), reference({})] });
-    expect(getBindingInitializer(reassigned)).toBeNull();
-    expect(getBindingInitializer(variable({ defs: 2 }))).toBeNull();
-    expect(getBindingInitializer(variable({ id: AST_NODE_TYPES.ObjectPattern }))).toBeNull();
-    expect(getBindingInitializer(variable({ type: 'Parameter' }))).toBeNull();
-    expect(getBindingInitializer(null)).toBeNull();
-  });
-});
+import { LAST_CALL, lastExpression, read } from './spec-helpers.js';
 
 describe(skipTypeAssertions, () => {
   it('removes every as, satisfies and ! around an expression', () => {
-    const { find } = parseCode('(value as never satisfies unknown)!;');
-    expect(skipTypeAssertions(find('ExpressionStatement > *'))).toBe(find('Identifier'));
+    const { find } = read('(value as never satisfies unknown)!;');
+    expect(skipTypeAssertions(lastExpression(find))).toBe(find('Identifier'));
   });
 });
 
 describe(getIdentifierValue, () => {
-  it("returns the binding's initializer, assertions skipped", () => {
-    const { find, sourceCode } = parseCode('const a = { b: 1 } as const; a;');
-    expect(
-      getIdentifierValue(
-        sourceCode as unknown as SourceCode,
-        find('ExpressionStatement > Identifier'),
-      ),
-    ).toBe(find('ObjectExpression'));
+  it.each([
+    ['a binding that is never reassigned', 'let a = { b: 1 }; a;'],
+    ['a binding with type assertions', 'const a = { b: 1 } as const; a;'],
+    ['a type sharing the name', 'const a = { b: 1 }; type a = typeof a; interface a {} a;'],
+  ])('returns the initializer of %s', (_, code) => {
+    const { find, sourceCode } = read(code);
+    const identifier = lastExpression(find) as TSESTree.Identifier;
+    expect(getIdentifierValue(sourceCode, identifier)).toBe(find('ObjectExpression'));
   });
 
-  it('is null for a name with no binding', () => {
-    const { find, sourceCode } = parseCode('a;');
-    expect(getIdentifierValue(sourceCode as unknown as SourceCode, find('Identifier'))).toBeNull();
+  it.each([
+    ['a reassigned binding', 'let a = 1; a = 2; a;'],
+    ['a re-declared binding', 'var a = 1; var a = 1; a;'],
+    ['a destructured binding', 'const { a } = { a: 1 }; a;'],
+    ['a binding that is not a variable', "import { a } from './a.js'; a;"],
+    ['a name with no binding', 'a;'],
+  ])('is null for %s', (_, code) => {
+    const { find, sourceCode } = read(code);
+    const identifier = lastExpression(find) as TSESTree.Identifier;
+    expect(getIdentifierValue(sourceCode, identifier)).toBeNull();
   });
 });
 
 describe(getArgumentValue, () => {
   it('follows an identifier argument, assertions skipped', () => {
-    const { find, sourceCode } = parseCode("const a = 'NFD'; f(a as string);");
-    const call = find<TSESTree.CallExpression>('CallExpression');
-    expect(getArgumentValue(sourceCode as unknown as SourceCode, call.arguments[0])).toBe(
+    const { find, sourceCode } = read("const a = 'NFD'; f(a as string);");
+    const call = find<TSESTree.CallExpression>(LAST_CALL);
+    expect(getArgumentValue(sourceCode, call.arguments[0])).toBe(
       find('VariableDeclarator > Literal'),
     );
   });
 
   it('is null for a spread or a missing argument', () => {
-    const { find, sourceCode } = parseCode('f(...a);');
-    const call = find<TSESTree.CallExpression>('CallExpression');
-    expect(getArgumentValue(sourceCode as unknown as SourceCode, call.arguments[0])).toBeNull();
-    expect(getArgumentValue(sourceCode as unknown as SourceCode, undefined)).toBeNull();
+    const { find, sourceCode } = read('f(...a);');
+    const call = find<TSESTree.CallExpression>(LAST_CALL);
+    expect(getArgumentValue(sourceCode, call.arguments[0])).toBeNull();
+    expect(getArgumentValue(sourceCode, undefined)).toBeNull();
   });
 });
 
 describe(followArgumentValue, () => {
-  it('follows an argument through a chain of variables', () => {
-    const { find, sourceCode } = parseCode('const a = { b: 1 }; const c = a; f(c as object);');
-    const call = find<TSESTree.CallExpression>('CallExpression');
-    expect(followArgumentValue(sourceCode as unknown as SourceCode, call.arguments[0])).toBe(
-      find('ObjectExpression'),
-    );
-  });
-});
-
-describe(followIdentifierValue, () => {
-  it('follows a chain of variables to its value', () => {
-    const { find, sourceCode } = parseCode('const a = { b: 1 }; const c = a; c;');
-    expect(
-      followIdentifierValue(
-        sourceCode as unknown as SourceCode,
-        find('ExpressionStatement > Identifier'),
-      ),
-    ).toBe(find('ObjectExpression'));
+  it.each([
+    [
+      'an argument through a chain of variables',
+      'const a = { b: 1 }; const c = a; f(c as object);',
+    ],
+    ['nothing past a plain value', 'f({ b: 1 });'],
+  ])('follows %s', (_, code) => {
+    const { find, sourceCode } = read(code);
+    const call = find<TSESTree.CallExpression>(LAST_CALL);
+    expect(followArgumentValue(sourceCode, call.arguments[0])).toBe(find('ObjectExpression'));
   });
 
-  it('is null on a cycle or a name with no binding', () => {
-    const { find, sourceCode } = parseCode('var a = b; var b = a; a; c;');
-    const [aStatement, cStatement] = find<TSESTree.Program>('Program').body.slice(
-      2,
-    ) as Array<TSESTree.ExpressionStatement>;
-    expect(
-      followIdentifierValue(sourceCode as unknown as SourceCode, aStatement.expression),
-    ).toBeNull();
-    expect(
-      followIdentifierValue(sourceCode as unknown as SourceCode, cStatement.expression),
-    ).toBeNull();
+  it.each([
+    ['a cycle', 'var a = b; var b = a; f(a);'],
+    ['a name with no binding', 'f(a);'],
+  ])('is null on %s', (_, code) => {
+    const { find, sourceCode } = read(code);
+    const call = find<TSESTree.CallExpression>(LAST_CALL);
+    expect(followArgumentValue(sourceCode, call.arguments[0])).toBeNull();
   });
 });

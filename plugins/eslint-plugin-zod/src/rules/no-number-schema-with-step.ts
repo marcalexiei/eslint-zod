@@ -1,7 +1,7 @@
 import { zodImportScope } from '@eslint-zod/utils';
 
 import { createZodPluginRule } from '../meta.js';
-import { isNumberSchema } from '../utils/number-factories.js';
+import { NUMBER_FACTORIES } from '../utils/number-factories.js';
 
 export const noNumberSchemaWithStep = createZodPluginRule({
   name: 'no-number-schema-with-step',
@@ -19,29 +19,20 @@ export const noNumberSchemaWithStep = createZodPluginRule({
   defaultOptions: [],
 
   create(context) {
-    const { createSchemaVisitor, findZodChainedMethod } = zodImportScope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
-
-    return createSchemaVisitor({
-      onSchema(node, zodSchemaMeta): void {
-        if (!isNumberSchema(zodSchemaMeta)) {
-          return;
-        }
-
-        const step = findZodChainedMethod(node, zodSchemaMeta, 'step');
-        if (step === null) {
+    return zodImportScope.read(context).visitSchemas({
+      factory: NUMBER_FACTORIES,
+      onSchema({ node, methods }): void {
+        const step = methods.find((it) => it.name === 'step');
+        if (!step) {
           return;
         }
 
         context.report({
           node,
           messageId: 'useMultipleOf',
-          fix(fixer) {
-            // A computed factory (`z['number']().step(5)`) is reported without a fix.
-            return step.member ? fixer.replaceText(step.member.property, 'multipleOf') : null;
-          },
+          // A computed name (`['step'](5)`) is reported without a fix.
+          fix: (fixer) =>
+            step.member ? fixer.replaceText(step.member.property, 'multipleOf') : null,
         });
       },
     });

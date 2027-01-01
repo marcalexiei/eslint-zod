@@ -504,14 +504,6 @@ ruleTester.run(preferValidate.name, preferValidate, {
       `,
     },
     {
-      name: 'optional schema factory',
-      code: dedent`
-        import * as z from 'zod';
-        const schema = z.string();
-        z.string?.().safeParse(data).success;
-      `,
-    },
-    {
       name: 'numeric property',
       code: dedent`
         import * as z from 'zod';
@@ -595,6 +587,20 @@ ruleTester.run(preferValidate.name, preferValidate, {
         import * as z from 'zod';
         const schema = z.string();
         schema.meta().safeParse(data).success;
+      `,
+    },
+    {
+      name: 'optional schema factory',
+      code: dedent`
+        import * as z from 'zod';
+        z.string?.().safeParse(data).success;
+      `,
+    },
+    {
+      name: 'factory of an optional namespace',
+      code: dedent`
+        import * as z from 'zod';
+        z?.string().safeParse(data).success;
       `,
     },
   ],

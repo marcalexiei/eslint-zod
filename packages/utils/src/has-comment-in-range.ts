@@ -8,9 +8,14 @@ import type { SourceCode } from './rule-types.js';
  */
 export function hasCommentInRange(
   sourceCode: Pick<SourceCode, 'getAllComments'>,
-  [start, end]: TSESTree.Range,
+  range: TSESTree.Range,
+  kept: ReadonlyArray<TSESTree.Node> = [],
 ): boolean {
+  const isInside = (inner: TSESTree.Range, [start, end]: TSESTree.Range): boolean =>
+    inner[0] >= start && inner[1] <= end;
   return sourceCode
     .getAllComments()
-    .some((comment) => comment.range[0] >= start && comment.range[1] <= end);
+    .some(
+      (it) => isInside(it.range, range) && !kept.some((node) => isInside(it.range, node.range)),
+    );
 }

@@ -4,26 +4,31 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 import { describe, expect, it } from 'vitest';
 
 import { getStaticPropertyName } from './get-static-property-name.js';
-import { getZodMetadataKeys, mayWriteZodMetadataId } from './zod-metadata.js';
+import { mayWriteZodDescription, mayWriteZodMetadataId } from './zod-metadata.js';
+import type { ZodSchemaConstraint } from './zod-schema.js';
 
-function keysOf(code: string): Array<string> | null {
-  const keys = getZodMetadataKeys(parseCode(code).find<TSESTree.CallExpression>('CallExpression'));
-  return keys && [...keys];
+function readCall(code: string): Pick<ZodSchemaConstraint, 'name' | 'node'> {
+  const node = parseCode(code).find<TSESTree.CallExpression>('CallExpression');
+  const { callee } = node;
+  const name = callee.type === AST_NODE_TYPES.MemberExpression ? getStaticPropertyName(callee) : '';
+  return { name: name ?? '', node };
 }
 
-describe(getZodMetadataKeys, () => {
+describe(mayWriteZodDescription, () => {
   it.each([
-    ["schema.describe('Name')", null],
-    ["schema.meta({ title: 'Name', 'id': 'name' })", ['title', 'id']],
-    ["schema.meta({ example: 'x' } as const)", ['example']],
-    ["schema.register(registry, { title: 'Name' })", null],
-    ['schema.meta()', null],
-    ['schema.meta(extra)', null],
-    ['schema.meta({ ...extra })', null],
-    ['schema.meta({ [key]: 1 })', null],
-    ['schema.meta(...extra)', null],
+    ["schema.describe('Name')", true],
+    ["schema.meta({ title: 'Name', 'description': 'name' })", true],
+    ["schema.meta({ title: 'Name' } as const)", false],
+    ["schema.register(registry, { title: 'Name' })", true],
+    ['schema.meta()', true],
+    ['schema.meta(extra)', true],
+    ['schema.meta({ ...extra })', true],
+    ['schema.meta({ [key]: 1 })', true],
+    ['schema.meta(...extra)', true],
+    ["schema.openapi({ example: 'x' })", true],
+    ['schema.min(1)', false],
   ])('%s', (code, expected) => {
-    expect(keysOf(code)).toStrictEqual(expected);
+    expect(mayWriteZodDescription(readCall(code))).toBe(expected);
   });
 });
 
@@ -41,11 +46,6 @@ describe(mayWriteZodMetadataId, () => {
     ["schema.describe('Name')", false],
     ['schema.min(1)', false],
   ])('%s', (code, expected) => {
-    const node = parseCode(code).find<TSESTree.CallExpression>('CallExpression');
-    const name =
-      node.callee.type === AST_NODE_TYPES.MemberExpression
-        ? (getStaticPropertyName(node.callee) ?? '')
-        : '';
-    expect(mayWriteZodMetadataId({ name, node })).toBe(expected);
+    expect(mayWriteZodMetadataId(readCall(code))).toBe(expected);
   });
 });

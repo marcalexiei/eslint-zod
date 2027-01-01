@@ -75,7 +75,7 @@ The fix only moves the operands, so a chain stays nested:
 
 The rule reports without fixing when the call has explicit type arguments, optional chaining, a spread or extra argument, or a comment outside the operands. Also:
 
-- `function`: when no `z` namespace or named `union` / `intersection` import from the receiver's source is in scope, or the chain uses a computed member (`z['string']().or(b)`).
+- `function`: when no `z` namespace or named `union` / `intersection` import from the receiver's source is in scope, or the method name is computed (`a['or'](b)`).
 - `method`: when the receiver is not provably a `zod` schema (`zod/mini` and `zod/v4/core` schemas have no `.or()` / `.and()`), or would need parentheses.
 
 Calls whose `z` is shadowed or imported only as a type are ignored.

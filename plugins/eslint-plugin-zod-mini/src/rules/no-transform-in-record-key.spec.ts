@@ -107,6 +107,14 @@ ruleTester.run(noTransformInRecordKey.name, noTransformInRecordKey, {
         z.record(z.string(), z.number()).def.keyType.check(z.trim());
       `,
     },
+    {
+      name: 'transform behind the variable the key continues from',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const Key = z.string().check(z.trim());
+        z.record(Key.check(z.minLength(1)), z.unknown());
+      `,
+    },
   ],
   invalid: [
     {
@@ -242,6 +250,30 @@ ruleTester.run(noTransformInRecordKey.name, noTransformInRecordKey, {
         z.record(z.object({ key: z.string() }).shape.key.check(z.trim()), z.number());
       `,
       errors: [{ messageId: 'noTransformInRecordKey' }],
+    },
+    {
+      name: 'mutating check added to a local variable',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const key = z.string();
+        z.record(key.check(z.trim()), z.number());
+      `,
+      errors: [{ messageId: 'noTransformInRecordKey' }],
+    },
+    {
+      name: 'mutating check added to an import, a parameter and a call result',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import { key } from './key';
+        z.record(key.check(z.trim()), z.number());
+        z.record(makeKey().with(z.trim()), z.number());
+        const build = (param) => z.record(param.check(z.trim()), z.number());
+      `,
+      errors: [
+        { messageId: 'noTransformInRecordKey' },
+        { messageId: 'noTransformInRecordKey' },
+        { messageId: 'noTransformInRecordKey' },
+      ],
     },
   ],
 });

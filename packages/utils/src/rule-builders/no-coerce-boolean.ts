@@ -1,6 +1,5 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
-import { getZodSchemaFactoryName } from '../get-zod-schema-factory-name.js';
 import { hasCommentInRange } from '../has-comment-in-range.js';
 import type { RuleContext, RuleFix, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
@@ -11,53 +10,32 @@ export function buildNoCoerceBooleanCreate(
   scope: ZodImportScope,
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
-    const { createSchemaVisitor, getZodChainFactory } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
-
-    return createSchemaVisitor({
-      schemaType: 'coerce',
-      onSchema(node, zodSchemaMeta): void {
-        if (getZodSchemaFactoryName(zodSchemaMeta) !== 'boolean') {
-          return;
-        }
-
-        // `z.coerce.boolean()` can be rewritten to `z.stringbool()`,
-        // the dedicated string→boolean codec that maps `"true"`/`"false"` (and similar pairs) explicitly.
-        // This is only offered for the namespace form,
-        // since the named `coerce.boolean()` form would require introducing a `stringbool` import.
-        // Empty for a computed factory (`z.coerce['boolean']()`), which detection still resolves,
-        // and resumed at a method after a property access (`z.coerce.boolean().def.type.toString()`) —
-        // report it, just without the suggestion.
-        const factoryCallee = getZodChainFactory(node)?.member;
-
-        if (
-          factoryCallee?.object.type !== AST_NODE_TYPES.MemberExpression ||
-          // the suggestion rewrites the whole callee
-          hasCommentInRange(context.sourceCode, factoryCallee.range)
-        ) {
-          context.report({
-            node,
-            messageId: 'noCoerceBoolean',
-          });
-          return;
-        }
-
-        const namespaceNode = factoryCallee.object.object;
+    return scope.read(context).visitSchemas({
+      factory: 'coerce.boolean',
+      onSchema({ node, factoryCall }): void {
+        // `z.stringbool()` maps `"true"`/`"false"` (and similar pairs) explicitly.
+        // Only offered for the namespace form: `coerce.boolean()` would need a `stringbool` import.
+        const callee = factoryCall.member;
+        const coerce = callee?.object;
 
         context.report({
           node,
           messageId: 'noCoerceBoolean',
-          suggest: [
-            {
-              messageId: 'useStringbool',
-              fix(fixer): RuleFix {
-                const namespaceText = context.sourceCode.getText(namespaceNode);
-                return fixer.replaceText(factoryCallee, `${namespaceText}.stringbool`);
-              },
-            },
-          ],
+          suggest:
+            callee &&
+            coerce?.type === AST_NODE_TYPES.MemberExpression &&
+            // the suggestion rewrites the whole callee
+            !hasCommentInRange(context.sourceCode, callee.range)
+              ? [
+                  {
+                    messageId: 'useStringbool',
+                    fix(fixer): RuleFix {
+                      const namespace = context.sourceCode.getText(coerce.object);
+                      return fixer.replaceText(callee, `${namespace}.stringbool`);
+                    },
+                  },
+                ]
+              : [],
         });
       },
     });

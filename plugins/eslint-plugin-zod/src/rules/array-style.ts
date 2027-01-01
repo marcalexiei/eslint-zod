@@ -1,5 +1,4 @@
 import { hasCommentInRange, zodImportScope } from '@eslint-zod/utils';
-import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
@@ -43,102 +42,71 @@ export const arrayStyle = createZodPluginRule<[Options], MessageIds>({
   create(context, [{ style }]) {
     const { sourceCode } = context;
 
-    const { createSchemaVisitor, collectZodChainMethods, isZodFactoryChainItem, resolveZodImport } =
-      zodImportScope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
+    const file = zodImportScope.read(context);
 
-    return createSchemaVisitor({
-      onSchema(node, zodSchemaMeta): void {
-        // walk to the head of the chain: `z.array(x).optional()` -> `z`
-        let root: TSESTree.Node = node;
-        while (
-          root.type === AST_NODE_TYPES.CallExpression ||
-          root.type === AST_NODE_TYPES.MemberExpression
-        ) {
-          root = root.type === AST_NODE_TYPES.CallExpression ? root.callee : root.object;
-        }
-
-        // detection matches by name, so a shadowed `z` still reaches here
-        if (root.type !== AST_NODE_TYPES.Identifier || !resolveZodImport(root)) {
-          return;
-        }
-        const { schemaDecl, schemaType } = zodSchemaMeta;
-
-        if (style === 'method') {
-          // match all z.array(z.string()) and convert them into z.string().array()
-          if (schemaType === 'array') {
-            context.report({
-              node,
-              messageId: 'useMethod',
-              fix(fixer) {
-                if (schemaDecl !== 'namespace') {
-                  return null;
-                }
-                // extract inner schema from the call chain (handles chained calls like `.optional()`)
-                const chain = collectZodChainMethods(node);
-                const arrayCall = chain.find((method) => method.name === 'array');
-                // a custom array error, explicit type arguments or optional chaining have no method spelling
-                if (
-                  arrayCall?.node.arguments.length !== 1 ||
-                  arrayCall.node.typeArguments ||
-                  arrayCall.node.optional ||
-                  (arrayCall.node.callee.type === AST_NODE_TYPES.MemberExpression &&
-                    arrayCall.node.callee.optional)
-                ) {
-                  return null;
-                }
-                const [arg] = arrayCall.node.arguments;
-                // anything else needs parentheses in method position, or is not a schema to begin with
-                if (
-                  arg.type !== AST_NODE_TYPES.Identifier &&
-                  arg.type !== AST_NODE_TYPES.MemberExpression &&
-                  arg.type !== AST_NODE_TYPES.CallExpression
-                ) {
-                  return null;
-                }
-                // the fix keeps only the argument text, so a comment outside it would be dropped
-                if (
-                  hasCommentInRange(sourceCode, [arrayCall.node.range[0], arg.range[0]]) ||
-                  hasCommentInRange(sourceCode, [arg.range[1], arrayCall.node.range[1]])
-                ) {
-                  return null;
-                }
-                return fixer.replaceText(arrayCall.node, `${sourceCode.getText(arg)}.array()`);
-              },
-            });
-          }
-          return;
-        }
-
-        const methods = collectZodChainMethods(node);
-
-        const arrayMethod = methods.find(
-          (it) =>
-            it.name === 'array' &&
-            !isZodFactoryChainItem(it) &&
-            // if there is a param the array has already a schema inside
-            it.node.arguments.length === 0,
-        );
-
-        if (arrayMethod) {
-          const { node: arrayNode, member: callee } = arrayMethod;
+    if (style === 'method') {
+      return file.visitSchemas({
+        factory: 'array',
+        onSchema({ node, factoryCall }): void {
           context.report({
             node,
-            messageId: 'useFunction',
+            messageId: 'useMethod',
             fix(fixer) {
-              if (schemaDecl !== 'namespace' || !callee) {
+              // a custom array error, explicit type arguments or optional chaining have no method spelling
+              if (
+                !factoryCall.member ||
+                factoryCall.member.optional ||
+                factoryCall.node.arguments.length !== 1 ||
+                factoryCall.node.typeArguments ||
+                factoryCall.node.optional
+              ) {
                 return null;
               }
-              // only the receiver's text is kept
-              if (hasCommentInRange(sourceCode, [callee.object.range[1], arrayNode.range[1]])) {
+              const arrayCall = factoryCall.node;
+              const [arg] = arrayCall.arguments;
+              // anything else needs parentheses in method position, or is not a schema to begin with
+              if (
+                arg.type !== AST_NODE_TYPES.Identifier &&
+                arg.type !== AST_NODE_TYPES.MemberExpression &&
+                arg.type !== AST_NODE_TYPES.CallExpression
+              ) {
                 return null;
               }
-              return fixer.replaceText(
-                arrayNode,
-                `${root.name}.array(${sourceCode.getText(callee.object)})`,
-              );
+              // the fix keeps only the argument text, so a comment outside it would be dropped
+              if (hasCommentInRange(sourceCode, arrayCall.range, [arg])) {
+                return null;
+              }
+              return fixer.replaceText(arrayCall, `${sourceCode.getText(arg)}.array()`);
             },
           });
+        },
+      });
+    }
+
+    return file.visitSchemas({
+      onSchema({ node, methods, source }): void {
+        // if there is a param the array has already a schema inside
+        const array = methods.find((it) => it.name === 'array' && it.node.arguments.length === 0);
+        if (!array) {
+          return;
         }
+        const { node: arrayNode, member } = array;
+        context.report({
+          node,
+          messageId: 'useFunction',
+          fix(fixer) {
+            const factory = file.getExportText('array', arrayNode, source);
+            // only the receiver's text is kept
+            if (
+              !factory ||
+              !member ||
+              hasCommentInRange(sourceCode, [member.object.range[1], arrayNode.range[1]])
+            ) {
+              return null;
+            }
+            return fixer.replaceText(arrayNode, `${factory}(${sourceCode.getText(member.object)})`);
+          },
+        });
       },
     });
   },

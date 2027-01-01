@@ -166,6 +166,15 @@ ruleTester.run(consistentSchemaVarName.name, consistentSchemaVarName, {
 
   invalid: [
     {
+      name: 'factory spelled with an underscore',
+      code: dedent`
+        import * as z from 'zod/mini';
+        const myVar = z._default(z.string(), 'a');
+      `,
+      errors: [{ messageId: 'invalidName', data: { expected: 'myVarSchema' } }],
+      output: null,
+    },
+    {
       name: 'namespace (missing suffix)',
       code: dedent`
         import * as z from 'zod/mini';

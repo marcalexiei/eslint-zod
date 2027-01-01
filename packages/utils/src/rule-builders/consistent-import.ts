@@ -156,4 +156,4 @@ export function buildConsistentImportCreate<TSyntax extends ImportSyntax = Impor
   };
 }
 
-export { IMPORT_SYNTAXES, type ImportSyntax } from '../import-syntax-helpers.js';
+export type { ImportSyntax } from '../import-syntax-helpers.js';

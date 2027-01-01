@@ -1,6 +1,5 @@
-import { hasCommentInRange, hasParenthesizedReceiver, zodImportScope } from '@eslint-zod/utils';
+import { buildZodChainRemoveMethodFix, zodImportScope } from '@eslint-zod/utils';
 import type { ZodMethodName } from '@eslint-zod/zod-api';
-import type { TSESTree } from '@typescript-eslint/types';
 
 import { createZodPluginRule } from '../meta.js';
 import { isRecordKeySchema } from '../utils/is-record-key-schema.js';
@@ -36,22 +35,16 @@ export const preferTrimBeforeStringLengthChecks = createZodPluginRule({
   },
   defaultOptions: [],
   create(context) {
-    const { createSchemaVisitor, collectZodChainMethods, getZodSchemaChainEnd, isZodSchemaOfType } =
-      zodImportScope.createTracker({
-        kind: 'value',
-        settings: context.settings,
-      });
+    const file = zodImportScope.read(context);
 
-    return createSchemaVisitor({
-      schemaType: 'string',
-      onSchema(node, zodSchemaMeta): void {
-        if (isRecordKeySchema(node, isZodSchemaOfType)) {
+    return file.visitSchemas({
+      factory: 'string',
+      onSchema(schema): void {
+        if (isRecordKeySchema(schema, file)) {
           return;
         }
 
-        const chain = collectZodChainMethods(node);
-        const methods = chain.slice(0, getZodSchemaChainEnd(chain));
-
+        const { node, factoryCall, methods } = schema;
         const trimIndex = methods.findIndex((method) => method.name === 'trim');
         const firstLengthCheckIndex = methods.findIndex((method) =>
           LENGTH_CHECK_METHODS.has(method.name),
@@ -65,26 +58,19 @@ export const preferTrimBeforeStringLengthChecks = createZodPluginRule({
           node,
           messageId: 'trimBeforeLengthCheck',
           fix(fixer) {
-            const { node: trimMethodNode, member: trimCallee } = methods[trimIndex];
-            // Cutting at a parenthesized receiver's end would leave its closing parenthesis behind.
             if (
-              zodSchemaMeta.schemaDecl === 'named' ||
-              !trimCallee ||
-              hasParenthesizedReceiver(trimCallee) ||
-              methods.slice(1, trimIndex).some((it) => !TRIM_MOVABLE_PAST.has(it.name))
+              !factoryCall.member ||
+              methods.slice(0, trimIndex).some((it) => !TRIM_MOVABLE_PAST.has(it.name))
             ) {
               return null;
             }
 
-            const trimRange: TSESTree.Range = [trimCallee.object.range[1], trimMethodNode.range[1]];
-            if (hasCommentInRange(context.sourceCode, trimRange)) {
-              return null;
-            }
-
-            return [
-              fixer.removeRange(trimRange),
-              fixer.insertTextAfter(methods[0].node, '.trim()'),
-            ];
+            const removeTrim = buildZodChainRemoveMethodFix({
+              fixer,
+              method: methods[trimIndex],
+              sourceCode: context.sourceCode,
+            });
+            return removeTrim && [removeTrim, fixer.insertTextAfter(factoryCall.node, '.trim()')];
           },
         });
       },

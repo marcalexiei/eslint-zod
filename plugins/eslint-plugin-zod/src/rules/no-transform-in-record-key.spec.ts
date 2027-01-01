@@ -155,17 +155,18 @@ ruleTester.run(noTransformInRecordKey.name, noTransformInRecordKey, {
       `,
     },
     {
-      name: 'z.record() without arguments',
-      code: dedent`
-        import * as z from 'zod';
-        const config = z.record();
-      `,
-    },
-    {
       name: 'transform in a method called on the key schema of a record',
       code: dedent`
         import * as z from 'zod';
         z.record(z.string(), z.number()).keyType.or(z.string().transform((value) => value));
+      `,
+    },
+    {
+      name: 'transform behind the variable the key continues from',
+      code: dedent`
+        import * as z from 'zod';
+        const Key = z.string().trim();
+        z.record(Key.min(1), z.unknown());
       `,
     },
   ],
@@ -362,6 +363,40 @@ ruleTester.run(noTransformInRecordKey.name, noTransformInRecordKey, {
       code: dedent`
         import * as z from 'zod';
         z.record(z.object({ key: z.string() }).shape.key.trim(), z.number());
+      `,
+      errors: [{ messageId: 'noTransformInRecordKey' }],
+    },
+    {
+      name: 'transform chained on a local variable',
+      code: dedent`
+        import * as z from 'zod';
+        const key = z.string();
+        z.record(key.transform((value) => value), z.number());
+      `,
+      errors: [{ messageId: 'noTransformInRecordKey' }],
+    },
+    {
+      name: 'transform chained on an import, a parameter and a call result',
+      code: dedent`
+        import * as z from 'zod';
+        import { key } from './key';
+        z.record(key.transform((value) => value), z.number());
+        z.record(key.trim(), z.number());
+        z.record(makeKey().trim(), z.number());
+        const build = (param) => z.record(param.trim(), z.number());
+      `,
+      errors: [
+        { messageId: 'noTransformInRecordKey' },
+        { messageId: 'noTransformInRecordKey' },
+        { messageId: 'noTransformInRecordKey' },
+        { messageId: 'noTransformInRecordKey' },
+      ],
+    },
+    {
+      name: 'transform behind a type assertion',
+      code: dedent`
+        import * as z from 'zod';
+        z.record((z.string().trim() as z.ZodString).min(1), z.number());
       `,
       errors: [{ messageId: 'noTransformInRecordKey' }],
     },

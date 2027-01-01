@@ -1,19 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildZodConstraintsRemoveFix } from './build-zod-constraints-remove-fix.js';
-import { trackChain } from './spec-helpers.js';
+import { readSchema } from './spec-helpers.js';
 import { zodMiniImportScope } from './zod-import-scope.js';
 import type { ZodImportScope } from './zod-import-scope.js';
 
 /** The fixed code, or `null` when there is no fix. */
 function remove(code: string, names: Array<string>, scope?: ZodImportScope): string | null {
-  const { tracker, sourceCode, call, methods, applyFix } = trackChain(code, scope);
-  const constraints = tracker
-    .collectZodSchemaConstraints(call)
-    .filter((constraint) => names.includes(constraint.name));
-  return applyFix((fixer) =>
-    buildZodConstraintsRemoveFix({ fixer, sourceCode, methods, constraints }),
-  );
+  const { sourceCode, schema, applyFix } = readSchema(code, scope);
+  const constraints = schema.constraints.filter(({ name }) => names.includes(name));
+  return applyFix((fixer) => buildZodConstraintsRemoveFix({ fixer, sourceCode, constraints }));
 }
 
 describe(buildZodConstraintsRemoveFix, () => {

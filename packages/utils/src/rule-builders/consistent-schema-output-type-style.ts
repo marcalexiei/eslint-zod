@@ -22,46 +22,34 @@ export function buildConsistentSchemaOutputTypeStyleCreate(
   options: Readonly<OptionsWithDefaults<[ConsistentSchemaOutputTypeStyleOptions]>>,
 ) => RuleListener {
   return function create(context, [{ style }]) {
-    const {
-      importDeclarationListener,
-      isZodNamespace,
-      getNamedImportOriginal,
-      getNamedImportLocal,
-      // A name in a type position reaches it through either import form.
-    } = scope.createTracker({ kind: 'all', settings: context.settings });
+    // A name in a type position reaches it through either import form.
+    const file = scope.read(context, { includeTypes: true });
+    if (file.imports.length === 0) {
+      return {};
+    }
 
     return {
-      ImportDeclaration: importDeclarationListener,
-
       TSTypeReference({ typeName }: TSESTree.TSTypeReference): void {
-        // `z.output` is rewritten as a member; a named `output` as the local name of the other import.
-        let target: TSESTree.Node;
-        let usedStyle: string | undefined;
-        let replacement: string | undefined;
-        if (typeName.type === AST_NODE_TYPES.TSQualifiedName) {
-          const { left, right } = typeName;
-          if (left.type !== AST_NODE_TYPES.Identifier || !isZodNamespace(left.name)) {
-            return;
-          }
-          [target, usedStyle, replacement] = [right, right.name, style];
-        } else if (typeName.type === AST_NODE_TYPES.Identifier) {
-          const local = getNamedImportLocal(style);
-          // `infer` is a keyword, so it cannot stand alone as a type name.
-          [target, usedStyle, replacement] = [
-            typeName,
-            getNamedImportOriginal(typeName.name),
-            local === 'infer' ? undefined : local,
-          ];
-        } else {
+        const isMember = typeName.type === AST_NODE_TYPES.TSQualifiedName;
+        const source = file.getImport(isMember ? typeName.left : typeName);
+        if (!source || isMember !== (source.name === '*')) {
           return;
         }
+        // `z.output` is rewritten as a member; a named `output` as another import of the same module.
+        const target = isMember ? typeName.right : typeName;
+        const usedStyle = isMember ? typeName.right.name : source.name;
         if ((usedStyle !== 'infer' && usedStyle !== 'output') || usedStyle === style) {
           return;
         }
+        const replacement = isMember ? style : file.getExportText(style, typeName, source);
         context.report({
           node: target,
           messageId: style === 'infer' ? 'useInfer' : 'useOutput',
-          fix: (fixer) => (replacement ? fixer.replaceText(target, replacement) : null),
+          fix: (fixer) =>
+            // `infer` is a keyword, so it cannot stand alone as a type name.
+            replacement && (isMember || replacement !== 'infer')
+              ? fixer.replaceText(target, replacement)
+              : null,
         });
       },
     };

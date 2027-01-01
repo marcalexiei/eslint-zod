@@ -2,14 +2,15 @@ import type { ZodExportName, ZodMethodName, ZodMiniMethodName } from '@eslint-zo
 import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
-import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
 import { findVariable } from '../find-variable.js';
 import { getBindingInitializer, isTypeAssertion } from '../get-binding-initializer.js';
 import { getStaticPropertyName } from '../get-static-property-name.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
+import { isFunctionNode } from '../is-function-node.js';
 import type { RuleContext, RuleFix, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 import { isZodMetadataWritingMethod } from '../zod-metadata.js';
+import { isZodCheckMethodName } from '../zod-schema.js';
 
 type MessageIds = 'reshapeRefined' | 'reshapeRefinedInCall' | 'overwriteRefined' | 'useSafeExtend';
 
@@ -93,6 +94,11 @@ function unwrap(node: TSESTree.Node): TSESTree.Node {
   return current;
 }
 
+/** The keys a shape is known to have, none for any other value. */
+function getShapeKeys(value: Value | null): Keys {
+  return value?.kind === 'shape' ? value.keys : new Set();
+}
+
 function union(left: Keys, right: Keys): Keys {
   return new Set([...left, ...right]);
 }
@@ -166,10 +172,10 @@ function findThrow(name: string, receiver: Schema, argument: Value | null): stri
   if (THROWING_METHODS.has(name)) {
     return name;
   }
-  if (name !== 'extend' || argument?.kind !== 'shape') {
+  if (name !== 'extend') {
     return null;
   }
-  return [...argument.keys].find((key) => receiver.keys.has(key)) ?? null;
+  return [...getShapeKeys(argument)].find((key) => receiver.keys.has(key)) ?? null;
 }
 
 /**
@@ -185,12 +191,10 @@ export function buildNoReshapeOnRefinedObjectCreate(
 ): (context: Readonly<RuleContext<MessageIds>>) => RuleListener {
   return function create(context) {
     const { sourceCode } = context;
-    const {
-      importDeclarationListener,
-      resolveZodExport,
-      getNamedImportLocal,
-      getZodImportBindings,
-    } = scope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
+    const file = scope.read(context);
+    if (file.imports.length === 0) {
+      return {};
+    }
 
     /** Functions being evaluated, so recursion stops. */
     const active = new Set<TSESTree.Node>();
@@ -224,11 +228,7 @@ export function buildNoReshapeOnRefinedObjectCreate(
         return null;
       }
       const fn = resolveBinding(node);
-      if (
-        fn.type !== AST_NODE_TYPES.ArrowFunctionExpression &&
-        fn.type !== AST_NODE_TYPES.FunctionDeclaration &&
-        fn.type !== AST_NODE_TYPES.FunctionExpression
-      ) {
+      if (!isFunctionNode(fn)) {
         return null;
       }
       const body = readReturnedExpression(fn);
@@ -276,7 +276,7 @@ export function buildNoReshapeOnRefinedObjectCreate(
         return;
       }
       const { callee } = call;
-      let safeExtend: string | undefined = getNamedImportLocal('safeExtend');
+      let safeExtend = file.getExportText('safeExtend', node, file.getImport(callee));
       if (callee.type === AST_NODE_TYPES.MemberExpression) {
         safeExtend = callee.computed ? "'safeExtend'" : 'safeExtend';
       }
@@ -312,10 +312,7 @@ export function buildNoReshapeOnRefinedObjectCreate(
       switch (name) {
         case 'extend':
         case 'safeExtend':
-          return {
-            ...receiver,
-            keys: union(receiver.keys, argument?.kind === 'shape' ? argument.keys : new Set()),
-          };
+          return { ...receiver, keys: union(receiver.keys, getShapeKeys(argument)) };
         case 'merge':
           return argument?.kind === 'schema'
             ? { ...argument, keys: union(receiver.keys, argument.keys) }
@@ -368,14 +365,10 @@ export function buildNoReshapeOnRefinedObjectCreate(
         return result;
       };
 
-      const factoryName = resolveZodExport(call.callee)?.name;
+      const factoryName = file.resolveExport(call.callee)?.name;
       if (factoryName !== undefined && getZodSchemaBaseType(factoryName) === 'object') {
         const shape = call.arguments.length > 0 ? evaluateNode(call.arguments[0], env) : null;
-        return {
-          kind: 'schema',
-          refined: false,
-          keys: shape?.kind === 'shape' ? shape.keys : new Set(),
-        };
+        return { kind: 'schema', refined: false, keys: getShapeKeys(shape) };
       }
 
       const operation = readOperation(call, factoryName);
@@ -444,8 +437,7 @@ export function buildNoReshapeOnRefinedObjectCreate(
                 keys.add(key);
               }
             } else {
-              const spread = evaluate(property.argument, env);
-              for (const key of spread?.kind === 'shape' ? spread.keys : []) {
+              for (const key of getShapeKeys(evaluate(property.argument, env))) {
                 keys.add(key);
               }
             }
@@ -465,12 +457,9 @@ export function buildNoReshapeOnRefinedObjectCreate(
     }
 
     return {
-      ImportDeclaration: importDeclarationListener,
       // Every call, not only detected schemas: a local helper's result can be one too.
       CallExpression(call): void {
-        if (getZodImportBindings().length > 0) {
-          evaluate(call, TOP_LEVEL);
-        }
+        evaluate(call, TOP_LEVEL);
       },
     };
   };

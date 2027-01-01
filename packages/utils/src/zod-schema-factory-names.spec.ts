@@ -1,23 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ZodSchemaMeta } from './detect-zod-schema-root-node.js';
-import { isZodSchemaFactoryCall, isZodSchemaFactoryName } from './zod-schema-factory-names.js';
-import { ZOD_STRING_FORMAT_NAMES } from './zod-string-format-names.js';
+import { isZodSchemaFactoryName } from './zod-schema-factory-names.js';
 
 describe(isZodSchemaFactoryName, () => {
-  it('recognizes every top-level string format', () => {
-    for (const name of ZOD_STRING_FORMAT_NAMES) {
-      expect(isZodSchemaFactoryName(name)).toBe(true);
-    }
-  });
-
   it.each([
     'string',
+    'email',
     'object',
     'union',
     'optional',
     'codec',
-    // missing from the hand-kept per-rule list this replaced
     'symbol',
     'exactOptional',
     'looseRecord',
@@ -28,6 +20,16 @@ describe(isZodSchemaFactoryName, () => {
     // `zod/mini` object transformers
     'pick',
     'partial',
+    // members of a factory namespace
+    'iso.datetime',
+    'coerce.number',
+    'late.object',
+    // spelled with an underscore, mostly in `zod/v4/core`
+    '_default',
+    '_string',
+    '_discriminatedUnion',
+    '_isoDateTime',
+    '_coercedNumber',
   ])('recognizes %s', (name) => {
     expect(isZodSchemaFactoryName(name)).toBe(true);
   });
@@ -35,6 +37,8 @@ describe(isZodSchemaFactoryName, () => {
   it.each([
     // checks, not schemas
     'minLength',
+    '_minLength',
+    '_refine',
     'refine',
     'check',
     'meta',
@@ -44,42 +48,12 @@ describe(isZodSchemaFactoryName, () => {
     'coerce',
     // not zod
     'toJSONSchema',
+    'locales.en',
     'safeParse',
+    '_safeParse',
+    'isValidJWT',
     'notAZodExport',
   ])('rejects %s', (name) => {
     expect(isZodSchemaFactoryName(name)).toBe(false);
-  });
-});
-
-describe(isZodSchemaFactoryCall, () => {
-  it.each<[string, ZodSchemaMeta]>([
-    ['z.string()', { schemaDecl: 'namespace', schemaType: 'string', methods: ['string'] }],
-    [
-      'z.object({}).optional()',
-      { schemaDecl: 'namespace', schemaType: 'object', methods: ['object', 'optional'] },
-    ],
-    ['string()', { schemaDecl: 'named', schemaType: 'string', methods: [] }],
-    // the `iso` / `coerce` members are the factories, and are absent from the name list
-    [
-      'z.iso.datetime()',
-      { schemaDecl: 'namespace', schemaType: 'iso', methods: ['iso', 'datetime'] },
-    ],
-    ['iso.datetime()', { schemaDecl: 'named', schemaType: 'iso', methods: ['datetime'] }],
-    [
-      'z.coerce.number()',
-      { schemaDecl: 'namespace', schemaType: 'coerce', methods: ['coerce', 'number'] },
-    ],
-  ])('accepts %s', (_, meta) => {
-    expect(isZodSchemaFactoryCall(meta)).toBe(true);
-  });
-
-  it.each<[string, ZodSchemaMeta]>([
-    [
-      'z.toJSONSchema(schema)',
-      { schemaDecl: 'namespace', schemaType: 'toJSONSchema', methods: ['toJSONSchema'] },
-    ],
-    ['prettifyError(err)', { schemaDecl: 'named', schemaType: 'prettifyError', methods: [] }],
-  ])('rejects %s', (_, meta) => {
-    expect(isZodSchemaFactoryCall(meta)).toBe(false);
   });
 });

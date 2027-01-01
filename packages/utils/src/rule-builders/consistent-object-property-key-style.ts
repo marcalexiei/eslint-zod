@@ -41,11 +41,7 @@ export function buildConsistentObjectPropertyKeyStyleCreate(
   options: Readonly<OptionsWithDefaults<[ConsistentObjectPropertyKeyStyleOptions]>>,
 ) => RuleListener {
   return function create(context, [{ style, allow }]) {
-    const { createSchemaVisitor, getZodChainFactory } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-      sourceCode: context.sourceCode,
-    });
+    const file = scope.read(context);
     // Each style reports the keys written in the other one.
     const [pattern, rename] =
       style === 'camelCase' ? [SNAKE_CASE, toCamelCase] : [CAMEL_CASE, toSnakeCase];
@@ -102,14 +98,10 @@ export function buildConsistentObjectPropertyKeyStyleCreate(
       }
     }
 
-    return createSchemaVisitor({
-      schemaType: allow,
-      onSchema(node): void {
-        // The outermost call may be a method (`.optional()`); the shape is the factory's argument.
-        const shape = getArgumentValue(
-          context.sourceCode,
-          getZodChainFactory(node)?.node.arguments.at(0),
-        );
+    return file.visitSchemas({
+      factory: allow,
+      onSchema({ factoryCall }): void {
+        const shape = getArgumentValue(context.sourceCode, factoryCall.node.arguments.at(0));
         if (shape?.type === AST_NODE_TYPES.ObjectExpression) {
           checkShape(shape);
         }

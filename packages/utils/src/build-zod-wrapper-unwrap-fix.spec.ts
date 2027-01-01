@@ -2,11 +2,11 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { describe, expect, it } from 'vitest';
 
 import { buildZodWrapperUnwrapFix } from './build-zod-wrapper-unwrap-fix.js';
-import { track } from './spec-helpers.js';
+import { read } from './spec-helpers.js';
 
 /** The fixed code, or `null` when there is no fix. */
 function unwrap(code: string): string | null {
-  const { find, applyFix, sourceCode } = track(code);
+  const { find, applyFix, sourceCode } = read(code);
   const wrapperCall = find<TSESTree.CallExpression>(
     'CallExpression[callee.property.name=/^(readonly|nullable)$/]',
   );

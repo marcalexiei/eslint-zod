@@ -100,13 +100,6 @@ ruleTester.run(preferMapSetSizeOverMinMax.name, preferMapSetSizeOverMinMax, {
       `,
     },
     {
-      name: 'a computed chain member is not analyzed',
-      code: dedent`
-        import * as z from 'zod';
-        z['set'](z.string()).min(3).max(3)
-      `,
-    },
-    {
       name: 'not a zod import',
       code: dedent`
         import { set, string } from 'not-zod';
@@ -122,6 +115,18 @@ ruleTester.run(preferMapSetSizeOverMinMax.name, preferMapSetSizeOverMinMax, {
     },
   ],
   invalid: [
+    {
+      name: 'computed factory',
+      code: dedent`
+        import * as z from 'zod';
+        z['set'](z.string()).min(3).max(3)
+      `,
+      errors: [{ messageId: 'preferMapSetSize' }],
+      output: dedent`
+        import * as z from 'zod';
+        z['set'](z.string()).size(3)
+      `,
+    },
     {
       name: 'collapses equal bounds on a set to size()',
       code: dedent`

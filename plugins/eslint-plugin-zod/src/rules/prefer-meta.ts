@@ -18,5 +18,5 @@ export const preferMeta = createZodPluginRule({
     schema: [],
   },
   defaultOptions: [],
-  create: buildPreferMetaCreate(zodImportScope, 'schema-method'),
+  create: buildPreferMetaCreate(zodImportScope),
 });

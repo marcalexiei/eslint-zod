@@ -8,12 +8,15 @@ const ruleTester = new RuleTester();
 ruleTester.run(`${arrayStyle.name} (function)`, arrayStyle, {
   valid: [
     {
-      name: 'ignores a shadowed namespace in function style',
-      code: 'import { z } from "zod"; function f(z) { return z.string().array(); }',
+      name: 'method of a parse result',
+      code: dedent`
+        import * as z from 'zod';
+        z.any().parse(input).array();
+      `,
     },
     {
-      name: 'ignores a re-declared namespace in function style',
-      code: 'import * as z from "zod"; function z() {} z.string().array();',
+      name: 'ignores a shadowed namespace in function style',
+      code: 'import { z } from "zod"; function f(z) { return z.string().array(); }',
     },
     {
       name: 'ignores a type-only namespace in function style',
@@ -235,7 +238,7 @@ ruleTester.run(`${arrayStyle.name} (method)`, arrayStyle, {
       output: null,
     },
     {
-      name: 'computed access is reported but not fixed — the chain walker cannot name it',
+      name: 'computed access is reported without a fix',
       code: dedent`
         import * as z from 'zod';
         z['array'](z.string());

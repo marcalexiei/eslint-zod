@@ -1,7 +1,7 @@
 import { buildZodChainRemoveMethodFix, zodImportScope } from '@eslint-zod/utils';
 
 import { createZodPluginRule } from '../meta.js';
-import { isNumberSchema } from '../utils/number-factories.js';
+import { NUMBER_FACTORIES } from '../utils/number-factories.js';
 
 export const noNumberSchemaWithFinite = createZodPluginRule({
   name: 'no-number-schema-with-finite',
@@ -21,31 +21,21 @@ export const noNumberSchemaWithFinite = createZodPluginRule({
   defaultOptions: [],
 
   create(context) {
-    const { createSchemaVisitor, findZodChainedMethod } = zodImportScope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-    });
-
-    return createSchemaVisitor({
-      onSchema(node, zodSchemaMeta): void {
-        if (!isNumberSchema(zodSchemaMeta)) {
-          return;
-        }
-
-        const finite = findZodChainedMethod(node, zodSchemaMeta, 'finite');
-        if (finite === null) {
+    return zodImportScope.read(context).visitSchemas({
+      factory: NUMBER_FACTORIES,
+      onSchema({ node, methods }): void {
+        const finite = methods.find((it) => it.name === 'finite');
+        if (!finite) {
           return;
         }
 
         context.report({
           node,
           messageId: 'removeFinite',
-          // `index` is -1 on a computed factory (`z['number']().finite()`), which gets no fix.
           fix: (fixer) =>
             buildZodChainRemoveMethodFix({
               fixer,
-              methods: finite.methods,
-              removeIndex: finite.index,
+              method: finite,
               sourceCode: context.sourceCode,
             }),
         });

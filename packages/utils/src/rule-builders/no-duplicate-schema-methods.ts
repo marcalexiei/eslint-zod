@@ -3,9 +3,6 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { areSameArguments } from '../are-same-arguments.js';
-import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
-import { isZodCheckMethodName } from '../collect-zod-schema-constraints.js';
-import type { ZodSchemaMeta } from '../detect-zod-schema-root-node.js';
 import { getArgumentValue, isTypeAssertion } from '../get-binding-initializer.js';
 import { mayRewriteZodValue } from '../has-opaque-zod-check.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
@@ -13,12 +10,10 @@ import type { RuleContext, RuleListener, SourceCode } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 import { METADATA_DROPPING_METHODS, mayWriteZodDescription } from '../zod-metadata.js';
 import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
-import { ZOD_NON_SCHEMA_HELPER_NAMES } from '../zod-non-schema-helper-names.js';
+import { isZodCheckMethodName } from '../zod-schema.js';
+import type { ZodSchemaConstraint } from '../zod-schema.js';
 import type { ZodTypeChangingMethod } from '../zod-type-changing-methods.js';
 import { ZOD_TYPE_CHANGING_METHODS } from '../zod-type-changing-methods.js';
-
-/** A chained method or a `.check(...)` argument. */
-type AppliedCheck = Pick<ZodSchemaConstraint, 'name' | 'node'>;
 
 /** Rewrites that cannot put whitespace back at the edges. */
 const TRIM_KEEPING_CHECKS: ReadonlySet<string> = new Set<ZodExportName | ZodMethodName>([
@@ -92,7 +87,8 @@ function isSameOnEachRead(node: TSESTree.Node): boolean {
   }
 }
 
-interface AppliedEntry extends AppliedCheck {
+/** A chained method or a `.check(...)` argument. */
+interface AppliedCheck extends Pick<ZodSchemaConstraint, 'name' | 'node'> {
   /** Written at the reported chain rather than behind its binding. */
   local: boolean;
   args: ReadonlyArray<TSESTree.Node>;
@@ -121,7 +117,7 @@ function getCheckKey(check: AppliedCheck, sourceCode: Readonly<SourceCode>): str
 }
 
 /** Drops the checks made before a value change, which judged another value. */
-function forgetValueChecks(seen: Map<string, AppliedEntry>, changedBy: string): void {
+function forgetValueChecks(seen: Map<string, AppliedCheck>, changedBy: string): void {
   for (const [key, { name }] of seen) {
     const stillHolds =
       name === 'clone' ||
@@ -137,7 +133,7 @@ function forgetValueChecks(seen: Map<string, AppliedEntry>, changedBy: string): 
 }
 
 /** Whether a repeat of `entry` can matter again once `method` is called. */
-function isUndoneBy({ name, local }: AppliedEntry, method: string): boolean {
+function isUndoneBy({ name, local }: AppliedCheck, method: string): boolean {
   return (
     (name === 'describe' && METADATA_DROPPING_METHODS.has(method)) ||
     // What `catch` returned can still fail here, leaving the next `catch` to handle it.
@@ -146,13 +142,6 @@ function isUndoneBy({ name, local }: AppliedEntry, method: string): boolean {
     // Inline, the earlier wrapper or object mode could be deleted instead; a shared one cannot.
     (!local && name !== method && METADATA_DROPPING_METHODS.has(name))
   );
-}
-
-/** Whether the calls at `node` continue from a value a schema returned: `schema.parse(x).name.trim()`. */
-function continuesFromNonSchemaValue(meta: ZodSchemaMeta, localCallCount: number): boolean {
-  return meta.methods
-    .slice(0, Math.max(0, meta.methods.length - localCallCount))
-    .some((name) => ZOD_NON_SCHEMA_HELPER_NAMES.includes(name));
 }
 
 /** Each unreachable entry of `TExcluded` becomes the reason, so listing one is a type error. */
@@ -183,26 +172,15 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
 
   return function create(context) {
     const { sourceCode } = context;
-    const {
-      createSchemaVisitor,
-      collectZodSchemaChain,
-      collectZodChainConstraints,
-      isZodFactoryChainItem,
-    } = scope.createTracker({ kind: 'value', settings: context.settings, sourceCode });
 
-    return createSchemaVisitor({
+    return scope.read(context).visitSchemas({
       localSchemas: true,
-      onSchema(node, meta): void {
-        const { methods, localStart, binding } = collectZodSchemaChain(node);
-        if (continuesFromNonSchemaValue(meta, methods.length - localStart)) {
-          return;
-        }
-        // Read only when the chain has a `.check(...)`.
-        let constraints: Array<ZodSchemaConstraint> | undefined;
-        const seen = new Map<string, AppliedEntry>();
+      onSchema(schema): void {
+        const { node, binding, factoryCall, ownStart } = schema;
+        const seen = new Map<string, AppliedCheck>();
 
         // Records `check`, and reports it on `reported` when it repeats one still in effect.
-        const apply = (check: AppliedEntry, reported: TSESTree.Node, tracked: boolean): void => {
+        const apply = (check: AppliedCheck, reported: TSESTree.Node, tracked: boolean): void => {
           const key = tracked ? getCheckKey(check, sourceCode) : null;
           const earlier = key === null ? undefined : seen.get(key);
           // Across the binding only an identical call repeats: `base.min(5)` narrows a shared `base.min(3)`.
@@ -232,16 +210,15 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
           }
           context.report({
             node: reported,
-            messageId:
-              binding && !earlier.local
-                ? 'noDuplicateSchemaMethodOnBinding'
-                : 'noDuplicateSchemaMethod',
+            messageId: earlier.local
+              ? 'noDuplicateSchemaMethod'
+              : 'noDuplicateSchemaMethodOnBinding',
             data: { method: check.name, binding: binding?.name ?? '' },
           });
         };
 
-        for (const [index, method] of methods.entries()) {
-          const local = index >= localStart;
+        for (const [index, method] of schema.calls.entries()) {
+          const local = index >= ownStart;
           for (const [key, entry] of seen) {
             if (isUndoneBy(entry, method.name)) {
               seen.delete(key);
@@ -250,13 +227,9 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
           // A type-changing method starts a new segment: what follows constrains a different schema.
           if (ZOD_TYPE_CHANGING_METHODS.includes(method.name)) {
             seen.clear();
-          } else if (ZOD_NON_SCHEMA_HELPER_NAMES.includes(method.name)) {
-            // What follows is called on a parse result or the like, not on a schema.
-            break;
           } else if (isZodCheckMethodName(method.name)) {
             for (const argument of method.node.arguments) {
-              constraints ??= collectZodChainConstraints(methods);
-              const check = constraints.find((it) => it.node === argument);
+              const check = schema.constraints.find((it) => it.node === argument);
               if (check) {
                 apply(
                   { ...check, local, args: check.node.arguments },
@@ -271,8 +244,7 @@ export function buildNoDuplicateSchemaMethodsCreate<const TExcluded extends Read
             }
           } else {
             // A wrapper factory takes the schema first: `z.optional(schema)` is `schema.optional()`.
-            const isWrapperFactory =
-              PEELABLE_WRAPPERS.has(method.name) && isZodFactoryChainItem(method);
+            const isWrapperFactory = PEELABLE_WRAPPERS.has(method.name) && method === factoryCall;
             const args = method.node.arguments.slice(isWrapperFactory ? 1 : 0);
             apply({ ...method, local, args }, node, !excluded.includes(method.name));
           }

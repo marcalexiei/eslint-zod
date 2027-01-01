@@ -3,17 +3,15 @@ import type { TSESTree } from '@typescript-eslint/types';
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { areSameArguments } from '../are-same-arguments.js';
-import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import type { OptionsWithDefaults } from '../create-rule-creator.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import type { ZodSchemaBaseType } from '../get-zod-schema-base-type.js';
-import { getZodSchemaFactoryName } from '../get-zod-schema-factory-name.js';
-import { getOpaqueCheckChainIndexes, mayRewriteZodValue } from '../has-opaque-zod-check.js';
+import { getOpaqueCheckIndexes, mayRewriteZodValue } from '../has-opaque-zod-check.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodCheckBound, ZodCheckDescriptor, ZodCheckDomain } from '../zod-check-vocabulary.js';
 import { canonicalizeZodConstraintName, getZodCheckDescriptor } from '../zod-check-vocabulary.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
-import { ZOD_MUTATING_CHECK_NAMES } from '../zod-mutating-check-names.js';
+import type { ZodSchemaConstraint } from '../zod-schema.js';
 
 /** Length range `[min, max]` of well-known fixed-shape formats. */
 const FORMAT_LENGTH_RANGES: ReadonlyMap<string, [number, number]> = new Map<
@@ -92,7 +90,7 @@ interface AnalyzedCheck {
 
 interface Bound {
   value: number | bigint;
-  inclusive: boolean;
+  exclusive?: true;
   check: AnalyzedCheck;
 }
 
@@ -115,7 +113,7 @@ function numericEqual(left: number | bigint, right: number | bigint): boolean {
 function boundsConflict(lower: Bound, upper: Bound): boolean {
   return (
     lower.value > upper.value ||
-    (numericEqual(lower.value, upper.value) && !(lower.inclusive && upper.inclusive))
+    (numericEqual(lower.value, upper.value) && (lower.exclusive ?? upper.exclusive ?? false))
   );
 }
 
@@ -128,8 +126,8 @@ function findStrongestBound(bounds: Array<Bound>, kind: 'lower' | 'upper'): Boun
     const tie =
       best !== undefined &&
       numericEqual(bound.value, best.value) &&
-      !bound.inclusive &&
-      best.inclusive;
+      bound.exclusive &&
+      !best.exclusive;
     if (tighter || tie) {
       best = bound;
     }
@@ -148,7 +146,7 @@ function collectBounds(
     const value =
       bound?.domain === domain ? (bound.fixedValue ?? asNumeric(check.literalValue)) : undefined;
     if (bound && value !== undefined) {
-      bounds[bound.kind].push({ value, inclusive: bound.inclusive ?? true, check });
+      bounds[bound.kind].push({ value, exclusive: bound.exclusive, check });
     }
   }
   return bounds;
@@ -191,13 +189,10 @@ function evaluateOnLiteral(check: AnalyzedCheck, literal: LiteralValue): boolean
     if (subject === undefined || value === undefined) {
       return undefined;
     }
-    if (bound.kind === 'exact') {
-      return numericEqual(subject, value);
+    if (numericEqual(subject, value)) {
+      return !bound.exclusive;
     }
-    if (bound.kind === 'lower') {
-      return subject > value || (numericEqual(subject, value) && (bound.inclusive ?? true));
-    }
-    return subject < value || (numericEqual(subject, value) && (bound.inclusive ?? true));
+    return bound.kind !== 'exact' && (bound.kind === 'lower' ? subject > value : subject < value);
   }
 
   if (content && typeof literal === 'string' && typeof check.literalValue === 'string') {
@@ -213,10 +208,8 @@ function evaluateOnLiteral(check: AnalyzedCheck, literal: LiteralValue): boolean
     const divisor = asNumeric(check.literalValue);
     return value === undefined || divisor === undefined ? undefined : isMultipleOf(value, divisor);
   }
-  if (intMarker) {
-    return typeof literal === 'number' ? Number.isInteger(literal) : undefined;
-  }
-  return undefined; // formats, regex — not evaluated
+  // Formats and regex are not evaluated.
+  return intMarker ? Number.isInteger(literal) : undefined;
 }
 
 /** Options contract implemented by each plugin's rule. */
@@ -240,7 +233,7 @@ export type NoConflictingChecksMessageIds =
 /**
  * Builds the `create` function for the `no-conflicting-checks` rule.
  *
- * All detection is written against `collectZodSchemaConstraints`,
+ * All detection is written against `ZodSchema#constraints`,
  * so chained methods (`zod`) and `.check(...)` arguments (`zod/mini`) —
  * including multi-argument and repeated `.check()` calls —
  * are analyzed by the same engine in both plugins.
@@ -256,18 +249,6 @@ export function buildNoConflictingChecksCreate(
   options: Readonly<OptionsWithDefaults<[NoConflictingChecksOptions]>>,
 ) => RuleListener {
   return function create(context, [options]) {
-    const {
-      createSchemaVisitor,
-      collectZodSchemaChain,
-      collectZodChainConstraints,
-      getZodSchemaChainEnd,
-      isZodFactoryChainItem,
-    } = scope.createTracker({
-      kind: 'value',
-      settings: context.settings,
-      sourceCode: context.sourceCode,
-    });
-
     function describe(check: AnalyzedCheck): string {
       const args = check.node.arguments
         .map((argument) => context.sourceCode.getText(argument))
@@ -321,58 +302,45 @@ export function buildNoConflictingChecksCreate(
       }
     }
 
+    function reportEmptyRange(low: Bound | undefined, high: Bound | undefined): void {
+      if (low && high && boundsConflict(low, high)) {
+        reportImpossiblePair(low.check, high.check);
+      }
+    }
+
     /** Bounds reasoning: empty ranges (impossible) and implied bounds (redundant). */
-    // eslint-disable-next-line complexity -- predates the size limits
     function analyzeBounds(checks: Array<AnalyzedCheck>, domain: ZodCheckDomain): void {
       const { lower: lowers, upper: uppers, exact: exacts } = collectBounds(checks, domain);
-      // Lower/upper length bounds implied by content and format checks.
-      let impliedLower: Bound | undefined;
-      let impliedUpper: Bound | undefined;
-
+      // Length bounds implied by content and format checks.
+      const impliedLowers: Array<Bound> = [];
+      const impliedUppers: Array<Bound> = [];
       for (const check of domain === 'length' ? checks : []) {
-        const { content, format } = check.descriptor;
-        if (content && typeof check.literalValue === 'string') {
-          const needed = check.literalValue.length;
-          if (!impliedLower || needed > impliedLower.value) {
-            impliedLower = { value: needed, inclusive: true, check };
-          }
+        if (check.descriptor.content && typeof check.literalValue === 'string') {
+          impliedLowers.push({ value: check.literalValue.length, check });
         }
-        if (format) {
-          // `z.mac({ delimiter: '' })` changes the length, so params void the range.
-          const hasShapingParams = check.canonical === 'mac' && check.node.arguments.length > 0;
-          const range = hasShapingParams ? undefined : FORMAT_LENGTH_RANGES.get(check.canonical);
-          if (range) {
-            const [formatMin, formatMax] = range;
-            if (!impliedLower || formatMin > impliedLower.value) {
-              impliedLower = { value: formatMin, inclusive: true, check };
-            }
-            if (Number.isFinite(formatMax) && (!impliedUpper || formatMax < impliedUpper.value)) {
-              impliedUpper = { value: formatMax, inclusive: true, check };
-            }
-          }
+        // `z.mac({ delimiter: '' })` changes the length, so params void the range.
+        const hasShapingParams = check.canonical === 'mac' && check.node.arguments.length > 0;
+        const range = hasShapingParams ? undefined : FORMAT_LENGTH_RANGES.get(check.canonical);
+        if (range) {
+          impliedLowers.push({ value: range[0], check });
+          impliedUppers.push({ value: range[1], check });
         }
       }
 
       const lower = findStrongestBound(lowers, 'lower');
       const upper = findStrongestBound(uppers, 'upper');
+      const impliedLower = findStrongestBound(impliedLowers, 'lower');
+      const impliedUpper = findStrongestBound(impliedUppers, 'upper');
 
       // impossible: empty explicit range
-      if (lower && upper && boundsConflict(lower, upper)) {
-        reportImpossiblePair(lower.check, upper.check);
-      }
+      reportEmptyRange(lower, upper);
 
       // impossible: exact value outside the explicit or implied range
       for (const exact of exacts) {
-        for (const low of [lower, impliedLower]) {
-          if (low && boundsConflict(low, exact)) {
-            reportImpossiblePair(low.check, exact.check);
-          }
-        }
-        for (const high of [upper, impliedUpper]) {
-          if (high && boundsConflict(exact, high)) {
-            reportImpossiblePair(exact.check, high.check);
-          }
-        }
+        reportEmptyRange(lower, exact);
+        reportEmptyRange(impliedLower, exact);
+        reportEmptyRange(exact, upper);
+        reportEmptyRange(exact, impliedUpper);
       }
 
       // impossible: two different exact values; redundant: repeated equal ones
@@ -386,12 +354,8 @@ export function buildNoConflictingChecksCreate(
       }
 
       // impossible: implied bounds against explicit ones
-      if (impliedLower && upper && boundsConflict(impliedLower, upper)) {
-        reportImpossiblePair(impliedLower.check, upper.check);
-      }
-      if (impliedUpper && lower && boundsConflict(lower, impliedUpper)) {
-        reportImpossiblePair(lower.check, impliedUpper.check);
-      }
+      reportEmptyRange(impliedLower, upper);
+      reportEmptyRange(lower, impliedUpper);
 
       // redundant: every explicit bound the strongest one already implies
       for (const bound of lowers) {
@@ -508,19 +472,15 @@ export function buildNoConflictingChecksCreate(
 
     /** `multipleOf` values where one implies the other, and `int` + `multipleOf(1)`. */
     function analyzeMultiples(checks: Array<AnalyzedCheck>): void {
-      // Both sides are numeric; only their types may differ.
+      // A zero divisor never divides anything.
       const multiples = checks.flatMap((check) => {
         const value = check.descriptor.multipleOf ? asNumeric(check.literalValue) : undefined;
-        return value === undefined ? [] : [{ check, value }];
+        return value ? [{ check, value }] : [];
       });
       const intMarker = checks.find((check) => check.descriptor.intMarker);
 
       for (const [index, { check, value: left }] of multiples.entries()) {
         for (const { check: other, value: right } of multiples.slice(index + 1)) {
-          // A zero divisor never divides anything.
-          if (!left || !right) {
-            continue;
-          }
           if (left === right) {
             reportRedundant(other, check);
           } else if (isMultipleOf(right, left)) {
@@ -574,95 +534,72 @@ export function buildNoConflictingChecksCreate(
       }
     }
 
-    return createSchemaVisitor({
+    return scope.read(context).visitSchemas({
       localSchemas: true,
-      onSchema(node, zodSchemaMeta): void {
-        const { methods: chain, localStart, binding } = collectZodSchemaChain(node);
-        // `detectZodSchemaRootNode` resolves computed-member factories (`z['uuid']()`) that `collectZodChainMethods` cannot navigate,
-        // leaving `chain` empty.
-        // Bail rather than deref `chain[0]`.
-        // After a property access (`z.array(x).element.min(1)`) the checks are another schema's.
-        if (chain.length === 0 || !isZodFactoryChainItem(chain[0])) {
-          return;
-        }
-        const factoryName = getZodSchemaFactoryName(zodSchemaMeta) ?? zodSchemaMeta.schemaType;
-        const baseType = getZodSchemaBaseType(factoryName);
-        if (!baseType) {
+      onSchema(schema): void {
+        const { factory, factoryCall, binding, ownStart } = schema;
+        const baseType = factory === null ? null : getZodSchemaBaseType(factory);
+        if (factory === null || !factoryCall || !baseType) {
           return;
         }
 
-        const checks: Array<AnalyzedCheck> = [];
         // A mutating check (`.trim()`) starts a new segment:
         // what precedes it constrained another value, so the two sides are never compared.
-        const segmentStarts = [0];
+        let segment: Array<AnalyzedCheck> = [];
+        const segments = [segment];
 
         // A string-format factory (`z.uuid()`, `z.email()`, …) behaves like a format check applied to a string schema.
-        // `z.iso.date()` detects as `iso`; the format is the member called on it.
-        const baseName = factoryName === 'iso' ? `iso.${chain[0].name}` : factoryName;
-        const baseDescriptor = getZodCheckDescriptor(baseName);
+        const baseDescriptor = getZodCheckDescriptor(factory);
         if (baseDescriptor?.format) {
-          checks.push({
-            canonical: baseName,
+          segment.push({
+            canonical: factory,
             descriptor: baseDescriptor,
-            node: chain[0].node,
-            rawName: baseName,
+            node: factoryCall.node,
+            rawName: factory,
             index: 0,
             origin: 'chained',
             binding,
           });
         }
 
-        // What follows constrains another schema, or is not called on a schema at all.
-        const schemaEnd = getZodSchemaChainEnd(chain, { typeChange: true });
-        const constraints = collectZodChainConstraints(chain).filter(
-          (it) => it.chainIndex < schemaEnd,
-        );
+        // What follows constrains another schema.
+        const { typeEnd } = schema;
+        const constraints = schema.constraints.filter((it) => it.callIndex < typeEnd);
         // A `.check(...)` with an argument that is not a zod call (a callback, `trimIt`) may mutate too.
-        const opaqueChainIndexes = getOpaqueCheckChainIndexes(chain, constraints);
+        const opaqueIndexes = getOpaqueCheckIndexes(schema);
         for (const [index, constraint] of constraints.entries()) {
-          const { chainIndex } = constraint;
+          const { callIndex } = constraint;
           // the call a constraint sits in, or one passed since the previous constraint
-          const after = index === 0 ? 0 : constraints[index - 1].chainIndex;
-          const crossesOpaqueCheck = opaqueChainIndexes.some(
-            (opaque) => opaque === chainIndex || (opaque > after && opaque < chainIndex),
+          const after = index === 0 ? 0 : constraints[index - 1].callIndex;
+          const crossesOpaqueCheck = opaqueIndexes.some(
+            (opaque) => opaque === callIndex || (opaque > after && opaque < callIndex),
           );
 
           if (crossesOpaqueCheck || mayRewriteZodValue(constraint.name)) {
-            segmentStarts.push(checks.length);
-          }
-          if (ZOD_MUTATING_CHECK_NAMES.includes(constraint.name)) {
-            continue;
+            segment = [];
+            segments.push(segment);
           }
 
           const canonical = canonicalizeZodConstraintName(constraint, baseType);
-          if (canonical === null) {
-            continue;
-          }
-
           const descriptor = getZodCheckDescriptor(canonical);
-          if (descriptor === null) {
+          if (canonical === null || descriptor === null) {
             continue;
           }
-          checks.push({
+          segment.push({
             canonical,
             descriptor,
             node: constraint.node,
-            // an `iso.*` check argument detects as `iso` too
-            rawName: constraint.name === 'iso' ? canonical : constraint.name,
+            rawName: constraint.name,
             literalValue: readLiteralArgument(constraint.node),
             index: index + 1,
             origin: constraint.origin,
-            binding: chainIndex < localStart ? binding : null,
+            binding: callIndex < ownStart ? binding : null,
           });
-        }
-
-        if (checks.length === 0) {
-          return;
         }
 
         if (baseType === 'literal') {
           // Past a mutating check the value is no longer the literal.
-          analyzeLiteral(chain[0].node, binding, checks.slice(0, segmentStarts.at(1)));
+          analyzeLiteral(factoryCall.node, binding, segments[0]);
           return;
         }
 
@@ -671,28 +608,24 @@ export function buildNoConflictingChecksCreate(
             baseType === 'never'
               ? '`never` already matches nothing'
               : `it constrains \`${baseType}\` — use a typed schema instead`;
-          for (const check of checks) {
+          for (const check of segments.flat()) {
             reportPointless(check, reason);
           }
           return;
         }
 
-        const applicable: Array<AnalyzedCheck> = [];
-        for (const check of checks) {
-          if (check.descriptor.appliesTo.includes(baseType)) {
-            applicable.push(check);
-            continue;
-          }
+        const isApplicable = ({ descriptor }: AnalyzedCheck): boolean =>
+          descriptor.appliesTo.includes(baseType);
+        for (const check of segments.flat()) {
           // Chained spellings are type-safe;
           // only `.check(...)` can carry an inapplicable check (which silently no-ops or rejects everything).
-          if (check.origin === 'check-argument') {
+          if (check.origin === 'check-argument' && !isApplicable(check)) {
             reportInapplicable(check, baseType);
           }
         }
 
-        for (const [position, start] of segmentStarts.entries()) {
-          const segment = new Set(checks.slice(start, segmentStarts[position + 1]));
-          const segmentChecks = applicable.filter((check) => segment.has(check));
+        for (const checks of segments) {
+          const segmentChecks = checks.filter((check) => isApplicable(check));
 
           analyzeBounds(segmentChecks, 'length');
           analyzeBounds(segmentChecks, 'size');
