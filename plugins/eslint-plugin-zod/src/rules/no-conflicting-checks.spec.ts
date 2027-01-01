@@ -8,6 +8,14 @@ const ruleTester = new RuleTester();
 ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
   valid: [
     {
+      name: 'compatible checks on a coerced schema',
+      code: dedent`
+        import * as z from 'zod';
+        z.coerce.number().min(2).max(5);
+        z.coerce.string().min(3).trim().max(2);
+      `,
+    },
+    {
       name: 'IBAN with length bounds matching its own range (15-34 characters)',
       code: dedent`
         import * as z from 'zod';
@@ -262,6 +270,34 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
     },
   ],
   invalid: [
+    {
+      name: 'conflicting checks on a coerced schema',
+      code: dedent`
+        import * as z from 'zod';
+        z.coerce.number().min(5).max(2);
+        z.coerce.string().min(4).max(2);
+      `,
+      errors: [
+        { messageId: 'impossibleCase', line: 2 },
+        { messageId: 'impossibleCase', line: 3 },
+      ],
+    },
+    {
+      name: 'a check conflicting with one behind a coerced const binding',
+      code: dedent`
+        import * as z from 'zod';
+        import { coerce } from 'zod';
+        const base = coerce.number().min(5);
+        export const schema = base.max(3);
+      `,
+      errors: [
+        {
+          messageId: 'impossibleCase',
+          data: { first: '`min(5)` on `base`', second: '`max(3)`' },
+          line: 4,
+        },
+      ],
+    },
     {
       name: 'checks before a type-changing method are still compared',
       code: dedent`

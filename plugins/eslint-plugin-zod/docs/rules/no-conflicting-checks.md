@@ -12,6 +12,8 @@ Zod happily builds schemas whose checks contradict each other. Depending on the 
 
 Only literal arguments are analyzed — constraints whose bound is an identifier or expression are skipped, as are those after a type-changing method (`transform`, `pipe`, `array`, `or`, `and`, `apply`, `keyof`, `unwrap`, `removeDefault`, `removeCatch`) or a method that does not return a schema, such as `parse`.
 
+Checks on a `z.coerce.*` schema are compared using the type it produces.
+
 Complements [`no-duplicate-schema-methods`](./no-duplicate-schema-methods.md): that rule catches _repeats_ of the same method, this one catches _conflicts and redundancies_ between different checks.
 
 A chain continuing from a local schema is checked together with the checks of that schema:

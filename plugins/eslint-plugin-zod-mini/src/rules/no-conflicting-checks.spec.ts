@@ -8,6 +8,14 @@ const ruleTester = new RuleTester();
 ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
   valid: [
     {
+      name: 'compatible checks on a coerced schema',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.coerce.number().check(z.gte(2), z.lte(5));
+        z.coerce.string().check(z.minLength(3), z.trim(), z.maxLength(2));
+      `,
+    },
+    {
       name: 'IBAN with length bounds matching its own range (15-34 characters)',
       code: dedent`
         import * as z from 'zod/mini';
@@ -300,6 +308,34 @@ ruleTester.run(noConflictingChecks.name, noConflictingChecks, {
     },
   ],
   invalid: [
+    {
+      name: 'conflicting checks on a coerced schema',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.coerce.number().check(z.gte(5), z.lte(2));
+        z.coerce.string().check(z.minLength(4), z.maxLength(2));
+      `,
+      errors: [
+        { messageId: 'impossibleCase', line: 2 },
+        { messageId: 'impossibleCase', line: 3 },
+      ],
+    },
+    {
+      name: 'a check conflicting with one behind a coerced const binding',
+      code: dedent`
+        import * as z from 'zod/mini';
+        import { coerce } from 'zod/mini';
+        const base = coerce.number().check(z.gte(5));
+        export const schema = base.check(z.lte(3));
+      `,
+      errors: [
+        {
+          messageId: 'impossibleCase',
+          data: { first: '`gte(5)` on `base`', second: '`lte(3)`' },
+          line: 4,
+        },
+      ],
+    },
     {
       name: 'checks before apply() are still compared',
       code: dedent`

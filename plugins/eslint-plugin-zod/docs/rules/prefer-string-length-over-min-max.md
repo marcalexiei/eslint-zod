@@ -17,7 +17,7 @@ z.string().min(3).max(3); // exactly 3 characters, in two checks
 z.string().length(3); // exactly 3 characters
 ```
 
-The rule fires only when both bounds carry the **same non-negative integer literal**. It applies to `z.string()` and to the top-level string formats (`z.email()`, `z.uuid()`, …), which are string schemas and accept the same bounds.
+The rule fires only when both bounds carry the **same non-negative integer literal**. It applies to `z.string()`, `z.coerce.string()`, and the top-level string formats (`z.email()`, `z.uuid()`, …), which are string schemas and accept the same bounds.
 
 Length bounds on other base types are covered elsewhere:
 

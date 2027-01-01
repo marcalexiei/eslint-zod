@@ -4,6 +4,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import { buildZodConstraintsRemoveFix } from '../build-zod-constraints-remove-fix.js';
 import { buildZodWrapperUnwrapFix } from '../build-zod-wrapper-unwrap-fix.js';
+import { getZodSchemaFactoryName } from '../get-zod-schema-factory-name.js';
 import { getOpaqueCheckChainIndexes, mayRewriteZodValue } from '../has-opaque-zod-check.js';
 import { readsZodSchemaKind } from '../reads-zod-schema-kind.js';
 import type { ReportFixFunction, RuleContext, RuleListener } from '../rule-types.js';
@@ -94,7 +95,7 @@ export function buildNoUnnecessaryReadonlyCreate(
       ) {
         return 'readonly';
       }
-      if (ZOD_IMMUTABLE_SCHEMA_TYPES.includes(schemaType)) {
+      if (ZOD_IMMUTABLE_SCHEMA_TYPES.includes(getZodSchemaFactoryName(meta) ?? schemaType)) {
         return 'immutable';
       }
       if (PASSTHROUGH_WRAPPERS.has(schemaType)) {

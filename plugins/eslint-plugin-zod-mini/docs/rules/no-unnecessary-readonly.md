@@ -18,6 +18,8 @@ This rule flags `z.readonly()` when the wrapped schema is already immutable:
 - primitives / scalars (`z.string()`, `z.number()`, `z.boolean()`, `z.bigint()`, `z.literal()`, `z.enum()`, number sub-types such as `z.int()`, top-level string formats such as `z.email()`, …)
 - a schema that is already `readonly` (a doubled `z.readonly(z.readonly(...))`)
 
+Coerced primitives such as `z.coerce.number()` are also immutable.
+
 Immutability is looked up through passthrough wrappers, so `z.readonly(z.optional(z.string()))` is flagged too.
 
 ## Why?
