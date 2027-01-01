@@ -5,6 +5,7 @@ import { buildZodChainRemoveMethodFix } from '../build-zod-chain-remove-method-f
 import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import type { ZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
+import { getZodSchemaFactoryName } from '../get-zod-schema-factory-name.js';
 import { hasCommentInRange } from '../has-comment-in-range.js';
 import { hasOpaqueZodCheck } from '../has-opaque-zod-check.js';
 import { readIntegerLiteralValue } from '../read-integer-literal-value.js';
@@ -140,7 +141,8 @@ export function buildCollapseEqualBoundsCreate<TMessageIds extends string>(
 
     return createSchemaVisitor({
       onSchema(node, zodSchemaMeta): void {
-        const baseType = getZodSchemaBaseType(zodSchemaMeta.schemaType);
+        const factoryName = getZodSchemaFactoryName(zodSchemaMeta) ?? zodSchemaMeta.schemaType;
+        const baseType = getZodSchemaBaseType(factoryName);
         if (baseType === null || !baseTypes.includes(baseType)) {
           return;
         }

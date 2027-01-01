@@ -8,6 +8,14 @@ const ruleTester = new RuleTester();
 ruleTester.run(preferStringLengthOverMinMax.name, preferStringLengthOverMinMax, {
   valid: [
     {
+      name: 'equal value bounds on a coerced number are not a length',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.coerce.number().check(z.gte(3), z.lte(3));
+        z.coerce.string().check(z.minLength(3), z.maxLength(5));
+      `,
+    },
+    {
       name: 'bounds on either side of apply()',
       code: dedent`
         import * as z from 'zod/mini';
@@ -115,6 +123,18 @@ ruleTester.run(preferStringLengthOverMinMax.name, preferStringLengthOverMinMax, 
     },
   ],
   invalid: [
+    {
+      name: 'collapses equal bounds on a coerced string',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.coerce.string().check(z.minLength(3), z.maxLength(3))
+      `,
+      errors: [{ messageId: 'preferStringLength' }],
+      output: dedent`
+        import * as z from 'zod/mini';
+        z.coerce.string().check(z.length(3))
+      `,
+    },
     {
       name: 'collapses equal bounds to z.length()',
       code: dedent`

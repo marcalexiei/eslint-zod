@@ -14,6 +14,13 @@ const { suggest, report } = createSuggestionCases(noUnnecessaryReadonly, {
 ruleTester.run(noUnnecessaryReadonly.name, noUnnecessaryReadonly, {
   valid: [
     {
+      name: 'readonly on a coerced date schema',
+      code: dedent`
+        import * as z from 'zod/mini';
+        z.readonly(z.coerce.date());
+      `,
+    },
+    {
       name: 'readonly around a rewrite of the frozen value',
       code: dedent`
         import * as z from 'zod/mini';
@@ -132,6 +139,28 @@ ruleTester.run(noUnnecessaryReadonly.name, noUnnecessaryReadonly, {
     },
   ],
   invalid: [
+    suggest(
+      'readonly on a coerced number schema',
+      dedent`
+        import * as z from 'zod/mini';
+        z.readonly(z.coerce.number().check(z.gte(2)));
+      `,
+      dedent`
+        import * as z from 'zod/mini';
+        z.coerce.number().check(z.gte(2));
+      `,
+    ),
+    suggest(
+      'readonly on a named coerce import',
+      dedent`
+        import { coerce, readonly } from 'zod/mini';
+        readonly(coerce.string());
+      `,
+      dedent`
+        import { coerce, readonly } from 'zod/mini';
+        coerce.string();
+      `,
+    ),
     suggest(
       'a bound inside check() does not replace the frozen value',
       dedent`

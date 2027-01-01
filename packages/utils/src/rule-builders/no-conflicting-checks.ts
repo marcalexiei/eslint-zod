@@ -7,6 +7,7 @@ import type { ZodSchemaConstraint } from '../collect-zod-schema-constraints.js';
 import type { OptionsWithDefaults } from '../create-rule-creator.js';
 import { getZodSchemaBaseType } from '../get-zod-schema-base-type.js';
 import type { ZodSchemaBaseType } from '../get-zod-schema-base-type.js';
+import { getZodSchemaFactoryName } from '../get-zod-schema-factory-name.js';
 import { getOpaqueCheckChainIndexes, mayRewriteZodValue } from '../has-opaque-zod-check.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodCheckBound, ZodCheckDescriptor, ZodCheckDomain } from '../zod-check-vocabulary.js';
@@ -584,7 +585,8 @@ export function buildNoConflictingChecksCreate(
         if (chain.length === 0 || !isZodFactoryChainItem(chain[0])) {
           return;
         }
-        const baseType = getZodSchemaBaseType(zodSchemaMeta.schemaType);
+        const factoryName = getZodSchemaFactoryName(zodSchemaMeta) ?? zodSchemaMeta.schemaType;
+        const baseType = getZodSchemaBaseType(factoryName);
         if (!baseType) {
           return;
         }
@@ -596,8 +598,7 @@ export function buildNoConflictingChecksCreate(
 
         // A string-format factory (`z.uuid()`, `z.email()`, …) behaves like a format check applied to a string schema.
         // `z.iso.date()` detects as `iso`; the format is the member called on it.
-        const baseName =
-          zodSchemaMeta.schemaType === 'iso' ? `iso.${chain[0].name}` : zodSchemaMeta.schemaType;
+        const baseName = factoryName === 'iso' ? `iso.${chain[0].name}` : factoryName;
         const baseDescriptor = getZodCheckDescriptor(baseName);
         if (baseDescriptor?.format) {
           checks.push({

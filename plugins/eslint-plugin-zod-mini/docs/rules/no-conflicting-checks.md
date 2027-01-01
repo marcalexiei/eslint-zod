@@ -12,6 +12,8 @@ Zod happily builds schemas whose checks contradict each other or don't even appl
 
 It covers multi-argument `.check(...)`, repeated `.check()` calls, and format factories used as the base schema (`z.uuid().check(z.maxLength(1))`). Only literal arguments are analyzed — constraints whose bound is an identifier or expression are skipped, as are those after `.apply()` or a method that does not return a schema, such as `.parse()`.
 
+Checks on a `z.coerce.*` schema are compared using the type it produces.
+
 Complements [`no-duplicate-schema-methods`](./no-duplicate-schema-methods.md): that rule catches _repeats_ of the same method and excludes `.check()`, this one catches _conflicts and redundancies_ between the checks themselves.
 
 A chain continuing from a local schema is checked together with the checks of that schema:

@@ -14,6 +14,13 @@ const { suggest, report } = createSuggestionCases(noUnnecessaryReadonly, {
 ruleTester.run(noUnnecessaryReadonly.name, noUnnecessaryReadonly, {
   valid: [
     {
+      name: 'readonly on a coerced date schema',
+      code: dedent`
+        import * as z from 'zod';
+        z.coerce.date().readonly();
+      `,
+    },
+    {
       name: 'readonly after a rewrite of the frozen value',
       code: dedent`
         import * as z from 'zod';
@@ -124,6 +131,28 @@ ruleTester.run(noUnnecessaryReadonly.name, noUnnecessaryReadonly, {
     },
   ],
   invalid: [
+    suggest(
+      'readonly on a coerced number schema',
+      dedent`
+        import * as z from 'zod';
+        z.coerce.number().min(2).readonly();
+      `,
+      dedent`
+        import * as z from 'zod';
+        z.coerce.number().min(2);
+      `,
+    ),
+    suggest(
+      'readonly on a named coerce import',
+      dedent`
+        import { coerce } from 'zod';
+        coerce.string().readonly();
+      `,
+      dedent`
+        import { coerce } from 'zod';
+        coerce.string();
+      `,
+    ),
     report(
       'no suggestion when a later unwrap() can reach the wrapper through array()',
       dedent`
