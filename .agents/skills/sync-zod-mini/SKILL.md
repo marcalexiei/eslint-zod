@@ -5,7 +5,7 @@ description: Translation table and checklist for keeping shared rules in sync be
 
 # Syncing shared rules across plugins
 
-When a rule that exists in both `eslint-plugin-zod` and `eslint-plugin-zod-mini` changes, the counterpart must change in the same PR. A rule is shared when the same file name exists in both plugins' `src/rules/`. `consistent-import`, `consistent-schema-output-type-style` and `no-duplicate-union-members` additionally exist in `eslint-plugin-zod-core`.
+A rule is shared when the same file name exists in several plugins' `src/rules/`. Changing one means changing the others in the same PR.
 
 ## Files to keep in sync (per rule)
 
@@ -51,22 +51,20 @@ Import source: `'zod'` → `'zod/mini'` (core: `'zod/v4/core'`). Namespace impor
 | `z.string().uuid()`     | `z.uuid()`                 |
 | `z.string().datetime()` | `z.iso.datetime()`         |
 
-There is **no** `z.min`/`z.max` in zod/mini — the check name depends on the schema type (`minLength` strings & arrays, `gte`/`lte` numbers, `minSize` sets & maps).
+Use `minLength` for strings and arrays, `gte`/`lte` for numbers, and `minSize` for sets and maps. `zod/mini` has no `z.min` or `z.max`.
 
-**Unchanged (chained in both):** `.check()`, `.brand()`, `.parse()`, `.safeParse()`, `.parseAsync()`, `.safeParseAsync()`; also schema factories (`z.object`, `z.array`, `z.enum`, `z.tuple`, …) and `z.pipe`/`z.transform` composition via factories.
+**Unchanged:** schema factories (`z.object`, `z.array`, `z.enum`, …), and the methods `zod/mini` chains too (listed in AGENTS.md, **zod vs zod/mini**).
 
 ## Guardrails
 
-- **Never mix styles** in any example, spec, doc, or changeset: chained validation methods are `zod`-only; standalone checks inside `.check(...)` are `zod/mini`-only. `z.string().check(z.minLength(1))` under a `'zod'` import is invalid, as is `z.string().min(1)` under `'zod/mini'`.
-- One known asymmetry: `prefer-meta` in mini filters on the `describe` factory because `z.describe()` is not a chain method; the builder's `api` argument selects it.
-- Rule _names, message ids, and option shapes_ stay identical across plugins; only spellings inside human-readable text and code examples differ.
-- Chained-name semantics differ by schema type (`.min()` = `gte` on numbers but `minLength` on strings). Do **not** write a per-rule spelling table: call `canonicalizeZodConstraintName(constraint, baseType)` from `@eslint-zod/utils`, which reduces both API styles to one canonical name. Add missing spellings to `packages/utils/src/zod-check-vocabulary.ts` so every rule gains them at once.
-- Deprecated chained string formats canonicalize to their top-level factory (`z.string().datetime()` → `iso.datetime`, `.guid()` → `guid`) via `ZOD_STRING_FORMAT_METHODS`. These are `zod`-only spellings — zod/mini uses the top-level factory directly — so a shared rule sees them only through canonicalization.
+- **Never mix the two styles** in an example, spec, doc or changeset.
+- Rule names, message ids and option shapes are the same in every plugin. Only the spellings in text and code examples differ.
+- Do not write a table of spellings in a rule: see **Reading zod code** in AGENTS.md.
 
 ## Final check
 
 ```bash
-pnpm test && pnpm lint   # lint includes lint:docs staleness check
+pnpm test && pnpm lint
 ```
 
-Grep for cross-contamination before committing, e.g. `.check(z.` inside `plugins/eslint-plugin-zod/` specs/docs, or chained `.min(`/`.optional()` on schemas inside `plugins/eslint-plugin-zod-mini/`.
+Then search for the wrong style: `.check(z.` in the specs and docs of `eslint-plugin-zod`, and chained `.min(` or `.optional()` in those of `eslint-plugin-zod-mini`.

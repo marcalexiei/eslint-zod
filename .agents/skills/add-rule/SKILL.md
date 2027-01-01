@@ -5,58 +5,39 @@ description: End-to-end checklist for adding a new ESLint rule to this monorepo 
 
 # Adding a rule
 
-Follow this file inventory exactly — the `index.spec.ts` consistency specs fail the build if any wiring step is skipped. Use PR #370 (`no-unnecessary-readonly`, commit `5547b24`) as the reference implementation for a shared rule.
+AGENTS.md covers the architecture; this is the list of files to touch.
+For a shared rule, copy the shape of `no-unnecessary-readonly`: its builder, and its rule, spec and doc in both plugins.
 
-## 0. Decide the shape
+## 1. Name the rule
 
-- **Shared rule** (same logic in `zod` + `zod-mini`, differs only by import scope): put `create` logic in a rule builder in `@eslint-zod/utils`. This is the default for schema-authoring rules.
-- **Plugin-only rule**: skip the utils steps; write `create` directly in the plugin's rule file.
-- **Same shape as an existing rule, different names?** If the new rule differs from one or more existing rules only in the names it mentions (a deprecated method, a factory to prefer), use or add a **rule pattern** in `packages/utils/src/rule-patterns/` — see step 1b. This applies even when every caller lives in one plugin.
-- If part of the behavior is genuinely plugin-specific, the builder exports a typed contract (options interface / function signature) that each plugin implements — never fork the shared logic. First try to eliminate the difference via `ZodSchema#constraints`.
+- `prefer-<preferred>-over-<replaced>` when one spelling replaces another, `no-<thing>` for a prohibition,
+  `consistent-<thing>` for a uniform style, `require-<thing>` for something demanded.
+- **Name the subject in every member of a family**, by type and in full:
+  `prefer-string-length-over-min-max` and `prefer-map-set-size-over-min-max`, not `collection`, nor `size` alone.
+- Length is not a constraint: names run to 39 characters.
 
-## 0b. Name the rule
+A rule that overlaps an existing one keeps its own name, and both docs describe the overlap.
 
-Follow typescript-eslint's naming, not a repo-local invention (see AGENTS.md **Ecosystem conventions**):
+## 2. Write `create`
 
-- `prefer-<preferred>-over-<replaced>` when the rule swaps one spelling for another — `prefer-tuple-over-array-length`, `prefer-enum-over-literal-union`.
-- `no-<thing>` for a plain prohibition, `consistent-<thing>` for a style the rule makes uniform, `require-<thing>` for something it demands.
-- **Name the subject in every member of a family.** `prefer-string-length-over-min-max` and `prefer-map-set-size-over-min-max` both qualify, even though `size` alone would be unambiguous — qualifying some members and not others is a naming scheme that has to be explained. Name the types rather than a category word (`map-set`, not `collection`), and name all of them rather than the dominant one.
-- Length is not a real constraint: existing names run to 39 characters (`prefer-trim-before-string-length-checks`).
+Pick its place with **Where a rule's code goes** in AGENTS.md:
 
-A rule that overlaps an existing one keeps its own name and documents the overlap in both docs — see the `all` note in AGENTS.md before assuming it must be excluded from a config.
+- **Builder:** `packages/utils/src/rule-builders/<rule-name>.ts` exports `build<RuleName>Create(scope: ZodImportScope)`.
+  This is the default for a schema-authoring rule.
+- **Pattern:** `packages/utils/src/rule-patterns/<shape>.ts` exports `build<Shape>Create(options)` and its `<Shape>Options` type.
+  `options` holds `scope` and the names the callers differ in.
+  Name it after the shape (`deprecated-schema-method`), not after a rule.
+- **Plugin only:** in the plugin's rule file.
 
-## 1. Rule builder (shared rules only)
+Return `scope.read(context).visitSchemas(...)`, and read checks through `schema.constraints`.
+A rule that listens to another node (`consistent-schema-var-name`) reads it with `file.getChain` or `file.resolveSchema`.
 
-1. `packages/utils/src/rule-builders/<rule-name>.ts` — export `build<PascalCaseRuleName>Create(scope: ZodImportScope)`. Inside `create`, return `scope.read(context).visitSchemas(...)` (see below), and prefer `schema.constraints` so one builder handles both chained (`zod`) and `.check(...)` (`zod-mini`) styles.
-2. **Return `visitSchemas`, don't detect schemas by hand.** It resolves the imports, filters on the factory and calls back once per schema:
+A new helper goes in `packages/utils/src/<helper>.ts` with its own spec. Export it from `src/index.ts` only when a plugin imports it.
+A check name missing from the shared vocabulary goes in `zod-check-vocabulary.ts`.
 
-   ```ts
-   return scope.read(context).visitSchemas({
-     factory: 'string', // omit for any schema; a list works too
-     onSchema({ node, factoryCall, methods }) {
-       /* … */
-     },
-   });
-   ```
+## 3. Add the rule to each plugin
 
-   Spread it (`{ ...file.visitSchemas({ … }), 'Program:exit'() {} }`) to add visitor keys.
-   A rule whose primary listener is something else (`consistent-schema-var-name` on `VariableDeclarator`, the `deprecated-schema-property` pattern on `MemberExpression`) returns `{}` when `file.imports` is empty, then reads nodes with `file.getChain` or `file.resolveSchema`.
-
-3. **No exports-map entry to add** — `./rule-builders/*` is a single wildcard entry, so dropping the file in is enough. The flip side: everything in that directory is public, so a helper that is not a builder belongs at `src/` root instead.
-4. If the rule reasons about check names, canonicalize through `canonicalizeZodConstraintName(constraint, baseType)` rather than writing a spelling table — chained names are type-dependent and the shared vocabulary already covers them. Add missing entries to `packages/utils/src/zod-check-vocabulary.ts`.
-5. New generic helpers (fixers, constant lists) go in their own `packages/utils/src/<helper>.ts` with a co-located `.spec.ts`. Re-export one from `packages/utils/src/index.ts` only when a plugin imports it.
-
-## 1b. Rule pattern (when the shape recurs)
-
-`packages/utils/src/rule-patterns/<pattern-name>.ts` — export `build<PascalCasePatternName>Create(options)` taking a single options object (`scope` plus the names the callers differ in) and its exported `<PascalCase>Options` contract. Same wildcard subpath rule as builders: no exports-map entry, and the directory is public.
-
-Name the file for the shape, not for a rule (`deprecated-schema-method`, not `no-schema-with-is-optional`).
-
-Don't extract a pattern when the rules differ in their _fix strategy_ rather than their names — two implementations behind one switch dedupes nothing.
-
-## 2. Per-plugin rule file
-
-`plugins/eslint-plugin-<zod|zod-mini>/src/rules/<rule-name>.ts` — metadata only, ~20 lines:
+`plugins/eslint-plugin-<name>/src/rules/<rule-name>.ts` holds only metadata:
 
 ```ts
 import { zodImportScope } from '@eslint-zod/utils';
@@ -72,29 +53,30 @@ export const xxx = createZodPluginRule({
 });
 ```
 
-Per plugin: `createZodPluginRule`/`zodImportScope` (zod), `createZodMiniPluginRule`/`zodMiniImportScope` (mini), `createZodPluginRule`/`zodCoreImportScope` (core). Adapt `docs.description` and messages to the plugin's API spelling (e.g. `` `.readonly()` `` vs `` `z.readonly()` ``).
+`zod/mini` uses `createZodMiniPluginRule` and `zodMiniImportScope`, and core `createZodPluginRule` and `zodCoreImportScope`.
+Write the description and messages in the plugin's own API style (`` `.readonly()` `` or `` `z.readonly()` ``).
 
-## 3. Specs
+In `src/index.ts`, add the rule to `indexRulesByName([...])` and to the config it belongs in:
+`recommendedRules`, `strictRules`, `stylisticRules` or `allOnlyRules`.
+`index.spec.ts` fails when a rule is not registered, has no doc, or is in no config.
+Core has only a `recommended` config, and nothing checks that a rule is in it.
 
-`src/rules/<rule-name>.spec.ts` next to the rule. Conventions: `RuleTester` from `@typescript-eslint/rule-tester`, `dedent` for code, every case has a `name`, fixable rules assert `output`. Always include a "not a zod import" valid case. Mirror the same scenarios across plugins, translating API style (invoke the **sync-zod-mini** skill for the translation table). Specs must use only the plugin's own API style — never mix.
+## 4. Specs
 
-## 4. Plugin index wiring
+`src/rules/<rule-name>.spec.ts`, with `RuleTester` from `@typescript-eslint/rule-tester` and `dedent`.
 
-In each plugin's `src/index.ts`: add the import (alphabetical), add the rule to the `indexRulesByName([...])` list, and add it to the config rule objects it belongs in (`recommendedRules`, `strictRules`, `stylisticRules` or `allOnlyRules`). `index.spec.ts` enforces: registered rules === files in `src/rules`, doc file per rule, recommended references only registered non-deprecated rules.
+- Every case has a `name`, and a fixable rule asserts `output`.
+- Include a valid case whose import is not zod.
+- Cover the same scenarios in each plugin, translated with the **`sync-zod-mini` skill**.
 
-## 5. Docs
+## 5. Docs and changeset
 
-From each plugin directory run `pnpm build:docs` (builds first, then `eslint-doc-generator` creates the doc stub and updates the README table). Then fill `docs/rules/<rule-name>.md` following the section order in AGENTS.md (“Rule doc layout”), and re-run `pnpm build:docs` after editing. Keep zod/zod-mini doc structure mirrored; adapt every example's import source and API style.
+- Run `pnpm build:docs` in each plugin directory: it creates the doc and updates the README table.
+  Fill in the doc (section order in AGENTS.md, **Rule docs**), then run it again.
+- Add one `minor` changeset (`feat:`) listing each plugin, plus `@eslint-zod/utils` if it changed.
 
-## 6. Bookkeeping
-
-- One changeset (`minor`) listing every affected package: each plugin, plus `@eslint-zod/utils` when a builder export was added. `feat:` prefix, and a summary that holds for all of them — name the rule and the behavior it targets, not the builder that implements it.
-- Update AGENTS.md's AST-helper list if `@eslint-zod/utils` gained root exports (builder/pattern exports and shared-rule membership are derived from the filesystem, not listed in AGENTS.md).
-
-## 7. Verify (from repo root)
+## 6. Verify
 
 ```bash
 pnpm build && pnpm test && pnpm typecheck && pnpm lint
 ```
-
-`pnpm lint` includes `lint:docs` (fails if docs are stale) and knip (fails on unused/unexported code — a builder exported but not consumed by every intended plugin will surface here).
