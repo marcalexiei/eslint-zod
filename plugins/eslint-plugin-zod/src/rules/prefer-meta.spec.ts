@@ -75,6 +75,20 @@ ruleTester.run(preferMeta.name, preferMeta, {
 
   invalid: [
     {
+      name: 'a property of a schema variable',
+      code: dedent`
+        import * as z from 'zod';
+        const user = z.object({ id: z.string() });
+        user.shape.id.describe('desc');
+      `,
+      errors: [{ messageId: 'preferMeta' }],
+      output: dedent`
+        import * as z from 'zod';
+        const user = z.object({ id: z.string() });
+        user.shape.id.meta({ description: 'desc' });
+      `,
+    },
+    {
       name: 'describe with string (namespace import)',
       code: dedent`
         import * as z from 'zod';

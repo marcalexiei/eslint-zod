@@ -335,6 +335,8 @@ describe('visitSchemas', () => {
     // each run is visited, where the chain stops giving schemas
     ['z.string().min(1).parse(x).trim()', ['string min']],
     ['z.object({}).partial().shape.a.optional()', ['? optional', 'object partial']],
+    // a property shares no call with the variable
+    ['const user = z.object({}); user.shape.a.optional()', ['object', '? optional']],
     ['function f(z) { z.string(); }', []],
   ])('visits each schema of %s once', (code, expected) => {
     expect(visit(code)).toStrictEqual(expected);

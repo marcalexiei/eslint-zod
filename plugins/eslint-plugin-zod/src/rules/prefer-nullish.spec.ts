@@ -73,6 +73,20 @@ ruleTester.run(preferNullish.name, preferNullish, {
   ],
   invalid: [
     {
+      name: 'a property of a schema variable',
+      code: dedent`
+        import * as z from 'zod';
+        const user = z.object({ id: z.string() });
+        user.shape.id.optional().nullable();
+      `,
+      errors: [{ messageId: 'preferNullish' }],
+      output: dedent`
+        import * as z from 'zod';
+        const user = z.object({ id: z.string() });
+        user.shape.id.nullish();
+      `,
+    },
+    {
       name: 'parenthesized receiver — reported without a fix',
       code: dedent`
         import * as z from 'zod';

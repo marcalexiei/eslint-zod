@@ -77,6 +77,16 @@ ruleTester.run(requireErrorMessage.name, requireErrorMessage, {
 
   invalid: [
     {
+      name: 'a property of a schema variable',
+      code: dedent`
+        import * as z from 'zod';
+        const user = z.object({ id: z.string() });
+        user.shape.id.refine(() => true);
+      `,
+      errors: [{ messageId: 'requireErrorMessage' }],
+      output: null,
+    },
+    {
       name: 'missing error message parameter',
       code: dedent`
         import * as z from 'zod';

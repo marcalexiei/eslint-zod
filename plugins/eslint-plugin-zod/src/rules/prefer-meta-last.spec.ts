@@ -131,6 +131,20 @@ ruleTester.run(preferMetaLast.name, preferMetaLast, {
 
   invalid: [
     {
+      name: 'a property of a schema variable',
+      code: dedent`
+        import * as z from 'zod';
+        const user = z.object({ id: z.string() });
+        user.shape.id.meta({ a: 1 }).optional();
+      `,
+      errors: [{ messageId: 'metaNotLast' }],
+      output: dedent`
+        import * as z from 'zod';
+        const user = z.object({ id: z.string() });
+        user.shape.id.optional().meta({ a: 1 });
+      `,
+    },
+    {
       name: 'after a property access',
       code: dedent`
         import * as z from 'zod';

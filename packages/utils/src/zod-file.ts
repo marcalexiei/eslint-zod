@@ -282,7 +282,7 @@ export class ZodFile {
         const schema = this.#getWholeChain(node);
         if (
           schema &&
-          (!schema.binding || !schema.source || localSchemas) &&
+          (schema.ownStart === 0 || !schema.source || localSchemas) &&
           (schema.source || importedSchemas) &&
           (!factories || factories.includes(schema.factory))
         ) {

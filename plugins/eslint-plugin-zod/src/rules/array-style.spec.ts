@@ -46,6 +46,20 @@ ruleTester.run(`${arrayStyle.name} (function)`, arrayStyle, {
   ],
   invalid: [
     {
+      name: 'a property of a schema variable',
+      code: dedent`
+        import * as z from 'zod';
+        const user = z.object({ id: z.string() });
+        user.shape.id.array();
+      `,
+      errors: [{ messageId: 'useFunction' }],
+      output: dedent`
+        import * as z from 'zod';
+        const user = z.object({ id: z.string() });
+        z.array(user.shape.id);
+      `,
+    },
+    {
       name: 'namespace import',
       code: dedent`
         import * as z from 'zod';
