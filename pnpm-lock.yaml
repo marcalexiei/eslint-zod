@@ -196,8 +196,8 @@ catalogs:
       specifier: 0.18.5
       version: 0.18.5
     '@marcalexiei/prettier-config':
-      specifier: 2.0.0
-      version: 2.0.0
+      specifier: 2.0.1
+      version: 2.0.1
     '@typescript-eslint/rule-tester':
       specifier: 8.79.0
       version: 8.79.0
@@ -214,8 +214,8 @@ catalogs:
       specifier: 3.7.1
       version: 3.7.1
     prettier:
-      specifier: 3.10.1
-      version: 3.10.1
+      specifier: 3.10.3
+      version: 3.10.3
     tsdown:
       specifier: 0.23.7
       version: 0.23.7
@@ -248,7 +248,7 @@ importers:
         version: 9.3.0(@typescript/typescript6@6.0.2)(@vitest/eslint-plugin@1.6.29)(eslint-import-resolver-typescript@4.4.6)(eslint-plugin-import-x@4.20.3)(eslint-plugin-unicorn@81.0.2)(eslint@10.16.0)(supports-color@7.2.0)(typescript-eslint@8.79.0)(typescript@7.1.2)
       '@marcalexiei/prettier-config':
         specifier: catalog:dev
-        version: 2.0.0(prettier@3.10.1)
+        version: 2.0.1(prettier@3.10.3)
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -290,7 +290,7 @@ importers:
         version: 2.2.4
       prettier:
         specifier: catalog:dev
-        version: 3.10.1
+        version: 3.10.3
       typescript:
         specifier: catalog:dev
         version: '@typescript/typescript6@6.0.2'
@@ -305,7 +305,7 @@ importers:
     dependencies:
       '@marcalexiei/prettier-config':
         specifier: catalog:dev
-        version: 2.0.0(prettier@3.10.1)
+        version: 2.0.1(prettier@3.10.3)
       '@types/esquery':
         specifier: 1.5.4
         version: 1.5.4
@@ -329,7 +329,7 @@ importers:
         version: 1.7.0
       prettier:
         specifier: catalog:dev
-        version: 3.10.1
+        version: 3.10.3
       tsdown:
         specifier: catalog:dev
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@typescript/typescript6@6.0.2)(oxc-resolver@11.24.2)
@@ -828,8 +828,8 @@ packages:
       eslint-plugin-react-x:
         optional: true
 
-  '@marcalexiei/prettier-config@2.0.0':
-    resolution: {integrity: sha512-AKLLt7UnoceToFDgUER7N5z7wTiEDXw/Qi/uN7rxGR5MI77LH/BpDEMnVeCSw62lVbqzNR9THgEKxf9IaNZfTg==}
+  '@marcalexiei/prettier-config@2.0.1':
+    resolution: {integrity: sha512-M6PmR8IR4axCqmuV8cf79P8DAo3qbp4zZsK/cKfHiZreYkrVw8lwbT3bMMTYAibeqxL5uBI82h5Oyr/ByKLQQA==}
     engines: {node: '>= 20'}
     peerDependencies:
       prettier: ^2.8.0 || ^3.0.0
@@ -2709,8 +2709,8 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -3568,9 +3568,9 @@ snapshots:
       - tsrs
       - typescript
 
-  '@marcalexiei/prettier-config@2.0.0(prettier@3.10.1)':
+  '@marcalexiei/prettier-config@2.0.1(prettier@3.10.3)':
     dependencies:
-      prettier: 3.10.1
+      prettier: 3.10.3
 
   '@napi-rs/wasm-runtime@1.2.6(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)':
     dependencies:
@@ -5100,7 +5100,7 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier@3.10.1: {}
+  prettier@3.10.3: {}
 
   pretty-format@30.4.1:
     dependencies:
