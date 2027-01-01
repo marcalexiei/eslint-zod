@@ -1,5 +1,11 @@
 # eslint-plugin-zod-core
 
+## 2.3.5
+
+### 📦 Dependencies
+
+- [`@eslint-zod/utils@9.1.0`](https://github.com/marcalexiei/eslint-zod/releases/tag/%40eslint-zod%2Futils%409.1.0)
+
 ## 2.3.4
 
 ### 🐛 Fixes
