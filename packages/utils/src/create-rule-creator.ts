@@ -13,14 +13,6 @@ interface RuleDefinition<TOptions extends ReadonlyArray<unknown>, TMessageIds ex
   ) => RuleListener;
 }
 
-/** A plugin's identity and rule factory, as {@link createPluginMeta} reads them. */
-interface PluginMeta {
-  name: string;
-  version: string;
-  getRuleURL: (ruleName: string) => string;
-  createRule: RuleCreator;
-}
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -80,7 +72,13 @@ export function createRuleCreator(getRuleURL: (ruleName: string) => string): Rul
  * Reads a plugin's name and version from its `package.json`, and builds its rule factory.
  * Rule docs are expected at `docs/rules/<rule-name>.md` under `repository.directory`.
  */
-export function createPluginMeta(packageJSONURL: URL): PluginMeta {
+export function createPluginMeta(packageJSONURL: URL): {
+  // inline: the plugins' declarations could not name an interface the package does not export
+  name: string;
+  version: string;
+  getRuleURL: (ruleName: string) => string;
+  createRule: RuleCreator;
+} {
   const { name, version, repository } = JSON.parse(readFileSync(packageJSONURL, 'utf8')) as {
     name: string;
     version: string;

@@ -2,7 +2,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import ts from 'typescript';
+import { LanguageVariant, SyntaxKind } from '@typescript/native/ast';
+import { createScanner } from '@typescript/native/ast/scanner';
 
 const DIST_DIRS = [
   'packages/utils/dist',
@@ -11,14 +12,14 @@ const DIST_DIRS = [
   'plugins/eslint-plugin-zod-core/dist',
 ];
 
-/** An import naming `zod-api`, or the `any` a leaked type becomes when the build cannot resolve it. */
+/** An import naming `zod-api`, or an `any`, which no published declaration should contain. */
 function hasLeak(text: string): boolean {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text);
-  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    if (token === ts.SyntaxKind.AnyKeyword) {
+  const scanner = createScanner(true, LanguageVariant.Standard, text);
+  for (let token = scanner.scan(); token !== SyntaxKind.EndOfFile; token = scanner.scan()) {
+    if (token === SyntaxKind.AnyKeyword) {
       return true;
     }
-    if (token === ts.SyntaxKind.StringLiteral && scanner.getTokenValue().includes('zod-api')) {
+    if (token === SyntaxKind.StringLiteral && scanner.getTokenValue().includes('zod-api')) {
       return true;
     }
   }
@@ -33,6 +34,8 @@ const leakingFiles = DIST_DIRS.flatMap((dir) =>
 );
 
 if (leakingFiles.length > 0) {
-  process.stderr.write(`Published declarations leak a zod-api type:\n${leakingFiles.join('\n')}\n`);
+  process.stderr.write(
+    `Published declarations import from zod-api or contain 'any':\n${leakingFiles.join('\n')}\n`,
+  );
   process.exitCode = 1;
 }

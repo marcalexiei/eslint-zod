@@ -19,15 +19,17 @@
     "@types/esquery": "1.5.4",
     "@typescript-eslint/rule-tester": "catalog:dev",
     "@typescript-eslint/types": "catalog:deps",
+    "@typescript/native": "catalog:dev",
     "eslint-doc-generator": "catalog:dev",
     "esquery": "^1.6.0",
     "prettier": "catalog:dev",
     "tsdown": "catalog:dev",
+    "typescript": "catalog:dev",
     "typescript-eslint": "catalog:dev",
     "vitest": "catalog:dev"
   },
   "engines": {
-    "node": "^20 || ^22 || >=24"
+    "node": "^20.19 || ^22.12 || >=24"
   },
   "peerDependencies": {
     "eslint": "^9 || ^10"
