@@ -32,7 +32,7 @@
     "@changesets/cli": "3.1.0",
     "@marcalexiei/eslint-config": "9.3.0",
     "@marcalexiei/prettier-config": "catalog:dev",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@typescript/native": "catalog:dev",
     "@vitest/coverage-v8": "catalog:dev",
     "@vitest/eslint-plugin": "1.6.29",

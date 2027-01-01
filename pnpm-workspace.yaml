@@ -36,7 +36,7 @@ catalogs:
 overrides:
   # vitest declares an optional `@types/node` peer: without a version here the
   # projects that don't depend on `@types/node` themselves resolve a second copy
-  '@types/node': '26.6.11'
+  '@types/node': '26.6.12'
   # eslint-doc-generator 3.7.1 (latest) needs editorconfig 3, still on a vulnerable minimatch 10
   'editorconfig@3>minimatch': '^11.0.8'
 
