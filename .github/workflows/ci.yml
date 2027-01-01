@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Dependencies
-        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@f19f1e45598d20d762f7b3f1d2df341989616897 # v5.2.0
         with:
           node-version: ${{ matrix.node }}
           # Both ESLint legs of a Node.js version share a cache key.
@@ -79,7 +79,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Dependencies
-        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@f19f1e45598d20d762f7b3f1d2df341989616897 # v5.2.0
         with:
           save-cache: false # shares its cache key with Code checks
 
@@ -104,7 +104,7 @@ jobs:
           persist-credentials: false
 
       - name: Install Dependencies
-        uses: marcalexiei/github-actions/setup-node-and-pnpm@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/setup-node-and-pnpm@f19f1e45598d20d762f7b3f1d2df341989616897 # v5.2.0
 
       - name: Build
         run: pnpm run build
@@ -151,6 +151,6 @@ jobs:
       contents: read # required to read the workflow file
     steps:
       - name: Check needed jobs
-        uses: marcalexiei/github-actions/check-needs@202034e58f261f22076013cc79dac8aa57546b57 # v5.0.0
+        uses: marcalexiei/github-actions/check-needs@f19f1e45598d20d762f7b3f1d2df341989616897 # v5.2.0
         with:
           needs: ${{ toJSON(needs) }}
