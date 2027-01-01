@@ -1,5 +1,21 @@
 # eslint-plugin-zod
 
+## 5.7.0
+
+### ✨ Features
+
+- Report `.optional()` with `.default()` on an imported schema in `no-optional-and-default-together` ([#683](https://github.com/marcalexiei/eslint-zod/pull/683) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 🐛 Fixes
+
+- Recognize coerced schemas in check, readonly, and exact length rules ([#714](https://github.com/marcalexiei/eslint-zod/pull/714) by [@akzarma](https://github.com/akzarma))
+
+- Accept schema methods called on an import in `no-dynamic-schema-value` ([#683](https://github.com/marcalexiei/eslint-zod/pull/683) by [@marcalexiei](https://github.com/marcalexiei))
+
+### 📦 Dependencies
+
+- [`@eslint-zod/utils@9.1.0`](https://github.com/marcalexiei/eslint-zod/releases/tag/%40eslint-zod%2Futils%409.1.0)
+
 ## 5.6.4
 
 ### 🐛 Fixes
