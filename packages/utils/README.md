@@ -24,84 +24,12 @@ Shared AST utilities for
 - `eslint-plugin-zod-core`
 
 > [!NOTE]
-> This package is a dependency of all previously listed packages, so you do not need to install it directly.
+> This package is internal to the plugins above, which install it for you.
+> Its exports follow what the plugins need, so do not use it directly.
 
-## API
+## Import paths
 
-Every export carries JSDoc with usage notes — refer to the linked source files (or hover in your editor) for the full description and examples. This README only lists what's available.
-
-### Root exports — `@eslint-zod/utils`
-
-Only what the plugins import; every other helper is internal to this package.
-
-- `createPluginMeta(packageJSONURL)` — a plugin's `name`, `version`, `getRuleURL` and `createRule`, read from its `package.json`; rule docs are expected at `docs/rules/<rule-name>.md` under `repository.directory`; type `RuleCreator`
-- `createPluginConfig(plugin, { namespace, name, rules })` — a flat config named `<plugin name>/<name>` that registers `plugin` under `namespace` for every JS/TS extension; types `CompatibleConfig`, `CompatiblePlugin`, the `eslint`-free shapes a plugin's declarations expose
-- `indexRulesByName(rules)` — a plugin's `rules` map, keyed by each rule's `name`
-- `zodImportScope`, `zodMiniImportScope`, `zodCoreImportScope` — each plugin's import scope; `scope.read(context)` gives a rule the file being linted as a `ZodFile`
-- type `ZodFile` — the file's zod imports and schemas: `visitSchemas(options)` is the visitor a rule returns, and `getChain`, `resolveSchema`, `isSchemaOrProperty`, `getImport`, `resolveExport` and `getExportText` read one node
-- type `ZodSchema` — the calls building one schema: its `factory`, `methods` and `constraints`, and the local variable it continues from
-- `buildZodChainRemoveMethodFix(opts)` — remove one method from a chain
-- `hasCommentInRange(sourceCode, range, kept?)` — whether a comment sits inside a range a fixer is about to remove or rewrite, outside the nodes it keeps
-- `readsZodSchemaKind(sourceCode, call)` — whether later code may read the kind of schema `call` builds (a property read, `instanceof`, `.unwrap()`, `.removeDefault()`, `.removeCatch()`, `.apply()`), so a fixer must not remove a wrapper or swap the schema there. Once the schema is passed, stored or returned, any such read in the file counts; other files are not seen
-- `hasParenthesizedReceiver(member)` — whether a member expression's object is wrapped in parentheses (`(z.string()).min(1)`)
-- `mayWriteZodDescription(call)` — whether a metadata call may replace the description
-- `mayWriteZodMetadataId(call)` — whether a metadata call may register an `id`, which two schemas must not share
-- `restoresZodMetadata(schema, index?)` — whether removing the call at `index` would bring back metadata it dropped
-- `ZOD_RECORD_FACTORY_NAMES` — the record factories (`record`, `partialRecord`, `looseRecord`), whose first argument is the key schema
-- `ZOD_STRING_FORMAT_METHODS` — deprecated `z.string().<format>()` methods and the top-level factory replacing each; type `ZodStringFormatMethodName`
-- `ZOD_TYPE_CHANGING_METHODS` — chained methods after which the schema may have another type (`array`, `or`, `pipe`, …)
-
-### Rule types — `@eslint-zod/utils/rule-types`
-
-The slice of the linter's rule API the helpers read. The types are structural, so ESLint's and typescript-eslint's own objects are assignable to them and no linter has to be installed: the package's only typescript-eslint dependency is `@typescript-eslint/types`, for the AST.
-
-- `RuleContext`, `RuleListener`, `RuleModule`, `RuleMeta`, `Settings` — the rule itself and the config's shared settings
-- `JSONSchema4` — the type of `meta.schema`, vendored from typescript-eslint so its `RuleTester` accepts the rule modules
-- `RuleFix`, `RuleFixer`, `ReportDescriptor`, `ReportFixFunction`, `ReportSuggestionArray`, `SuggestionReportDescriptor` — reports and fixes
-- `SourceCode`, `TokenSearchOptions`, `Scope`, `ScopeVariable`, `ScopeDefinition`, `ScopeReference` — source and scope access
-
-### Shared rule builders — `@eslint-zod/utils/rule-builders/<rule-name>`
-
-Each rule shared between `eslint-plugin-zod` and `eslint-plugin-zod-mini` (some also `eslint-plugin-zod-core`) exposes its `create(...)` factory from a dedicated subpath. Plugins keep rule metadata local and reuse the runtime logic.
-
-- `buildConsistentImportCreate(scope)` — also exports `ConsistentImportOptions`; its optional type argument narrows `syntax` to the choices a plugin offers
-- `buildConsistentImportSourceCreate(scope)` — also exports `ConsistentImportSourceOptions`
-- `buildConsistentObjectPropertyKeyStyleCreate(scope)` — also exports `ConsistentObjectPropertyKeyStyleOptions` and `ZOD_OBJECT_PROPERTY_KEY_STYLES`
-- `buildConsistentObjectSchemaTypeCreate(scope)` — also exports `ConsistentObjectSchemaTypeOptions` and `ZOD_OBJECT_METHODS`
-- `buildConsistentSchemaOutputTypeStyleCreate(scope)` — also exports `ConsistentSchemaOutputTypeStyleOptions` and `ZOD_SCHEMA_TYPE_STYLES`
-- `buildConsistentSchemaVarNameCreate(scope)` — also exports `ConsistentSchemaVarNameOptions`
-- `buildNoAnySchemaCreate(scope)`
-- `buildNoCoerceBooleanCreate(scope)`
-- `buildNoConflictingChecksCreate(scope)` — also exports the `NoConflictingChecksOptions` and `NoConflictingChecksMessageIds` contracts
-- `buildNoDuplicateSchemaMethodsCreate(scope, excludedMethods, comparedCheckArguments?)` — an `as const` list naming a type-changing method, `check` or `with` is a type error, since the rule never compares it; only the listed `.check(...)` arguments are compared; a repeat is reported only while the earlier call is still in effect; also exports `NoDuplicateSchemaMethodsExclusions` and `NoDuplicateSchemaMethodsMessageIds`
-- `buildNoDuplicateUnionMembersCreate(scope)` — also covers `zod/v4/core`'s `_union`, `_discriminatedUnion`, `_enum` and `_literal` builders
-- `buildNoDynamicSchemaValueCreate(scope)`
-- `buildNoEmptyCustomSchemaCreate(scope)`
-- `buildNoFunctionScopedSchemaCreate(scope)`
-- `buildNoNativeEnumCreate(scope)`
-- `buildNoReshapeOnRefinedObjectCreate(scope)`
-- `buildNoThrowInRefineCreate(scope)`
-- `buildNoTransformInRecordKeyCreate(scope)`
-- `buildNoUnnecessaryReadonlyCreate(scope)`
-- `buildPreferEnumOverLiteralUnionCreate(scope)`
-- `buildPreferMetaCreate(scope)`
-- `buildPreferNullishCreate(scope)`
-- `buildPreferTupleOverArrayLengthCreate(scope)`
-- `buildPreferValidateCreate(scope, api)` — success-only parsing suggestions; `api` is a `ZodValidateApiStyle` (`schema-method` or `standalone`)
-- `buildRequireBrandTypeParameterCreate(scope)`
-- `buildRequireErrorMessageCreate(scope)`
-- `buildSchemaErrorPropertyStyleCreate(scope)` — also exports `SchemaErrorPropertyStyleOptions`
-
-The `consistent-import` builder additionally re-exports the `ImportSyntax` type: every syntax the builder can enforce.
-Each plugin declares the subset it offers in its own rule schema.
-
-### Rule patterns — `@eslint-zod/utils/rule-patterns/<pattern-name>`
-
-Rule shapes that recur across several rules, parameterized by the names they differ in. Unlike rule builders these are not tied to one rule name, and a single plugin may use one several times.
-
-- `buildDeprecatedSchemaPropertyCreate(options)` — flag a deprecated property access on a schema of one of the `factories` (`z.number().isInt`); also exports `DeprecatedSchemaPropertyOptions`
-- `buildDeprecatedSchemaMethodCreate(options)` — flag a deprecated method called on a schema (`.isOptional()`); also exports `DeprecatedSchemaMethodOptions`
-- `buildForbiddenSchemaFactoryCreate(options)` — flag every schema built by one factory (`z.unknown()`, `z.promise()`), report-only; also exports `ForbiddenSchemaFactoryOptions`
-- `buildCollapseEqualBoundsCreate(options)` — collapse an equal lower/upper bound pair into the exact-form check of the same domain (`z.string().min(3).max(3)` → `z.string().length(3)`); also exports `CollapseEqualBoundsOptions` and `CollapsibleBoundDomain`
-- `buildPreferDedicatedFactoryCreate(options)` — prefer a dedicated object factory over `z.object()` plus a chained modifier (`z.looseObject()` over `z.object().passthrough()`); also exports `PreferDedicatedFactoryOptions`
-- `buildPreferTopLevelFactoryCreate(options)` — prefer a top-level factory over a deprecated method chained on a general one (`z.uuid()` over `z.string().uuid()`), or remove the method on a `redundant` factory that already implies it (`z.int32().int()`); also exports `PreferTopLevelFactoryOptions` and `TopLevelFactoryReplacement`
+- `@eslint-zod/utils` — import scopes, the `ZodFile` and `ZodSchema` a rule reads, fixer helpers and plugin setup
+- `@eslint-zod/utils/rule-types` — the linter's rule API as structural types, so no linter has to be installed
+- `@eslint-zod/utils/rule-builders/<rule-name>` — the `create` function of a rule shared between plugins
+- `@eslint-zod/utils/rule-patterns/<pattern-name>` — a rule shape shared by several rules, which differ only in the names they look for

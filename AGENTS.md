@@ -156,7 +156,7 @@ and a property access starts another one: `z.object({…}).partial().shape.a.opt
 A `ZodCall` is `{ name, node, member }`, where `member` is the callee a fixer can rename in place.
 It is `null` for a bare named import (`string()`) and a computed name (`z['string']()`): **report without a fix** there.
 
-Other helpers (most are internal, imported by relative path; the README lists the root exports):
+Other helpers (most are internal, imported by relative path; `src/index.ts` lists the root exports):
 
 - `getIdentifierValue(sourceCode, identifier)` (`src/get-binding-initializer.ts`) — the initializer of a variable that is
   declared once, with a plain name, and never reassigned, whether `const`, `let` or `var`, with `as`, `satisfies` and `!` skipped.
@@ -316,7 +316,7 @@ Every change must be properly tested and documented:
 
 - Add or update specs to cover the new or modified behavior. A CI job runs `pnpm test:coverage`; the thresholds in `vitest.config.ts` are no-regression floors pinned just below the measured baseline. If a change drops coverage below them, add the missing specs — never lower a threshold to make the build pass.
 - Update rule docs (`docs/rules/*.md`) when rule behavior changes; run `pnpm build:docs` from the plugin directory afterward
-- Update package READMEs when public API changes. In particular, `packages/utils/README.md` lists **every** public export — its root exports and its `rule-builders/*` subpaths — and must be kept in sync whenever `@eslint-zod/utils` gains, renames, or removes an export (a new rule builder, a new helper/constant, a new exported contract type). It is not auto-generated; nothing fails the build if it drifts, so update it by hand in the same change.
+- Update package READMEs when public API changes. `packages/utils/README.md` describes only the import paths, so a new export needs no entry there
 - Update this file when architecture, utilities, or conventions change
 - Add a changeset for every user-facing change (see **Changesets** below)
 

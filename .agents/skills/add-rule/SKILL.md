@@ -90,7 +90,6 @@ From each plugin directory run `pnpm build:docs` (builds first, then `eslint-doc
 
 - One changeset (`minor`) listing every affected package: each plugin, plus `@eslint-zod/utils` when a builder export was added. `feat:` prefix, and a summary that holds for all of them — name the rule and the behavior it targets, not the builder that implements it.
 - Update AGENTS.md's AST-helper list if `@eslint-zod/utils` gained root exports (builder/pattern exports and shared-rule membership are derived from the filesystem, not listed in AGENTS.md).
-- Update `packages/utils/README.md` for **any** new `@eslint-zod/utils` export — a rule-builder or rule-pattern subpath (add it to the matching list), a root helper/constant, or an exported contract type. This README enumerates every public export by hand and is not verified by any check, so it silently rots if skipped.
 
 ## 7. Verify (from repo root)
 
