@@ -110,11 +110,7 @@ export default defineConfig(
   {
     languageOptions: {
       parserOptions: {
-        project: [
-          './tsconfig.eslint.json',
-          './plugins/*/tsconfig.eslint.json',
-          './packages/*/tsconfig.eslint.json',
-        ],
+        projectService: { EXPERIMENTAL_backend: 'tsgo' },
       },
     },
     settings: {

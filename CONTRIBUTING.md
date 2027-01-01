@@ -46,14 +46,13 @@ pnpm run validate
 
 ## TypeScript configuration
 
-Each package and plugin has two `tsconfig` files:
+Each package and plugin has one `tsconfig.json`, used by both `tsc -b` and ESLint.
+It has `composite: true` and `references` for correct incremental build ordering.
+Imports of `@eslint-zod/utils` resolve to its source through the `@eslint-zod/source` custom condition, so type errors propagate across packages without a build.
 
-| File                   | Purpose                                                                                                                                                                                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `tsconfig.json`        | Used by `tsc -b`. Has `composite: true` and `references` for correct incremental build ordering.                                                                                                                                                       |
-| `tsconfig.eslint.json` | Used by `eslint.config.js`. No `composite`, no `references` — this lets `@typescript-eslint/parser` resolve `@eslint-zod/utils` to source via the `@eslint-zod/source` custom condition, so type errors propagate across packages in both CLI and IDE. |
+When adding a new package or plugin, create the file following the existing pattern and reference it from the root `tsconfig.json`.
 
-When adding a new package or plugin, create both files following the existing pattern.
+Two TypeScript versions are installed: `tsc` is 7.1 (`@typescript/native`), `tsc6` is 6 (`typescript`), which typescript-eslint needs.
 
 ---
 

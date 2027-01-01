@@ -33,6 +33,7 @@
     "@marcalexiei/eslint-config": "9.3.0",
     "@marcalexiei/prettier-config": "catalog:dev",
     "@types/node": "26.6.11",
+    "@typescript/native": "catalog:dev",
     "@vitest/coverage-v8": "catalog:dev",
     "@vitest/eslint-plugin": "1.6.29",
     "changesets-changelog-github-conventional": "0.2.0",
@@ -45,7 +46,7 @@
     "knip": "6.50.0",
     "lefthook": "2.2.4",
     "prettier": "catalog:dev",
-    "typescript": "6.0.3",
+    "typescript": "catalog:dev",
     "typescript-eslint": "catalog:dev",
     "vitest": "catalog:dev"
   },
