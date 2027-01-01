@@ -1,6 +1,7 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/types';
 
 import type { OptionsWithDefaults } from '../create-rule-creator.js';
+import { skipTypeAssertions } from '../get-binding-initializer.js';
 import type { RuleContext, RuleListener } from '../rule-types.js';
 import type { ZodImportScope } from '../zod-import-scope.js';
 
@@ -30,7 +31,7 @@ export function buildConsistentSchemaVarNameCreate(
 
     return {
       VariableDeclarator(node): void {
-        const schema = node.init && file.getChain(node.init);
+        const schema = node.init && file.getChain(skipTypeAssertions(node.init));
         // A codec is often named after its conversion (`stringToDate`).
         if (!schema?.isProven || schema.binding || schema.factory === 'codec') {
           return;

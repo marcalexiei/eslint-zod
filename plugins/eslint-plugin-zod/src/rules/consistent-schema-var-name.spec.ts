@@ -8,6 +8,13 @@ const ruleTester = new RuleTester();
 ruleTester.run(consistentSchemaVarName.name, consistentSchemaVarName, {
   valid: [
     {
+      name: 'parse result behind a type assertion',
+      code: dedent`
+        import * as z from 'zod';
+        const team = z.object({}).parse(input) as Team;
+      `,
+    },
+    {
       name: 'valid usage (default suffix)',
       code: dedent`
         import * as z from 'zod';
@@ -245,6 +252,21 @@ ruleTester.run(consistentSchemaVarName.name, consistentSchemaVarName, {
   ],
 
   invalid: [
+    {
+      name: 'behind a type assertion',
+      code: dedent`
+        import * as z from 'zod';
+        const account = z.object({}) satisfies z.ZodType;
+        const team = z.object({}) as z.ZodType<Team>;
+        const user = z.object({})!;
+      `,
+      errors: [
+        { messageId: 'invalidName', data: { expected: 'accountSchema' } },
+        { messageId: 'invalidName', data: { expected: 'teamSchema' } },
+        { messageId: 'invalidName', data: { expected: 'userSchema' } },
+      ],
+      output: null,
+    },
     {
       name: 'namespace (missing suffix)',
       code: dedent`
