@@ -25,10 +25,10 @@ catalogs:
     '@arethetypeswrong/cli': '0.18.5'
 
     # plugin dev utilities
-    '@marcalexiei/prettier-config': '2.0.0'
+    '@marcalexiei/prettier-config': '2.0.1'
     dedent: '1.7.2'
     eslint-doc-generator: '3.7.1'
-    prettier: '3.10.1'
+    prettier: '3.10.3'
 
     # its declarations are the reference for every zod name the rules match
     zod: '4.6.7'
