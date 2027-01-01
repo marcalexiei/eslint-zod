@@ -16,13 +16,13 @@ catalogs:
 
     # build & test toolchain
     '@typescript/native': 'npm:typescript@7.1.2'
-    tsdown: '0.23.7'
+    tsdown: '0.23.12'
     # keep `@vitest/coverage-v8` aligned with `vitest`
     '@vitest/coverage-v8': '5.1.2'
     vitest: '5.1.2'
 
     # published-artifact checks
-    '@arethetypeswrong/cli': '0.18.5'
+    '@arethetypeswrong/cli': '0.18.6'
 
     # plugin dev utilities
     '@marcalexiei/prettier-config': '2.0.0'
