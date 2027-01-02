@@ -11,9 +11,9 @@ Reports are identical on the generated projects.
 
 | Oxlint, whole run on generated projects | Before | After | Change |
 | --------------------------------------- | ------ | ----- | ------ |
-| 4,000 small files                       | 2.4 s  | 1.3 s | −45%   |
+| 4,000 small files, 1,248 importing zod  | 2.4 s  | 1.3 s | −45%   |
 | 300 large files, all importing zod      | 7.0 s  | 3.8 s | −46%   |
-| 800 large files, some importing zod     | 8.5 s  | 3.1 s | −63%   |
+| 800 large files, 244 importing zod      | 8.5 s  | 3.1 s | −63%   |
 
 | ESLint, zod's own source         | Before | After  | Change |
 | -------------------------------- | ------ | ------ | ------ |
